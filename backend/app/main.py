@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, APIRouter
 from fastapi.middleware.cors import CORSMiddleware
 
 from .db.session import engine
@@ -8,15 +8,12 @@ from .db.models import novel as novel_model
 # It should be called once when the application starts.
 novel_model.Base.metadata.create_all(bind=engine)
 
-from .api.v1 import workspace
-from .api.v1 import novels as novels_router
-from .api.v1 import chapters as chapters_router
-from .api.v1 import assistant as assistant_router
+from .api.v1 import novels, chapters, workspace, assistant, database
 
 app = FastAPI(
     title="AI Novel Weaver API",
-    description="API for the AI Novel Weaver application.",
-    version="0.1.0",
+    description="An API for an AI-powered collaborative novel writing application.",
+    version="1.0.0"
 )
 
 # CORS (Cross-Origin Resource Sharing)
@@ -28,12 +25,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-@app.get("/")
-def read_root():
-    return {"status": "ok"}
+# API Router for versioning
+api_router = APIRouter()
 
-# Include routers
-app.include_router(workspace.router, prefix="/api/v1/workspace", tags=["Workspace"])
-app.include_router(novels_router.router, prefix="/api/v1/novels", tags=["Novels"])
-app.include_router(chapters_router.router, prefix="/api/v1/chapters", tags=["Chapters"])
-app.include_router(assistant_router.router, prefix="/api/v1/assistant", tags=["Assistant"]) 
+api_router.include_router(novels.router, prefix="/novels", tags=["Novels"])
+api_router.include_router(chapters.router, prefix="/chapters", tags=["Chapters"])
+api_router.include_router(workspace.router, prefix="/workspace", tags=["Workspace"])
+api_router.include_router(assistant.router, prefix="/assistant", tags=["Assistant"])
+api_router.include_router(database.router, prefix="/database", tags=["Database"])
+
+app.include_router(api_router, prefix="/api/v1")
+
+@app.get("/", tags=["Root"])
+async def read_root():
+    return {"message": "Welcome to the AI Novel Weaver API"} 

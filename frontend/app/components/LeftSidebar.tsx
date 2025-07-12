@@ -1,15 +1,17 @@
 import React from 'react';
+import { Novel } from './NovelView'; // Use the full Novel interface for activeNovel
 
-interface Novel {
+// This is for the list of novels, which might be a summary
+interface NovelSummary {
   id: number;
   title: string;
 }
 
 interface LeftSidebarProps {
-  novels: Novel[];
+  novels: NovelSummary[];
   isLoading: boolean;
-  activeNovel: Novel | null;
-  onSelectNovel: (novel: Novel | null) => void;
+  activeNovel: Novel | null; // The full novel object can be passed here
+  onSelectNovel: (novel: NovelSummary | null) => void;
 }
 
 const creationTools = [

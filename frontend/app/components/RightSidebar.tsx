@@ -1,3 +1,5 @@
+import React from 'react';
+
 const inspirationPrompts = [
   '引入新的冲突点',
   '描述角色的内心挣扎',
@@ -11,9 +13,36 @@ const history = [
     { user: 'AI', text: '一座漂浮在空中的城市，由生物能源驱动...' },
 ]
 
-export default function RightSidebar() {
+interface RightSidebarProps {
+    onClearDatabase: () => void;
+}
+
+export default function RightSidebar({ onClearDatabase }: RightSidebarProps) {
+    const handleClearDatabase = async () => {
+        const confirmed = window.confirm(
+          '您确定要清空所有数据吗？此操作不可恢复！'
+        );
+        if (confirmed) {
+          try {
+            const response = await fetch('http://localhost:8000/api/v1/database/clear', {
+              method: 'POST',
+            });
+            if (response.ok) {
+              alert('数据库已成功清空。');
+              onClearDatabase(); // Callback to refresh the data on the main page
+            } else {
+              const errorData = await response.json();
+              alert(`清空数据库失败: ${errorData.detail || response.statusText}`);
+            }
+          } catch (error) {
+            console.error('Failed to clear database:', error);
+            alert('清空数据库时发生网络错误。');
+          }
+        }
+      };
+
   return (
-    <aside className="w-80 bg-white p-6 border-l border-gray-200">
+    <aside className="w-80 bg-white p-6 border-l border-gray-200 overflow-y-auto">
         <div className="mb-8">
             <h3 className="text-sm font-semibold text-gray-900 mb-3">辅助信息</h3>
             <div className="bg-yellow-50 border border-yellow-200 rounded-md p-4">
@@ -36,15 +65,15 @@ export default function RightSidebar() {
                 ))}
             </div>
         </div>
-        <div>
-            <h3 className="text-sm font-semibold text-gray-900 mb-3">推荐图片</h3>
-            <div className="grid grid-cols-2 gap-2">
-                <div className="w-full h-24 bg-gray-200 rounded-md"></div>
-                <div className="w-full h-24 bg-gray-200 rounded-md"></div>
-                <div className="w-full h-24 bg-gray-200 rounded-md"></div>
-                <div className="w-full h-24 bg-gray-200 rounded-md"></div>
-            </div>
-        </div>
+        <div className="mt-8 pt-4 border-t border-gray-200">
+            <h3 className="text-sm font-semibold text-red-600 mb-3">危险操作</h3>
+            <button
+            onClick={handleClearDatabase}
+            className="w-full bg-red-600 text-white text-sm py-2 px-4 rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-opacity-50"
+            >
+            清空所有数据
+            </button>
+      </div>
     </aside>
   );
 } 

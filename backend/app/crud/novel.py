@@ -1,19 +1,51 @@
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from ..db.models import novel as models
 from ..schemas import novel as schemas
 
 def get_novel(db: Session, novel_id: int):
-    return db.query(models.Novel).filter(models.Novel.id == novel_id).first()
+    return (
+        db.query(models.Novel)
+        .options(
+            joinedload(models.Novel.volumes)
+            .joinedload(models.Volume.arcs)
+            .joinedload(models.Arc.chapters)
+        )
+        .filter(models.Novel.id == novel_id)
+        .first()
+    )
 
 def get_novels(db: Session, skip: int = 0, limit: int = 100):
-    return db.query(models.Novel).offset(skip).limit(limit).all()
+    return (
+        db.query(models.Novel)
+        .options(
+            joinedload(models.Novel.volumes)
+            .joinedload(models.Volume.arcs)
+            .joinedload(models.Arc.chapters)
+        )
+        .order_by(models.Novel.id)
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
 
 def create_novel(db: Session, novel: schemas.NovelCreate):
-    db_novel = models.Novel(
-        title=novel.title,
-        high_level_concept=novel.high_level_concept,
-        config=novel.config.model_dump() if novel.config else {}
-    )
+    # Use the Pydantic model's dump to get a dictionary
+    novel_data = novel.model_dump(exclude_unset=True)
+    
+    # Let the database default handle the config if it's not provided
+    if 'config' in novel_data:
+        db_novel = models.Novel(
+            title=novel.title,
+            high_level_concept=novel.high_level_concept,
+            config=novel_data['config']
+        )
+    else:
+        db_novel = models.Novel(
+            title=novel.title,
+            high_level_concept=novel.high_level_concept
+            # config is omitted, so DB default will be used
+        )
+
     db.add(db_novel)
     db.commit()
     db.refresh(db_novel)
