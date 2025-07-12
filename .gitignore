@@ -145,3 +145,4 @@ yarn-error.log*
 .vscode/
 .history
 .DS_Store 
+backend/novel_database.db
