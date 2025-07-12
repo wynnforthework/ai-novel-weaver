@@ -1,0 +1,68 @@
+from pydantic import BaseModel
+from typing import List, Optional, Any
+
+# --- Base Schemas ---
+# These are the base schemas with fields common to both creation and reading.
+
+class ChapterBase(BaseModel):
+    title: str
+    summary: str
+    content: str
+    version: int = 1
+
+class ArcBase(BaseModel):
+    title: str
+    summary: str
+
+class VolumeBase(BaseModel):
+    title: str
+    blueprint: str
+
+class NovelBase(BaseModel):
+    title: str
+    high_level_concept: str
+    config: Optional[dict] = None
+
+
+# --- Create Schemas ---
+# These schemas are used when creating new objects. They don't include IDs or relationships.
+
+class ChapterCreate(ChapterBase):
+    pass
+
+class ArcCreate(ArcBase):
+    pass
+
+class VolumeCreate(VolumeBase):
+    pass
+
+class NovelCreate(NovelBase):
+    pass
+
+
+# --- Read Schemas (for API responses) ---
+# These schemas include the ID and nested objects for reading data.
+# The 'from_attributes = True' allows Pydantic to read data from ORM models.
+
+class Chapter(ChapterBase):
+    id: int
+    class Config:
+        from_attributes = True
+
+class Arc(ArcBase):
+    id: int
+    chapters: List[Chapter] = []
+    class Config:
+        from_attributes = True
+
+class Volume(VolumeBase):
+    id: int
+    arcs: List[Arc] = []
+    class Config:
+        from_attributes = True
+
+class Novel(NovelBase):
+    id: int
+    volumes: List[Volume] = []
+    class Config:
+        from_attributes = True 
