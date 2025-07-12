@@ -11,6 +11,7 @@ novel_model.Base.metadata.create_all(bind=engine)
 from .api.v1 import workspace
 from .api.v1 import novels as novels_router
 from .api.v1 import chapters as chapters_router
+from .api.v1 import assistant as assistant_router
 
 app = FastAPI(
     title="AI Novel Weaver API",
@@ -34,4 +35,5 @@ def read_root():
 # Include routers
 app.include_router(workspace.router, prefix="/api/v1/workspace", tags=["Workspace"])
 app.include_router(novels_router.router, prefix="/api/v1/novels", tags=["Novels"])
-app.include_router(chapters_router.router, prefix="/api/v1/chapters", tags=["Chapters"]) 
+app.include_router(chapters_router.router, prefix="/api/v1/chapters", tags=["Chapters"])
+app.include_router(assistant_router.router, prefix="/api/v1/assistant", tags=["Assistant"]) 

@@ -9,7 +9,8 @@ class Novel(Base):
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String, index=True)
     high_level_concept = Column(Text)
-    config = Column(JSON)
+    # config can store settings like word_count, language, etc.
+    config = Column(JSON, default=lambda: {"language": "Chinese", "word_count_min": 300, "word_count_max": 1000})
     volumes = relationship("Volume", back_populates="novel", cascade="all, delete-orphan")
 
 class Volume(Base):

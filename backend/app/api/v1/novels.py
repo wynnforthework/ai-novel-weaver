@@ -41,6 +41,16 @@ def read_novel(novel_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Novel not found")
     return db_novel
 
+@router.put("/{novel_id}/config", response_model=schemas.novel.Novel)
+def update_novel_config(novel_id: int, config: schemas.novel.NovelConfig, db: Session = Depends(get_db)):
+    """
+    Update the configuration for a specific novel.
+    """
+    db_novel = novel_crud.update_novel_config(db=db, novel_id=novel_id, config=config)
+    if db_novel is None:
+        raise HTTPException(status_code=404, detail="Novel not found")
+    return db_novel
+
 @router.delete("/{novel_id}", response_model=schemas.novel.Novel)
 def delete_novel(novel_id: int, db: Session = Depends(get_db)):
     """

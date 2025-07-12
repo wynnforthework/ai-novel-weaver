@@ -54,7 +54,7 @@ class Orchestrator:
             self.character_layer
         ]
         # Pass the config dictionary from the ORM model
-        self.context_assembler = ContextAssembler(self.memory_layers, novel.config or {})
+        self.context_assembler = ContextAssembler(self.memory_layers, self.novel.config or {})
 
     def get_all_chapters(self) -> list[ChapterORM]:
         """Helper to get all chapters from the novel object."""
@@ -85,6 +85,57 @@ class Orchestrator:
         self.generate_new_chapter()
         
         print("--- Creation Cycle Finished ---")
+
+    def regenerate_chapter_content(self, chapter: ChapterORM) -> ChapterORM:
+        """
+        Regenerates the content for a single chapter based on its summary,
+        using the novel's current settings.
+        """
+        print(f"\n--- Regenerating Content for Chapter: {chapter.title} ---")
+        
+        # 1. Get novel configuration
+        config = self.novel.config or {}
+        language = config.get("language", "Chinese")
+        word_count_min = config.get("word_count_min", 300)
+        word_count_max = config.get("word_count_max", 1000)
+
+        # 2. Assemble context (excluding the chapter being regenerated)
+        query = f"Context for rewriting the chapter '{chapter.title}'."
+        # Temporarily remove the chapter to avoid it being used as its own context
+        original_arc_chapters = chapter.arc.chapters[:]
+        chapter.arc.chapters = [c for c in original_arc_chapters if c.id != chapter.id]
+        context = self.context_assembler.assemble(query)
+        chapter.arc.chapters = original_arc_chapters # Restore chapters
+
+        # 3. Generate new content
+        new_content = self.content_agent.execute(
+            summary=chapter.summary,
+            context=context,
+            language=language,
+            word_count_min=word_count_min,
+            word_count_max=word_count_max
+        )
+        
+        chapter.content = new_content
+        chapter.version += 1 # Increment version
+        
+        # 4. Run through quality loop
+        try:
+            final_chapter = self._run_quality_loop(chapter)
+        except Exception as e:
+            print(f"Error during chapter regeneration quality loop: {e}")
+            # Revert content on failure? For now, we'll just log and return.
+            return chapter 
+            
+        # 5. Update memory fabric
+        print("Updating memory fabric with regenerated chapter...")
+        self.episodic_layer.update(final_chapter)
+        self.semantic_layer.update(final_chapter)
+        self.world_state_layer.update(final_chapter)
+        self.character_layer.update(final_chapter)
+        
+        return final_chapter
+
 
     def generate_new_volume(self):
         """
@@ -155,10 +206,14 @@ class Orchestrator:
 
             # 4. Improve the chapter
             print("Quality loop failed. Improving chapter...")
+            config = self.novel.config or {}
             new_content = self.improve_agent.execute(
                 original_content=chapter_draft.content,
                 summary=chapter_draft.summary,
-                feedback=all_feedback
+                feedback=all_feedback,
+                language=config.get("language", "Chinese"),
+                word_count_min=config.get("word_count_min", 300),
+                word_count_max=config.get("word_count_max", 1000)
             )
             chapter_draft.content = new_content
         
@@ -184,7 +239,15 @@ class Orchestrator:
         
         # Initial Draft Generation
         summary = self.summary_agent.execute(arc_outline=current_arc.summary, context=context)
-        content = self.content_agent.execute(summary=summary, context=context)
+        
+        config = self.novel.config or {}
+        content = self.content_agent.execute(
+            summary=summary, 
+            context=context,
+            language=config.get("language", "Chinese"),
+            word_count_min=config.get("word_count_min", 300),
+            word_count_max=config.get("word_count_max", 1000)
+        )
 
         chapter_draft = ChapterORM(
             title=f"Chapter {chapter_count + 1}",
@@ -216,7 +279,7 @@ class Orchestrator:
 if __name__ == '__main__':
     # This block is for direct script testing and now requires a database session.
     from ..db.session import SessionLocal
-    from ..crud import novel as novel_crud
+    from ..crud import novel as novel_crud, chapter as chapter_crud
 
     db = SessionLocal()
     try:
@@ -232,6 +295,12 @@ if __name__ == '__main__':
         
         print("\n--- RUNNING A CYCLE ---")
         orchestrator.run_cycle()
+
+        # Example of regenerating a chapter
+        # all_chapters = orchestrator.get_all_chapters()
+        # if all_chapters:
+        #     print("\n--- REGENERATING A CHAPTER ---")
+        #     orchestrator.regenerate_chapter_content(all_chapters[0])
         
         # The changes are in memory; we need to commit them to see them in the DB
         print("\n--- SAVING NOVEL STATE TO DB ---")

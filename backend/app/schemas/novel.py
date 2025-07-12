@@ -1,5 +1,11 @@
-from pydantic import BaseModel
-from typing import List, Optional, Any
+from pydantic import BaseModel, Field
+from typing import List, Optional, Any, Dict
+
+# --- Config Schema ---
+class NovelConfig(BaseModel):
+    language: str = "Chinese"
+    word_count_min: int = 300
+    word_count_max: int = 1000
 
 # --- Base Schemas ---
 # These are the base schemas with fields common to both creation and reading.
@@ -21,7 +27,7 @@ class VolumeBase(BaseModel):
 class NovelBase(BaseModel):
     title: str
     high_level_concept: str
-    config: Optional[dict] = None
+    config: NovelConfig = Field(default_factory=NovelConfig)
 
 
 # --- Create Schemas ---

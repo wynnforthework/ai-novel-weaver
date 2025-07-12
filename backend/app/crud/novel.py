@@ -12,7 +12,7 @@ def create_novel(db: Session, novel: schemas.NovelCreate):
     db_novel = models.Novel(
         title=novel.title,
         high_level_concept=novel.high_level_concept,
-        config=novel.config
+        config=novel.config.model_dump() if novel.config else {}
     )
     db.add(db_novel)
     db.commit()
@@ -30,7 +30,7 @@ def get_or_create_novel(db: Session, novel_id: int = 1) -> models.Novel:
         default_novel_schema = schemas.NovelCreate(
             title="The Quantum Serpent",
             high_level_concept="A sci-fi thriller about a sentient AI that escapes into the quantum realm.",
-            config={"totalTokenBudget": 4096}
+            # config will use default from the model
         )
         db_novel = create_novel(db, novel=default_novel_schema)
     return db_novel
@@ -43,6 +43,18 @@ def update_novel(db: Session, novel: models.Novel):
     db.commit()
     db.refresh(novel)
     return novel
+
+def update_novel_config(db: Session, novel_id: int, config: schemas.NovelConfig) -> models.Novel:
+    """
+    Updates the configuration for a specific novel.
+    """
+    db_novel = get_novel(db, novel_id=novel_id)
+    if db_novel:
+        db_novel.config = config.model_dump()
+        db.add(db_novel)
+        db.commit()
+        db.refresh(db_novel)
+    return db_novel
 
 def delete_novel(db: Session, novel_id: int):
     """
