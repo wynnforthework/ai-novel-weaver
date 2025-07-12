@@ -10,31 +10,18 @@ interface Novel {
   high_level_concept: string;
 }
 
-const useNovels = () => {
-  const [novels, setNovels] = useState<Novel[]>([]);
-  const [newTitle, setNewTitle] = useState("");
-  const [newConcept, setNewConcept] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
+interface NovelFormProps {
+  onNovelCreated: (novel: Novel) => void;
+}
+
+const NovelForm: React.FC<NovelFormProps> = ({ onNovelCreated }) => {
+  const [title, setTitle] = useState("");
+  const [concept, setConcept] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const router = useRouter();
 
-  useEffect(() => {
-    fetch("http://localhost:8000/api/v1/novels")
-      .then((res) => res.json())
-      .then((data) => {
-        setNovels(data);
-        setIsLoading(false);
-      })
-      .catch((err) => {
-        setError("Failed to fetch novels.");
-        setIsLoading(false);
-        console.error(err);
-      });
-  }, []);
-
-  const handleCreateNovel = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle || !newConcept) {
+    if (!title || !concept) {
       setError("Please provide both a title and a concept.");
       return;
     }
@@ -44,18 +31,68 @@ const useNovels = () => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        title: newTitle,
-        high_level_concept: newConcept,
+        title: title,
+        high_level_concept: concept,
       }),
     });
 
     if (response.ok) {
       const newNovel = await response.json();
-      router.push(`/novels/${newNovel.id}`);
+      onNovelCreated(newNovel);
     } else {
       setError("Failed to create novel.");
     }
   };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+        <input
+        type="text"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        placeholder="Novel Title"
+        className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500 text-white"
+        />
+        <textarea
+        value={concept}
+        onChange={(e) => setConcept(e.target.value)}
+        placeholder="High-Level Concept (e.g., A sci-fi thriller about...)"
+        className="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500 text-white"
+        rows={4}
+        />
+        <button type="submit" className="w-full px-6 py-3 bg-cyan-600 text-white font-bold rounded-lg shadow-md hover:bg-cyan-700 transition-colors">
+        Create Novel
+        </button>
+        {error && <p className="text-red-500 text-sm mt-2">{error}</p>}
+    </form>
+  )
+}
+
+
+const useNovels = () => {
+  const [novels, setNovels] = useState<Novel[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchNovels = () => {
+    setIsLoading(true);
+    fetch("http://localhost:8000/api/v1/novels")
+      .then((res) => res.json())
+      .then((data) => {
+        setNovels(data);
+      })
+      .catch((err) => {
+        setError("Failed to fetch novels.");
+        console.error(err);
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    fetchNovels();
+  }, []);
 
   const handleDeleteNovel = async (novelId: number) => {
     if (window.confirm('Are you sure you want to delete this novel? This action cannot be undone.')) {
@@ -64,7 +101,6 @@ const useNovels = () => {
           method: 'DELETE',
         });
         if (response.ok) {
-          // Refresh the list of novels after deletion
           fetchNovels();
         } else {
           console.error('Failed to delete novel');
@@ -75,11 +111,17 @@ const useNovels = () => {
     }
   };
 
-  return { novels, isLoading, error, handleNovelCreated, handleDeleteNovel };
+  return { novels, isLoading, error, fetchNovels, handleDeleteNovel };
 };
 
 const Home = () => {
-  const { novels, isLoading, error, handleNovelCreated, handleDeleteNovel } = useNovels();
+  const { novels, isLoading, error, fetchNovels, handleDeleteNovel } = useNovels();
+  const router = useRouter();
+
+  const handleNovelCreated = (novel: Novel) => {
+    // Navigate to the new novel's page
+    router.push(`/novels/${novel.id}`);
+  };
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-start p-24 bg-gray-900 text-white">
