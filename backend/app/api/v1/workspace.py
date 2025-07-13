@@ -11,6 +11,7 @@ from ...crud import inspiration as inspiration_crud
 from ...schemas.novel import Novel
 from ...crud import novel as novel_crud
 from ...services.orchestrator import Orchestrator
+from ...core.agents.config_updater import ConfigUpdaterAgent
 
 
 router = APIRouter()
@@ -33,6 +34,10 @@ llm_service_instance = LLMService()
 class InspirationRequest(BaseModel):
     idea: str
 
+class UpdateConfigRequest(BaseModel):
+    prompt: str
+    config: str
+
 @router.post("/generate-inspiration", response_model=Inspiration)
 def generate_inspiration(request: InspirationRequest, db: Session = Depends(get_db)):
     """
@@ -53,6 +58,20 @@ def generate_inspiration(request: InspirationRequest, db: Session = Depends(get_
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to generate inspiration: {e}"
         )
+
+@router.post("/update-config-with-ai")
+def update_config_with_ai(request: UpdateConfigRequest):
+    """
+    Updates the novel configuration JSON based on a user prompt using an AI agent.
+    """
+    try:
+        llm_service = LLMService()
+        agent = ConfigUpdaterAgent(llm_service)
+        result = agent.execute(prompt=request.prompt, current_config_str=request.config)
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to update config with AI: {str(e)}")
+
 
 @router.get("/inspirations", response_model=List[Inspiration])
 def get_all_inspirations(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
