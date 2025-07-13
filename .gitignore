@@ -148,3 +148,4 @@ yarn-error.log*
 backend/novel_database.db
 backend/novel_database.db
 novel.config.json
+novel_database.db
