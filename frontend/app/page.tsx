@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Header from './components/Header';
 import NewNovelModal from './components/NewNovelModal';
 import NovelView, { Novel } from './components/NovelView';
@@ -74,7 +75,10 @@ const defaultConfig = {
   }
 };
 
-export default function Home() {
+function HomeComponent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
   const [novels, setNovels] = useState<Novel[]>([]);
   const [activeNovel, setActiveNovel] = useState<Novel | null>(null);
   const [isLoadingNovels, setIsLoadingNovels] = useState(true);
@@ -96,6 +100,43 @@ export default function Home() {
   const [mainView, setMainView] = useState<MainView>('home');
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
   const [novelConfig, setNovelConfig] = useState(JSON.stringify(defaultConfig, null, 2));
+
+  useEffect(() => {
+    // This effect synchronizes the component state from the URL search params
+    const view = searchParams.get('view') as MainView;
+    const novelId = searchParams.get('novelId');
+    const chapterId = searchParams.get('chapterId');
+    const blueprint = searchParams.get('blueprint');
+
+    if (view) {
+      setMainView(view);
+    } else {
+      setMainView('home');
+    }
+    
+    if (novelId) {
+      // Find and set the active novel. Fetch if novels aren't loaded yet.
+      const novel = novels.find(n => n.id === parseInt(novelId));
+      if (novel) {
+        setActiveNovel(novel);
+        if (blueprint) {
+          handleAnalyzeBlueprint(novel.id);
+        }
+      } else if (novels.length === 0) {
+        fetchNovels(); // novels will be set, and this effect will re-run
+      }
+    } else {
+      setActiveNovel(null);
+    }
+
+    if (chapterId) {
+      setViewingChapterId(parseInt(chapterId));
+    } else {
+      setViewingChapterId(null);
+    }
+
+  }, [searchParams, novels]);
+
 
   const fetchInspirations = () => {
     fetch("http://localhost:8000/api/v1/workspace/inspirations")
@@ -126,19 +167,15 @@ export default function Home() {
   };
 
   const handleNavigate = (view: 'home' | 'works' | 'inspirations') => {
-    setMainView(view);
-    setActiveNovel(null);
-    setViewingChapterId(null);
-    setAnalysis(null);
-    if(view === 'works' && novels.length === 0) {
-        fetchNovels();
-    }
-    if (view === 'inspirations') {
-        fetchInspirations();
-    }
+    const newPath = view === 'home' ? '/' : `/?view=${view}`;
+    router.push(newPath);
+    // State will be updated by the useEffect listening to searchParams
   };
   
   const handleAnalyzeBlueprint = async (novelId: number) => {
+    // Only update URL, the effect will handle the rest
+    router.push(`/?view=editor&novelId=${novelId}&blueprint=true`);
+    
     const novel = novels.find(n => n.id === novelId);
     if (!novel) return;
 
@@ -203,7 +240,8 @@ export default function Home() {
       const newInspiration = await response.json();
       setInspirations([newInspiration, ...inspirations]);
       setIsInspirationModalOpen(false);
-      handleNavigate('inspirations');
+      // Navigate to the inspirations view
+      router.push('/?view=inspirations');
 
     } catch (error) {
       console.error(error);
@@ -386,8 +424,15 @@ export default function Home() {
   };
 
   const handleSelectNovel = (novel: Novel) => {
-    setActiveNovel(novel);
-    setMainView('editor');
+    router.push(`/?view=editor&novelId=${novel.id}`);
+    // State will be updated by the useEffect
+  };
+
+  const handleSelectChapter = (chapterId: number) => {
+    const novelId = activeNovel?.id;
+    if (novelId) {
+      router.push(`/?view=editor&novelId=${novelId}&chapterId=${chapterId}`);
+    }
   };
 
   const handleSaveChapterContent = async (chapterId: number, newContent: string) => {
@@ -468,15 +513,15 @@ export default function Home() {
     
     if (mainView === 'editor') {
         if (isAnalyzing || !activeNovel) return <main className="flex-1 p-8 flex justify-center items-center"><p className="text-gray-500">{isAnalyzing ? '正在分析小说...' : '返回作品列表...'}</p></main>;
-        if (analysis) return <BlueprintView analysis={analysis} novelTitle={activeNovel.title || ''} onBack={() => handleNavigate('works')} />;
+        if (analysis) return <BlueprintView analysis={analysis} novelTitle={activeNovel.title || ''} onBack={() => router.push('/?view=works')} />;
         if (viewingChapterId) {
           const chapter = activeNovel.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters).find(c => c.id === viewingChapterId);
-          if (chapter) return <ChapterView chapter={chapter} onBack={() => setViewingChapterId(null)} onSave={handleSaveChapterContent} onRegenerate={handleOpenRegenerateChapterModal} onNavigate={handleNavigation} hasPrev={false} hasNext={false} />;
+          if (chapter) return <ChapterView chapter={chapter} onBack={() => router.push(`/?view=editor&novelId=${activeNovel.id}`)} onSave={handleSaveChapterContent} onRegenerate={handleOpenRegenerateChapterModal} onNavigate={handleNavigation} hasPrev={false} hasNext={false} />;
         }
         return <NovelView 
           novel={activeNovel} 
           onNovelUpdate={fetchNovels} 
-          onSelectChapter={setViewingChapterId} 
+          onSelectChapter={handleSelectChapter} 
           onCreateChapter={handleOpenCreateChapterModal} 
           isSubmitting={isSubmitting} 
         />;
@@ -505,5 +550,13 @@ export default function Home() {
         isSubmitting={isSubmitting}
       />
     </div>
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <HomeComponent />
+    </Suspense>
   );
 }
