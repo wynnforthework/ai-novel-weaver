@@ -12,6 +12,7 @@ import BlueprintView, { BlueprintAnalysis } from './components/BlueprintView';
 import MyWorksView from './components/MyWorksView';
 import InspirationLibraryView, { Inspiration } from './components/InspirationLibraryView';
 import HomeView from './components/HomeView';
+import LoadingModal from './components/LoadingModal';
 
 type MainView = 'home' | 'works' | 'inspirations' | 'editor';
 
@@ -100,6 +101,7 @@ function HomeComponent() {
   const [mainView, setMainView] = useState<MainView>('home');
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
   const [novelConfig, setNovelConfig] = useState<object>(defaultConfig);
+  const [isCreatingNovel, setIsCreatingNovel] = useState(false);
 
   useEffect(() => {
     // This effect synchronizes the component state from the URL search params
@@ -243,6 +245,7 @@ function HomeComponent() {
   };
 
   const handleCreateNovelFromConfig = async (config: any) => {
+    setIsCreatingNovel(true);
     try {
       // Extract title and high_level_concept from the nested config object
       const title = config?.novel_config?.basic_settings?.title || "未命名的小说";
@@ -267,23 +270,18 @@ function HomeComponent() {
 
       const newNovel = await createResponse.json();
 
-      // Immediately kickstart the novel creation process
-      const kickstartResponse = await fetch(`http://localhost:8000/api/v1/novels/${newNovel.id}/kickstart`, {
-        method: 'POST',
-      });
-
-      if (!kickstartResponse.ok) {
-        const errorData = await kickstartResponse.json();
-        throw new Error(errorData.detail || '启动小说创作流程失败');
-      }
+      // The backend now handles kickstarting in the same transaction.
+      // We don't need a separate call.
 
       await fetchNovels(); // Refresh the list of novels
-      alert('小说创建并初始化成功!');
+      // alert('小说创建并初始化成功!'); // Replaced with modal
       router.push(`/?view=editor&novelId=${newNovel.id}`); // Navigate directly to the editor
       
     } catch (error) {
        const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
        alert(`创建小说时出错: ${errorMessage}`);
+    } finally {
+      setIsCreatingNovel(false);
     }
   };
 
@@ -612,6 +610,10 @@ function HomeComponent() {
         onClose={() => setIsInspirationModalOpen(false)}
         onSubmit={handleInspirationSubmit}
         isSubmitting={isSubmitting}
+      />
+      <LoadingModal 
+        isOpen={isCreatingNovel}
+        message="正在创建小说并初始化内容，请稍候..."
       />
     </div>
   );

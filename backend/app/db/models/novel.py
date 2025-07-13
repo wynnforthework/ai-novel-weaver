@@ -17,6 +17,7 @@ class Volume(Base):
     __tablename__ = "volumes"
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String)
+    summary = Column(Text, nullable=True) # Adding the missing summary field
     blueprint = Column(Text)
     novel_id = Column(Integer, ForeignKey("novels.id"))
     novel = relationship("Novel", back_populates="volumes")
