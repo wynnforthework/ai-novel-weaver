@@ -1,22 +1,25 @@
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
+from sqlalchemy.orm import joinedload
+from sqlalchemy.orm.attributes import flag_modified
 from ..db.models import novel as models
 from ..schemas import novel as schemas
 
-def get_novel(db: Session, novel_id: int):
-    return (
-        db.query(models.Novel)
+async def get_novel(db: AsyncSession, novel_id: int):
+    result = await db.execute(
+        select(models.Novel)
         .options(
             joinedload(models.Novel.volumes)
             .joinedload(models.Volume.arcs)
             .joinedload(models.Arc.chapters)
         )
         .filter(models.Novel.id == novel_id)
-        .first()
     )
+    return result.scalars().first()
 
-def get_novels(db: Session, skip: int = 0, limit: int = 100):
-    return (
-        db.query(models.Novel)
+async def get_novels(db: AsyncSession, skip: int = 0, limit: int = 100):
+    result = await db.execute(
+        select(models.Novel)
         .options(
             joinedload(models.Novel.volumes)
             .joinedload(models.Volume.arcs)
@@ -25,14 +28,12 @@ def get_novels(db: Session, skip: int = 0, limit: int = 100):
         .order_by(models.Novel.id)
         .offset(skip)
         .limit(limit)
-        .all()
     )
+    return result.scalars().all()
 
-def create_novel(db: Session, novel: schemas.NovelCreate):
-    # Use the Pydantic model's dump to get a dictionary
+async def create_novel(db: AsyncSession, novel: schemas.NovelCreate):
     novel_data = novel.model_dump(exclude_unset=True)
     
-    # Let the database default handle the config if it's not provided
     if 'config' in novel_data:
         db_novel = models.Novel(
             title=novel.title,
@@ -43,57 +44,45 @@ def create_novel(db: Session, novel: schemas.NovelCreate):
         db_novel = models.Novel(
             title=novel.title,
             high_level_concept=novel.high_level_concept
-            # config is omitted, so DB default will be used
         )
 
     db.add(db_novel)
-    db.commit()
-    db.refresh(db_novel)
+    await db.commit()
+    await db.refresh(db_novel)
     return db_novel
 
-def get_or_create_novel(db: Session, novel_id: int = 1) -> models.Novel:
+async def update_novel_config(db: AsyncSession, novel_id: int, config: schemas.NovelConfig):
+    db_novel = await get_novel(db, novel_id)
+    if db_novel:
+        new_config = db_novel.config.copy() if db_novel.config is not None else {}
+        update_data = config.model_dump(exclude_unset=True)
+        new_config.update(update_data)
+        db_novel.config = new_config
+        flag_modified(db_novel, "config")
+        
+        await db.commit()
+        await db.refresh(db_novel)
+    return db_novel
+
+async def delete_novel(db: AsyncSession, novel_id: int):
+    db_novel = await get_novel(db, novel_id)
+    if db_novel:
+        await db.delete(db_novel)
+        await db.commit()
+        return novel_id
+    return None
+
+async def get_or_create_novel(db: AsyncSession, novel_id: int = 1) -> models.Novel:
     """
     Tries to get a novel by ID. If it doesn't exist, creates a default one.
     This is useful for our singleton-style application.
     """
-    db_novel = get_novel(db, novel_id=novel_id)
+    db_novel = await get_novel(db, novel_id=novel_id)
     if db_novel is None:
         print(f"Novel with id {novel_id} not found. Creating a default novel.")
         default_novel_schema = schemas.NovelCreate(
             title="The Quantum Serpent",
             high_level_concept="A sci-fi thriller about a sentient AI that escapes into the quantum realm.",
-            # config will use default from the model
         )
-        db_novel = create_novel(db, novel=default_novel_schema)
-    return db_novel
-
-def update_novel(db: Session, novel: models.Novel):
-    """
-    Takes a novel ORM object that has been modified in memory and commits the changes.
-    """
-    db.add(novel)
-    db.commit()
-    db.refresh(novel)
-    return novel
-
-def update_novel_config(db: Session, novel_id: int, config: schemas.NovelConfig) -> models.Novel:
-    """
-    Updates the configuration for a specific novel.
-    """
-    db_novel = get_novel(db, novel_id=novel_id)
-    if db_novel:
-        db_novel.config = config.model_dump()
-        db.add(db_novel)
-        db.commit()
-        db.refresh(db_novel)
-    return db_novel
-
-def delete_novel(db: Session, novel_id: int):
-    """
-    Deletes a novel and all of its associated data (volumes, arcs, chapters).
-    """
-    db_novel = get_novel(db, novel_id=novel_id)
-    if db_novel:
-        db.delete(db_novel)
-        db.commit()
+        db_novel = await create_novel(db, novel=default_novel_schema)
     return db_novel 
