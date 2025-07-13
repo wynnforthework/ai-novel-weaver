@@ -16,6 +16,7 @@ from ..core.agents.summary import SummaryAgent
 from ..core.agents.content import ContentAgent
 from ..core.agents.improve import GenericImproveAgent
 from ..core.validators.world_consistency import WorldConsistencyValidator
+import json
 
 
 class Orchestrator:
@@ -281,6 +282,14 @@ class Orchestrator:
         """
         Orchestrates the generation of a new chapter for a specific arc.
         """
+        # If no specific arc is provided, find the last one
+        if not arc:
+            if not self.novel.volumes or not self.novel.volumes[-1].arcs:
+                # This case should ideally be handled by the planning agent
+                print("No arc to generate chapter for. Need to generate an arc first.")
+                return None
+            arc = self.novel.volumes[-1].arcs[-1]
+
         print(f"Orchestrating new chapter generation for arc: {arc.title}...")
         
         # Get the last chapter to provide it as context
@@ -295,7 +304,7 @@ class Orchestrator:
         
         # Determine summary: use override or generate new. Respects empty string as a valid override.
         summary = config_override.summary if config_override and config_override.summary is not None else self.summary_agent.execute(arc_outline=cast(str, arc.summary), context=context)
-        
+
         # Determine title using total chapter count for the novel
         total_chapter_count = len(self.get_all_chapters())
         title = config_override.title if config_override and config_override.title else f"第{total_chapter_count + 1}章"
@@ -313,7 +322,8 @@ class Orchestrator:
             context=context,
             language=novel_config.get("language", "Chinese"),
             word_count_min=word_count_min,
-            word_count_max=word_count_max
+            word_count_max=word_count_max,
+            existing_title=config_override.title if config_override else None
         )
         
         new_chapter_draft = ChapterORM(
@@ -328,7 +338,7 @@ class Orchestrator:
         except Exception as e:
             print(f"Error during chapter generation quality loop: {e}")
             return None # Indicate failure
-            
+
         # Add to the arc and update memory
         arc.chapters.append(final_chapter)
         
@@ -337,9 +347,10 @@ class Orchestrator:
         self.semantic_layer.update(final_chapter)
         self.world_state_layer.update(final_chapter)
         self.character_layer.update(final_chapter)
-
+        
         print(f"Successfully generated and persisted '{final_chapter.title}' in '{arc.title}'")
         return final_chapter
+
 
     def generate_new_chapter(self):
         """

@@ -1,23 +1,114 @@
-from typing import List
+import json
+import re
+from typing import List, Optional
+
 from sqlalchemy.orm import Session
 from ..schemas.novel import ChapterCreateConfig, ChapterRegenerateConfig, Chapter, ChapterBulkCreateConfig
-from ..services.orchestrator import Orchestrator
 from ..crud import chapter as chapter_crud, arc as arc_crud
-from ..db.models.novel import Novel as NovelORM
+from ..db.models.novel import Novel as NovelORM, Arc as ArcORM, Chapter as ChapterORM
 from .llm_service import LLMService
+from .context_assembler import ContextAssembler
+from ..core.agents.content import ContentAgent
+from ..core.memory.episodic import EpisodicLayer
+from ..core.memory.semantic import SemanticLayer
+from ..services.orchestrator import Orchestrator
+from app.schemas.chapter import ChapterConfig, ChapterCreate, ChapterUpdate
+
+
+def extract_json_from_string(s: str) -> Optional[str]:
+    """
+    Extracts a JSON object from a string, even if it's embedded in other text
+    or markdown code blocks.
+    """
+    # Look for a markdown code block
+    match = re.search(r"```json\s*(\{.*?\})\s*```", s, re.DOTALL)
+    if match:
+        return match.group(1)
+
+    # Look for the first '{' and the last '}'
+    try:
+        start = s.index('{')
+        end = s.rindex('}') + 1
+        return s[start:end]
+    except ValueError:
+        return None
+
+
+def _get_context_for_new_chapter(db: Session, arc: ArcORM) -> str:
+    """Helper to assemble context for a new chapter."""
+    novel = arc.volume.novel
+    all_chapters = [
+        chapter
+        for volume in novel.volumes
+        for arc_item in volume.arcs
+        for chapter in arc_item.chapters
+    ]
+    
+    # A simplified context assembler logic, directly in the service
+    last_chapter_content = f"The previous chapter ended with: {all_chapters[-1].content[-500:]}" if all_chapters else ""
+    context_query = f"What is the immediate context for the next scene in the arc '{arc.title}'? {last_chapter_content}"
+    
+    # This is a mock/simplified version of the full context assembler
+    return f"Arc Summary: {arc.summary}\n\n{last_chapter_content}"
 
 
 def create_new_chapter(db: Session, arc_id: int, config: ChapterCreateConfig) -> Chapter:
+    """
+    This function is complex due to its interaction with the orchestrator.
+    For now, we will focus on the creation logic.
+    """
+    pass
+
     arc = arc_crud.get_arc(db, arc_id)
     if not arc:
         raise ValueError(f"Arc with id {arc_id} not found.")
-    
-    orchestrator = Orchestrator(novel=arc.volume.novel, llm_service=LLMService())
-    new_chapter = orchestrator.generate_new_chapter_for_arc(arc=arc, config_override=config)
-    
-    db.commit()
-    db.refresh(new_chapter)
-    return new_chapter
+
+    llm_service = LLMService()
+    content_agent = ContentAgent(llm_service)
+
+    context = _get_context_for_new_chapter(db, arc)
+    novel_config = arc.volume.novel.config or {}
+
+    raw_response = content_agent.execute(
+        summary=config.summary or "Continue the story logically.",
+        context=context,
+        language=novel_config.get("language", "Chinese"),
+        word_count_min=config.word_count_min or novel_config.get("word_count_min", 300),
+        word_count_max=config.word_count_max or novel_config.get("word_count_max", 1000),
+        existing_title=config.title
+    )
+
+    try:
+        generated_data = json.loads(raw_response)
+        
+        final_title = config.title or generated_data.get('title')
+        if not final_title:
+            total_chapters = sum(len(a.chapters) for v in arc.volume.novel.volumes for a in v.arcs)
+            final_title = f"第 {total_chapters + 1} 章"
+
+        final_summary = config.summary or generated_data.get('summary', 'AI generated summary.')
+        final_content = generated_data.get('content', 'Error: AI did not return content.')
+
+        # Create the ORM object and append it to the arc's chapter list
+        # This is the correct way to create a new chapter within the session
+        new_chapter = ChapterORM(
+            title=final_title,
+            summary=final_summary,
+            content=final_content,
+            arc_id=arc_id
+        )
+        arc.chapters.append(new_chapter)
+        
+        db.commit()
+        # After commit, the new_chapter object is expired. We need to refresh it
+        # to get the newly assigned ID and other default values.
+        db.refresh(new_chapter)
+        return new_chapter
+
+    except (json.JSONDecodeError, KeyError) as e:
+        print(f"Error processing LLM response in chapter_service: {e}")
+        raise ValueError("Failed to create chapter due to invalid AI response.")
+
 
 def regenerate_chapter_content(db: Session, chapter_id: int, config: ChapterRegenerateConfig) -> Chapter:
     chapter = chapter_crud.get_chapter(db, chapter_id)
@@ -32,34 +123,25 @@ def regenerate_chapter_content(db: Session, chapter_id: int, config: ChapterRege
     return updated_chapter
 
 def bulk_create_chapters(db: Session, arc_id: int, config: ChapterBulkCreateConfig) -> List[Chapter]:
-    arc = arc_crud.get_arc(db, arc_id)
-    if not arc:
-        raise ValueError(f"Arc with id {arc_id} not found.")
-
     created_chapters = []
-    orchestrator = Orchestrator(novel=arc.volume.novel, llm_service=LLMService())
-
     for i in range(config.count):
         print(f"Creating chapter {i + 1} of {config.count}...")
-
-        current_config = ChapterCreateConfig(
-            title=f"{config.title} - Part {i + 1}" if config.title else None,
-            summary=config.summary if i == 0 else None, # Only use summary for the first chapter
-            word_count_min=config.word_count_min,
-            word_count_max=config.word_count_max,
-        )
-
-        new_chapter = orchestrator.generate_new_chapter_for_arc(arc=arc, config_override=current_config)
         
+        # For subsequent chapters, we don't pass the summary to encourage continuation
+        current_summary = config.summary if i == 0 else ""
+        
+        new_chapter_config = ChapterCreateConfig(
+            title=f"{config.title} - Part {i + 1}" if config.title else None,
+            summary=current_summary,
+            word_count_min=config.word_count_min,
+            word_count_max=config.word_count_max
+        )
+        
+        new_chapter = create_new_chapter(db, arc_id, new_chapter_config)
         if new_chapter:
             created_chapters.append(new_chapter)
         else:
-            print(f"Failed to create chapter {i + 1}. Halting bulk creation.")
+            print(f"Stopping bulk creation due to failure on chapter {i+1}.")
             break
             
-    db.commit()
-    # Refresh each chapter to get the latest state from the DB
-    for chapter in created_chapters:
-        db.refresh(chapter)
-
     return created_chapters 
