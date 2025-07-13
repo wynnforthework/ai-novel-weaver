@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-from ... import schemas
+from ...schemas.novel import Novel
 from ...crud import novel as novel_crud
 from ...db.session import SessionLocal
 from ...services.orchestrator import Orchestrator
@@ -23,7 +23,7 @@ def get_db():
 # Create a single LLMService instance to be shared across the application.
 llm_service_instance = LLMService()
 
-@router.post("/run-cycle/{novel_id}", response_model=schemas.novel.Novel)
+@router.post("/run-cycle/{novel_id}", response_model=Novel)
 def run_creation_cycle(novel_id: int, db: Session = Depends(get_db)):
     """
     Runs a single creation cycle for a specific novel.

@@ -16,6 +16,23 @@ class ChapterBase(BaseModel):
     content: str
     version: int = 1
 
+class ChapterUpdate(BaseModel):
+    title: str
+    summary: str
+    content: Optional[str] = None
+
+class ChapterCreateConfig(BaseModel):
+    title: Optional[str] = None
+    summary: Optional[str] = None # This is the chapter outline/大纲
+    word_count_min: Optional[int] = None
+    word_count_max: Optional[int] = None
+
+class ChapterRegenerateConfig(BaseModel):
+    title: Optional[str] = None
+    summary: Optional[str] = None
+    word_count_min: Optional[int] = None
+    word_count_max: Optional[int] = None
+
 class ArcBase(BaseModel):
     title: str
     summary: str

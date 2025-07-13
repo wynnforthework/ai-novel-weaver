@@ -40,10 +40,24 @@ export default function LeftSidebar({ novels, isLoading, activeNovel, onSelectNo
       </div>
       <div>
         <h2 className="text-sm font-semibold text-gray-900 mb-4">最近项目</h2>
+        <ul className="space-y-1">
+            <li>
+                <a
+                href="#"
+                onClick={(e) => {
+                    e.preventDefault();
+                    onSelectNovel(null);
+                }}
+                className="block text-sm text-gray-600 hover:text-blue-600 p-2 rounded-md hover:bg-gray-100 font-medium"
+                >
+                ← 返回主页
+                </a>
+            </li>
+        </ul>
         {isLoading ? (
           <p className="text-sm text-gray-500">Loading...</p>
         ) : (
-          <ul className="space-y-1">
+          <ul className="space-y-1 mt-2">
             {novels.map((project) => (
               <li key={project.id}>
                 <a 

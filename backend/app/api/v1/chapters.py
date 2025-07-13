@@ -1,16 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
+from typing import Optional
 from sqlalchemy.orm import Session
 
-from ... import schemas
+from ...schemas.novel import Chapter, ChapterUpdate, ChapterCreateConfig, ChapterRegenerateConfig
 from ...crud import chapter as chapter_crud
 from ...db.session import SessionLocal
+from ...services import chapter_service
 
 router = APIRouter()
-
-class ChapterUpdate(BaseModel):
-    title: str
-    summary: str
 
 def get_db():
     db = SessionLocal()
@@ -19,7 +17,21 @@ def get_db():
     finally:
         db.close()
 
-@router.get("/{chapter_id}", response_model=schemas.novel.Chapter)
+@router.post("/arcs/{arc_id}/chapters", response_model=Chapter, status_code=status.HTTP_201_CREATED)
+def create_new_chapter_for_arc(arc_id: int, config: ChapterCreateConfig, db: Session = Depends(get_db)):
+    """
+    Generates and adds a new chapter for a specific arc.
+    """
+    new_chapter = chapter_service.generate_and_add_chapter(db=db, arc_id=arc_id, config=config)
+    if not new_chapter:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Arc with id {arc_id} not found or failed to generate chapter."
+        )
+    return new_chapter
+
+
+@router.get("/{chapter_id}", response_model=Chapter)
 def read_chapter(chapter_id: int, db: Session = Depends(get_db)):
     """
     Retrieve a single chapter by its ID.
@@ -29,35 +41,39 @@ def read_chapter(chapter_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Chapter not found")
     return db_chapter
 
-@router.put("/{chapter_id}", response_model=schemas.novel.Chapter)
+@router.put("/{chapter_id}", response_model=Chapter)
 def update_chapter(chapter_id: int, chapter: ChapterUpdate, db: Session = Depends(get_db)):
     """
-    Update a chapter's title and summary.
+    Update a chapter's title, summary, and content.
     """
-    return chapter_crud.update_chapter(db=db, chapter_id=chapter_id, title=chapter.title, summary=chapter.summary)
+    return chapter_crud.update_chapter(
+        db=db, 
+        chapter_id=chapter_id, 
+        title=chapter.title, 
+        summary=chapter.summary,
+        content=chapter.content
+    )
 
-@router.post("/{chapter_id}/regenerate", response_model=schemas.novel.Chapter)
-def regenerate_chapter_content(chapter_id: int, db: Session = Depends(get_db)):
+@router.post("/{chapter_id}/regenerate", response_model=Chapter)
+def regenerate_chapter_content(chapter_id: int, config: ChapterRegenerateConfig, db: Session = Depends(get_db)):
     """
-    Regenerate the content for a chapter based on its existing summary.
+    Regenerate the content for a chapter based on its existing summary,
+    with optional overrides for title, summary, and word count.
     """
-    # This is a placeholder for the real orchestration logic
-    # In the next step, I'll hook this up to the orchestrator
-    db_chapter = chapter_crud.get_chapter(db, chapter_id=chapter_id)
-    if db_chapter is None:
-        raise HTTPException(status_code=404, detail="Chapter not found")
-    
-    print(f"Placeholder: Regenerating content for chapter {db_chapter.title}...")
-    # In a real implementation, you would:
-    # 1. Get the novel's config (language, word count)
-    # 2. Call a service/agent to generate new content from db_chapter.summary
-    # 3. Update db_chapter.content with the new text
-    # 4. Save the chapter to the DB
-    
-    return db_chapter
+    regenerated_chapter = chapter_service.regenerate_chapter(
+        db=db, 
+        chapter_id=chapter_id,
+        config=config
+    )
+    if not regenerated_chapter:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Chapter with id {chapter_id} not found or failed to regenerate."
+        )
+    return regenerated_chapter
 
 
-@router.delete("/{chapter_id}", response_model=schemas.novel.Chapter)
+@router.delete("/{chapter_id}", response_model=Chapter)
 def delete_chapter(chapter_id: int, db: Session = Depends(get_db)):
     """
     Delete a chapter by its ID.

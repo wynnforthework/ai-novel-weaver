@@ -13,8 +13,8 @@ class SemanticLayer(MemoryLayer):
     """
     def __init__(self, model_name: str = 'all-MiniLM-L6-v2'):
         print("Initializing SemanticLayer...")
-        # Load a pre-trained sentence transformer model
-        self.model = SentenceTransformer(model_name)
+        # Load a pre-trained sentence transformer model and move it to the CPU
+        self.model = SentenceTransformer(model_name).to('cpu')
         self.dimension = self.model.get_sentence_embedding_dimension()
         
         # Initialize a FAISS index for efficient similarity search

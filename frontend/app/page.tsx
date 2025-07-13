@@ -3,10 +3,10 @@
 import { useState, useEffect } from 'react';
 import Header from './components/Header';
 import LeftSidebar from './components/LeftSidebar';
-import ChatCanvas from './components/ChatCanvas'; // Keep for now, might be removed or repurposed
-import RightSidebar from './components/RightSidebar';
 import NewNovelModal from './components/NewNovelModal';
-import NovelView, { Novel } from './components/NovelView'; // Import full Novel interface
+import NovelView, { Novel, Chapter } from './components/NovelView'; // Import full Novel interface
+import ChapterView from './components/ChapterView';
+import ChapterConfigModal, { ChapterConfig } from './components/ChapterConfigModal';
 
 // Summary interface for the list in the sidebar
 interface NovelSummary {
@@ -19,18 +19,109 @@ export default function Home() {
   const [activeNovel, setActiveNovel] = useState<Novel | null>(null);
   const [isLoadingNovels, setIsLoadingNovels] = useState(true); // For the initial list
   const [isLoadingNovel, setIsLoadingNovel] = useState(false); // For loading a single novel's details
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [viewingChapterId, setViewingChapterId] = useState<number | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false); // For NewNovelModal
+  
+  // State for the new ChapterConfigModal
+  const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
+  const [modalContext, setModalContext] = useState<{ type: 'create' | 'regenerate', arcId?: number, chapterId?: number }>({ type: 'create' });
+  const [initialModalConfig, setInitialModalConfig] = useState<Partial<ChapterConfig>>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleOpenCreateChapterModal = (arcId: number) => {
+    setModalContext({ type: 'create', arcId });
+    setInitialModalConfig({});
+    setIsConfigModalOpen(true);
+  };
+
+  const handleOpenRegenerateChapterModal = () => {
+    if (!activeNovel || !viewingChapterId) return;
+    const chapter = findChapter(viewingChapterId);
+    if (chapter) {
+        setModalContext({ type: 'regenerate', chapterId: viewingChapterId });
+        setInitialModalConfig({ title: chapter.title, summary: chapter.summary });
+        setIsConfigModalOpen(true);
+    }
+  };
+
+  const handleConfigModalSubmit = async (config: ChapterConfig) => {
+    if (modalContext.type === 'create' && modalContext.arcId) {
+        await handleApiCall(
+            `http://localhost:8000/api/v1/chapters/arcs/${modalContext.arcId}/chapters`,
+            'POST',
+            config,
+            "创建章节失败"
+        );
+    } else if (modalContext.type === 'regenerate' && modalContext.chapterId) {
+        await handleApiCall(
+            `http://localhost:8000/api/v1/chapters/${modalContext.chapterId}/regenerate`,
+            'POST',
+            config,
+            "重新生成章节失败"
+        );
+    }
+    setIsConfigModalOpen(false);
+    refreshActiveNovel();
+  };
+  
+  const handleApiCall = async (url: string, method: string, body: any, errorMsg: string) => {
+    setIsSubmitting(true);
+    try {
+        const response = await fetch(url, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+        });
+        if (!response.ok) {
+            const data = await response.json();
+            throw new Error(data.detail || errorMsg);
+        }
+    } catch (error) {
+        console.error(error);
+        alert(error instanceof Error ? error.message : errorMsg);
+        throw error; // re-throw to prevent closing modal etc.
+    } finally {
+        setIsSubmitting(false);
+    }
+  }
+
+  const findChapter = (chapterId: number) => {
+    if (!activeNovel) return null;
+    return activeNovel.volumes
+        .flatMap(v => v.arcs)
+        .flatMap(a => a.chapters)
+        .find(c => c.id === chapterId);
+  }
+
+  const handleNavigation = (direction: 'prev' | 'next') => {
+    if (!activeNovel || !viewingChapterId) return;
+    const allChapters = activeNovel.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters);
+    const currentIndex = allChapters.findIndex(c => c.id === viewingChapterId);
+    
+    if (direction === 'prev' && currentIndex > 0) {
+        setViewingChapterId(allChapters[currentIndex - 1].id);
+    } else if (direction === 'next' && currentIndex < allChapters.length - 1) {
+        setViewingChapterId(allChapters[currentIndex + 1].id);
+    }
+  }
 
   const handleSelectNovel = async (novelSummary: NovelSummary | null) => {
     if (!novelSummary) {
       setActiveNovel(null);
+      setViewingChapterId(null);
       return;
     }
 
-    if (activeNovel?.id === novelSummary.id) return; // Avoid refetching the same novel
+    // If the selected novel is already active, deselect it.
+    if (activeNovel?.id === novelSummary.id) {
+        setActiveNovel(null);
+        setViewingChapterId(null);
+        return;
+    }
 
     setIsLoadingNovel(true);
     setActiveNovel(null); // Clear previous novel while loading
+    setViewingChapterId(null);
     try {
       const res = await fetch(`http://localhost:8000/api/v1/novels/${novelSummary.id}`);
       if (!res.ok) {
@@ -45,6 +136,61 @@ export default function Home() {
       setIsLoadingNovel(false);
     }
   };
+
+  const refreshActiveNovel = () => {
+    if (activeNovel) {
+        // A bit of a hack to re-trigger the fetch in handleSelectNovel
+        const currentId = activeNovel.id;
+        const currentTitle = activeNovel.title;
+        setActiveNovel(null); 
+        handleSelectNovel({ id: currentId, title: currentTitle });
+    }
+  }
+
+  const handleSaveChapterContent = async (chapterId: number, newContent: string) => {
+    if (!activeNovel) return;
+
+    // Find the chapter to get its other details for the PUT request
+    const chapterToSave = activeNovel.volumes
+      .flatMap(v => v.arcs)
+      .flatMap(a => a.chapters)
+      .find(c => c.id === chapterId);
+
+    if (!chapterToSave) {
+        alert("无法找到要保存的章节。");
+        return;
+    }
+
+    try {
+        const response = await fetch(`http://localhost:8000/api/v1/chapters/${chapterId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                title: chapterToSave.title,
+                summary: chapterToSave.summary,
+                content: newContent
+            }),
+        });
+        if (!response.ok) throw new Error("保存失败");
+        
+        // Optimistically update the local state to feel faster
+        const updatedNovel = JSON.parse(JSON.stringify(activeNovel));
+        const chapterInState = updatedNovel.volumes
+            .flatMap((v: any) => v.arcs)
+            .flatMap((a: any) => a.chapters)
+            .find((c: any) => c.id === chapterId);
+        if(chapterInState) chapterInState.content = newContent;
+        setActiveNovel(updatedNovel);
+
+        alert("保存成功！");
+
+    } catch (error) {
+        console.error(error);
+        alert("保存章节内容时出错。");
+        // Optionally, refetch to revert optimistic update
+        refreshActiveNovel();
+    }
+  }
   
   const fetchNovels = () => {
     setIsLoadingNovels(true);
@@ -84,8 +230,31 @@ export default function Home() {
       );
     }
 
+    if (activeNovel && viewingChapterId) {
+        const chapter = findChapter(viewingChapterId);
+        const allChapters = activeNovel.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters);
+        const currentIndex = allChapters.findIndex(c => c.id === viewingChapterId);
+        
+        if (chapter) {
+            return <ChapterView 
+                chapter={chapter} 
+                onBack={() => setViewingChapterId(null)}
+                onSave={handleSaveChapterContent}
+                onRegenerate={handleOpenRegenerateChapterModal}
+                onNavigate={handleNavigation}
+                hasPrev={currentIndex > 0}
+                hasNext={currentIndex < allChapters.length - 1}
+            />;
+        }
+    }
+
     if (activeNovel) {
-      return <NovelView novel={activeNovel} />;
+      return <NovelView 
+        novel={activeNovel} 
+        onNovelUpdate={refreshActiveNovel} 
+        onSelectChapter={(id: number) => setViewingChapterId(id)}
+        onCreateChapter={handleOpenCreateChapterModal}
+      />;
     }
 
     // When no novel is selected
@@ -110,7 +279,6 @@ export default function Home() {
             onSelectNovel={handleSelectNovel}
         />
         {renderCenterPanel()}
-        <RightSidebar onClearDatabase={fetchNovels} />
       </div>
       <NewNovelModal 
         isOpen={isModalOpen}
@@ -123,6 +291,13 @@ export default function Home() {
       <footer className="text-center py-2 text-xs text-gray-500 border-t border-gray-200">
         © 2024 AI小说创作助手. All rights reserved.
       </footer>
+      <ChapterConfigModal
+        isOpen={isConfigModalOpen}
+        onClose={() => setIsConfigModalOpen(false)}
+        onSubmit={handleConfigModalSubmit}
+        initialConfig={initialModalConfig}
+        isRegenerating={modalContext.type === 'regenerate'}
+      />
     </div>
   );
 }
