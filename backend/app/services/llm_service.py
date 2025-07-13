@@ -17,8 +17,11 @@ class LLMService:
     The .env file is included in .gitignore and will not be committed to git.
     """
     def __init__(self):
-        # Load environment variables from .env file in the backend directory
-        load_dotenv()
+        # Construct the path to the .env file located in the `backend` directory
+        dotenv_path = os.path.join(os.path.dirname(__file__), '..', '..', '.env')
+        # Load environment variables from the specified .env file
+        load_dotenv(dotenv_path=dotenv_path)
+        
         api_key = os.getenv("OPENROUTER_API_KEY")
         if not api_key:
             raise ValueError("OPENROUTER_API_KEY not found in environment variables. "

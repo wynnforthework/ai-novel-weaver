@@ -1,5 +1,6 @@
 from .base import BaseAgent
-from app.services.llm_service import LLMService
+from ...services.llm_service import LLMService
+from ...schemas.novel import Novel
 
 class ArcOutlineAgent(BaseAgent):
     """

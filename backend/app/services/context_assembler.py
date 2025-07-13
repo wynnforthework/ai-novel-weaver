@@ -1,5 +1,5 @@
 from typing import List, Dict, Any, Optional, Sequence
-from app.core.memory.base import MemoryLayer
+from ..core.memory.base import MemoryLayer
 
 class ContextAssembler:
     """

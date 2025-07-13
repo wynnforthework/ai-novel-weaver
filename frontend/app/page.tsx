@@ -69,7 +69,7 @@ export default function Home() {
       });
   };
 
-  const handleNavigate = (view: 'works' | 'inspirations') => {
+  const handleNavigate = (view: 'home' | 'works' | 'inspirations') => {
     setMainView(view);
     setActiveNovel(null);
     setViewingChapterId(null);
@@ -235,6 +235,22 @@ export default function Home() {
     }
   };
 
+  const handleDeleteNovel = async (novelId: number) => {
+    if (window.confirm("你确定要删除这部小说吗？所有章节和内容都将被永久删除，这个操作无法撤销。")) {
+      try {
+        await handleApiCall(
+          `http://localhost:8000/api/v1/novels/${novelId}`,
+          'DELETE',
+          {},
+          "删除小说失败"
+        );
+        fetchNovels(); // Refresh the list after deletion
+      } catch (error) {
+        // Error is already handled by handleApiCall
+      }
+    }
+  };
+
   const handleUpdateChapterTitle = async (chapterId: number, newTitle: string) => {
     const chapter = activeNovel?.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters).find(c => c.id === chapterId);
     if (!chapter) return;
@@ -313,6 +329,7 @@ export default function Home() {
           onSelectNovel={handleSelectNovel} 
           onAnalyzeBlueprint={handleAnalyzeBlueprint} 
           onNewNovel={() => setIsModalOpen(true)}
+          onDeleteNovel={handleDeleteNovel}
           isAnalyzing={isAnalyzing} 
         />;
     }

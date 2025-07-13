@@ -2,7 +2,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from ...schemas.novel import Novel, NovelCreate, NovelConfig
+from ...schemas.novel import Novel, NovelCreate, NovelConfig, NovelDeleteResponse
 from ...crud import novel as novel_crud
 from ...db.session import SessionLocal
 from ...services import novel_service
@@ -95,12 +95,12 @@ def analyze_novel_blueprint(novel_id: int, db: Session = Depends(get_db)):
         print(f"Error during novel analysis: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to analyze novel: {e}")
 
-@router.delete("/{novel_id}", response_model=Novel)
+@router.delete("/{novel_id}", response_model=NovelDeleteResponse)
 def delete_novel(novel_id: int, db: Session = Depends(get_db)):
     """
     Delete a novel by its ID.
     """
-    db_novel = novel_crud.get_novel(db, novel_id=novel_id)
-    if db_novel is None:
+    deleted_novel = novel_crud.delete_novel(db=db, novel_id=novel_id)
+    if deleted_novel is None:
         raise HTTPException(status_code=404, detail="Novel not found")
-    return novel_crud.delete_novel(db=db, novel_id=novel_id) 
+    return {"message": "Novel deleted successfully", "novel_id": novel_id} 

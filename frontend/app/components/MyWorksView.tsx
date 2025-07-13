@@ -6,10 +6,11 @@ interface MyWorksViewProps {
     onSelectNovel: (novel: Novel) => void;
     onAnalyzeBlueprint: (novelId: number) => void;
     onNewNovel: () => void;
+    onDeleteNovel: (novelId: number) => void;
     isAnalyzing: boolean;
 }
 
-export default function MyWorksView({ novels, onSelectNovel, onAnalyzeBlueprint, onNewNovel, isAnalyzing }: MyWorksViewProps) {
+export default function MyWorksView({ novels, onSelectNovel, onAnalyzeBlueprint, onNewNovel, onDeleteNovel, isAnalyzing }: MyWorksViewProps) {
     return (
         <main className="flex-1 p-8 overflow-y-auto bg-gray-100">
             <div className="max-w-6xl mx-auto">
@@ -40,15 +41,21 @@ export default function MyWorksView({ novels, onSelectNovel, onAnalyzeBlueprint,
                                 </div>
                                 <div className="mt-6 flex justify-end space-x-3">
                                     <button
+                                        onClick={() => onDeleteNovel(novel.id)}
+                                        className="text-sm bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-3 rounded-md transition-colors"
+                                    >
+                                        删除
+                                    </button>
+                                    <button
                                         onClick={() => onAnalyzeBlueprint(novel.id)}
                                         disabled={isAnalyzing}
-                                        className="text-sm bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-2 px-4 rounded-md disabled:bg-gray-400"
+                                        className="text-sm bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-2 px-3 rounded-md disabled:bg-gray-400 transition-colors"
                                     >
                                         小说蓝图
                                     </button>
                                     <button
                                         onClick={() => onSelectNovel(novel)}
-                                        className="text-sm bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-md"
+                                        className="text-sm bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-3 rounded-md transition-colors"
                                     >
                                         进入创作
                                     </button>

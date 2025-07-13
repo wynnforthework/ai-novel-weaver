@@ -1,7 +1,7 @@
 import json
 from typing import Dict, Any
 from .base import BaseValidator, ValidationResult
-from app.services.llm_service import LLMService
+from ...services.llm_service import LLMService
 from ...db.models.novel import Chapter
 
 class WorldConsistencyValidator(BaseValidator):

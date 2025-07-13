@@ -88,4 +88,8 @@ class Novel(NovelBase):
     id: int
     volumes: List[Volume] = []
     class Config:
-        from_attributes = True 
+        from_attributes = True
+
+class NovelDeleteResponse(BaseModel):
+    message: str
+    novel_id: int 
