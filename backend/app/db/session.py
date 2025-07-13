@@ -1,16 +1,16 @@
+import os
 from sqlalchemy import create_engine
-from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.ext.declarative import declarative_base
 
-DATABASE_URL = "sqlite:///./novel_database.db"
+# Build the path to the database file relative to this file's location
+# This ensures it's always created inside the `backend` directory
+backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+DATABASE_URL = f"sqlite:///{os.path.join(backend_dir, 'novel_database.db')}"
 
 engine = create_engine(
-    DATABASE_URL, 
-    # The connect_args is needed only for SQLite.
-    # It's to ensure that a single thread handles all requests to prevent issues.
-    connect_args={"check_same_thread": False}
+    DATABASE_URL, connect_args={"check_same_thread": False}
 )
-
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base() 

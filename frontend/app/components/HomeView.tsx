@@ -24,7 +24,7 @@ export default function HomeView({ onChatSubmit, history, isSubmitting }: HomeVi
     return (
         <main className="flex-1 flex gap-8 p-8 bg-gray-50">
             {/* Left Panel: Creation Canvas */}
-            <div className="flex-1 bg-white p-6 rounded-lg shadow-sm">
+            <div className="flex-1 bg-white p-6 rounded-lg shadow-sm flex flex-col">
                 <h2 className="text-xl font-bold mb-4">创作画布</h2>
                 <div className="text-sm text-gray-600 space-y-2 mb-6">
                     <p>欢迎使用AI小说创作助手！在这里，您可以尽情挥洒创意，让AI成为您的得力助手。</p>
@@ -37,13 +37,12 @@ export default function HomeView({ onChatSubmit, history, isSubmitting }: HomeVi
                     </ul>
                     <p>期待您的精彩作品！</p>
                 </div>
-                <div className="h-full flex flex-col">
+                <div className="flex-grow flex flex-col">
                     <textarea
                         value={prompt}
                         onChange={(e) => setPrompt(e.target.value)}
                         className="w-full flex-grow p-4 border rounded-md resize-none"
                         placeholder="在此输入您的指令..."
-                        rows={10}
                     />
                     <div className="flex justify-end mt-4">
                         <button

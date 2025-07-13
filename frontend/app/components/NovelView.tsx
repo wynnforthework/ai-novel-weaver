@@ -138,85 +138,78 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
     }
   }
 
+  // Flatten all chapters from all volumes and arcs into a single list
+  const allChapters = novel.volumes.flatMap(volume => 
+    volume.arcs.flatMap(arc => 
+      arc.chapters.map(chapter => ({ ...chapter, arcId: arc.id }))
+    )
+  );
+
+  const lastArcId = novel.volumes[novel.volumes.length - 1]?.arcs[novel.volumes[novel.volumes.length - 1]?.arcs.length - 1]?.id;
+
   return (
     <main className="flex-1 p-8 overflow-y-auto">
       <div className="max-w-4xl mx-auto">
-        <h1 className="text-3xl font-bold mb-2">{novel.title}</h1>
+        <div className="flex justify-between items-center mb-2">
+          <h1 className="text-3xl font-bold">{novel.title}</h1>
+          {lastArcId && (
+            <button
+              onClick={() => onCreateChapter(lastArcId)}
+              className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-md disabled:bg-gray-400"
+              disabled={isCreatingChapterFor !== null}
+            >
+              {isCreatingChapterFor === lastArcId ? '正在创建...' : '+ 新建章节'}
+            </button>
+          )}
+        </div>
         <p className="text-gray-600 mb-8">{novel.high_level_concept}</p>
 
-        <div className="space-y-8">
-          {novel.volumes.length > 0 ? (
-            novel.volumes.map((volume) => (
-              <div key={volume.id} className="p-4 border rounded-lg">
-                <h2 className="text-2xl font-semibold mb-4">{volume.title}</h2>
-                <div className="space-y-6">
-                  {volume.arcs.length > 0 ? (
-                    volume.arcs.map((arc) => (
-                      <div key={arc.id} className="p-4 border-l-2 border-gray-200 ml-4">
-                        <div className="flex justify-between items-center mb-3">
-                          <h3 className="text-xl font-medium">{arc.title}</h3>
-                          <button
-                            onClick={() => onCreateChapter(arc.id)}
-                            className="text-sm bg-blue-500 hover:bg-blue-600 text-white font-semibold py-1 px-3 rounded-md disabled:bg-gray-400"
+        <div className="space-y-2">
+          {allChapters.length > 0 ? (
+            <ul className="space-y-2">
+                {allChapters.map((chapter, index) => (
+                  <li key={chapter.id} className="flex justify-between items-center p-3 rounded-md bg-white shadow-sm hover:shadow-md transition-shadow">
+                    {editingChapter?.id === chapter.id ? (
+                      <>
+                        <input
+                          type="text"
+                          value={editingChapter.title}
+                          onChange={(e) => setEditingChapter({...editingChapter, title: e.target.value})}
+                          className="text-lg text-gray-800 border-b border-blue-500 focus:outline-none flex-grow"
+                        />
+                        <div className="flex space-x-2 ml-4">
+                          <button onClick={handleSaveEdit} className="text-sm text-green-600 hover:underline">保存</button>
+                          <button onClick={handleCancelEdit} className="text-sm text-gray-600 hover:underline">取消</button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <button onClick={() => onSelectChapter(chapter.id)} className="text-left flex-grow">
+                            <span className="font-semibold text-lg text-gray-800 hover:text-blue-600 hover:underline">{`第 ${index + 1} 章: ${chapter.title}`}</span>
+                            <p className="text-sm text-gray-500 mt-1">{chapter.summary || '暂无摘要'}</p>
+                        </button>
+                        <div className="flex items-center space-x-3 ml-4">
+                          <button onClick={() => handleEditClick(chapter)} className="text-sm text-blue-600 hover:underline">编辑</button>
+                          <button 
+                            onClick={() => handleDeleteChapter(chapter.id)}
+                            className="text-sm text-red-600 hover:underline"
                           >
-                            + 新建章节
+                            删除
                           </button>
                         </div>
-                        {arc.chapters.length > 0 ? (
-                          <ul className="space-y-2">
-                            {arc.chapters.map((chapter) => (
-                              <li key={chapter.id} className="flex justify-between items-center p-2 rounded-md hover:bg-gray-50">
-                                {editingChapter?.id === chapter.id ? (
-                                  <>
-                                    <input
-                                      type="text"
-                                      value={editingChapter.title}
-                                      onChange={(e) => setEditingChapter({...editingChapter, title: e.target.value})}
-                                      className="text-gray-800 border-b border-blue-500 focus:outline-none"
-                                    />
-                                    <div className="flex space-x-2">
-                                      <button onClick={handleSaveEdit} className="text-sm text-green-600 hover:underline">保存</button>
-                                      <button onClick={handleCancelEdit} className="text-sm text-gray-600 hover:underline">取消</button>
-                                    </div>
-                                  </>
-                                ) : (
-                                  <>
-                                    <button onClick={() => onSelectChapter(chapter.id)} className="text-left text-gray-800 hover:text-blue-600 hover:underline">
-                                        {chapter.title}
-                                    </button>
-                                    <div className="flex space-x-2">
-                                      <button onClick={() => handleEditClick(chapter)} className="text-sm text-blue-600 hover:underline">编辑</button>
-                                      <button 
-                                        onClick={() => handleDeleteChapter(chapter.id)}
-                                        className="text-sm text-red-600 hover:underline"
-                                      >
-                                        删除
-                                      </button>
-                                    </div>
-                                  </>
-                                )}
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className="text-sm text-gray-500 pl-2">暂无章节</p>
-                        )}
-                      </div>
-                    ))
-                  ) : (
-                    <p className="text-sm text-gray-500">No arcs in this volume yet.</p>
-                  )}
-                </div>
-              </div>
-            ))
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
           ) : (
-            <div className="text-center py-10">
-                <h3 className="text-xl font-semibold text-gray-800 mb-2">准备好开始了吗？</h3>
-                <p className="text-gray-500 mb-6">这本小说还没有任何内容。点击下方按钮，让 AI 为您生成第一个章节的草稿。</p>
+            <div className="text-center py-20 bg-gray-50 rounded-lg">
+                <h3 className="text-2xl font-semibold text-gray-800 mb-3">准备好开始了吗？</h3>
+                <p className="text-gray-500 mb-8 max-w-md mx-auto">这本小说还没有任何内容。点击下方按钮，让 AI 为您生成第一个章节的草稿。</p>
                 <button
                     onClick={handleKickstartNovel}
                     disabled={isCreatingChapterFor === -1}
-                    className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-transform transform hover:scale-105 disabled:bg-gray-400"
+                    className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-transform transform hover:scale-105 disabled:bg-gray-400 disabled:scale-100"
                 >
                     {isCreatingChapterFor === -1 ? '正在创作中...' : '🚀 开始创作'}
                 </button>
