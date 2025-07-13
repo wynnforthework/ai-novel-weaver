@@ -7,10 +7,11 @@ interface MyWorksViewProps {
     onAnalyzeBlueprint: (novelId: number) => void;
     onNewNovel: () => void;
     onDeleteNovel: (novelId: number) => void;
+    onExportNovel: (novelId: number) => void;
     isAnalyzing: boolean;
 }
 
-export default function MyWorksView({ novels, onSelectNovel, onAnalyzeBlueprint, onNewNovel, onDeleteNovel, isAnalyzing }: MyWorksViewProps) {
+export default function MyWorksView({ novels, onSelectNovel, onAnalyzeBlueprint, onNewNovel, onDeleteNovel, onExportNovel, isAnalyzing }: MyWorksViewProps) {
     return (
         <main className="flex-1 p-8 overflow-y-auto bg-gray-100">
             <div className="max-w-6xl mx-auto">
@@ -40,6 +41,12 @@ export default function MyWorksView({ novels, onSelectNovel, onAnalyzeBlueprint,
                                     </p>
                                 </div>
                                 <div className="mt-6 flex justify-end space-x-3">
+                                    <button
+                                        onClick={() => onExportNovel(novel.id)}
+                                        className="text-sm bg-green-500 hover:bg-green-600 text-white font-semibold py-2 px-3 rounded-md transition-colors"
+                                    >
+                                        导出
+                                    </button>
                                     <button
                                         onClick={() => onDeleteNovel(novel.id)}
                                         className="text-sm bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-3 rounded-md transition-colors"

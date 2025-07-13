@@ -27,6 +27,9 @@ class ChapterCreateConfig(BaseModel):
     word_count_min: Optional[int] = None
     word_count_max: Optional[int] = None
 
+class ChapterBulkCreateConfig(ChapterCreateConfig):
+    count: int = 1
+
 class ChapterRegenerateConfig(BaseModel):
     title: Optional[str] = None
     summary: Optional[str] = None

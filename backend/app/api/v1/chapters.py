@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
-from typing import Optional
+from typing import Optional, List
 from sqlalchemy.orm import Session
 
-from ...schemas.novel import Chapter, ChapterUpdate, ChapterCreateConfig, ChapterRegenerateConfig
+from ...schemas.novel import Chapter, ChapterUpdate, ChapterCreateConfig, ChapterRegenerateConfig, ChapterBulkCreateConfig
 from ...crud import chapter as chapter_crud
 from ...db.session import SessionLocal
 from ...services import chapter_service
@@ -30,6 +30,20 @@ def create_new_chapter_for_arc(arc_id: int, config: ChapterCreateConfig, db: Ses
         )
     return new_chapter
 
+@router.post("/arcs/{arc_id}/bulk-create-chapters", response_model=List[Chapter])
+def create_chapters_in_bulk(arc_id: int, config: ChapterBulkCreateConfig, db: Session = Depends(get_db)):
+    """
+    Creates multiple chapters in a row for a given arc.
+    """
+    try:
+        new_chapters = chapter_service.bulk_create_chapters(
+            db=db, arc_id=arc_id, config=config
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    if not new_chapters:
+        raise HTTPException(status_code=400, detail="Failed to create chapters in bulk.")
+    return new_chapters
 
 @router.get("/{chapter_id}", response_model=Chapter)
 def read_chapter(chapter_id: int, db: Session = Depends(get_db)):

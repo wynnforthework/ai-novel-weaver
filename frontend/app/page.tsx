@@ -5,7 +5,7 @@ import Header from './components/Header';
 import NewNovelModal from './components/NewNovelModal';
 import NovelView, { Novel } from './components/NovelView';
 import ChapterView from './components/ChapterView';
-import ChapterConfigModal, { ChapterConfig } from './components/ChapterConfigModal';
+import ChapterConfigModal, { ChapterConfig, ChapterBulkCreateConfig } from './components/ChapterConfigModal';
 import InspirationModal from './components/InspirationModal';
 import BlueprintView, { BlueprintAnalysis } from './components/BlueprintView';
 import MyWorksView from './components/MyWorksView';
@@ -237,16 +237,27 @@ export default function Home() {
     }
   };
 
-  const handleConfigModalSubmit = async (config: ChapterConfig) => {
-    const url = modalContext.type === 'create' && modalContext.arcId
-      ? `http://localhost:8000/api/v1/chapters/arcs/${modalContext.arcId}/chapters`
-      : `http://localhost:8000/api/v1/chapters/${modalContext.chapterId}/regenerate`;
-    
-    const errorMsg = modalContext.type === 'create' ? "创建章节失败" : "重新生成章节失败";
+  const handleConfigModalSubmit = async (config: ChapterBulkCreateConfig) => {
+    // Close the modal immediately
+    setIsConfigModalOpen(false);
 
+    let url: string;
+    let errorMsg: string;
+
+    if (modalContext.type === 'regenerate') {
+      url = `http://localhost:8000/api/v1/chapters/${modalContext.chapterId}/regenerate`;
+      errorMsg = "重新生成章节失败";
+    } else if (config.count > 1) {
+      url = `http://localhost:8000/api/v1/chapters/arcs/${modalContext.arcId}/bulk-create-chapters`;
+      errorMsg = "批量创建章节失败";
+    } else {
+      url = `http://localhost:8000/api/v1/chapters/arcs/${modalContext.arcId}/chapters`;
+      errorMsg = "创建章节失败";
+    }
+    
     try {
       await handleApiCall(url, 'POST', config, errorMsg);
-      setIsConfigModalOpen(false);
+      // The modal is already closed, just refresh the data
       refreshActiveNovel();
     } catch (error) {
       // Error is already handled by handleApiCall
@@ -309,6 +320,38 @@ export default function Home() {
     }
   };
 
+  const handleExportNovel = (novelId: number) => {
+    const novelToExport = novels.find(n => n.id === novelId);
+    if (!novelToExport) {
+      alert("未找到要导出的的小说！");
+      return;
+    }
+
+    let fullText = `小说标题: ${novelToExport.title}\n\n`;
+    fullText += `简介: ${novelToExport.high_level_concept}\n\n`;
+    fullText += "========================================\n\n";
+
+    novelToExport.volumes.forEach(volume => {
+      volume.arcs.forEach(arc => {
+        arc.chapters.forEach(chapter => {
+          fullText += `章节标题: ${chapter.title}\n\n`;
+          fullText += `正文:\n${chapter.content}\n\n`;
+          fullText += "----------------------------------------\n\n";
+        });
+      });
+    });
+
+    const blob = new Blob([fullText], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${novelToExport.title}.txt`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   const handleUpdateChapterTitle = async (chapterId: number, newTitle: string) => {
     const chapter = activeNovel?.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters).find(c => c.id === chapterId);
     if (!chapter) return;
@@ -347,12 +390,6 @@ export default function Home() {
     setMainView('editor');
   };
 
-  const refreshActiveNovel = () => {
-    if (activeNovel) {
-        // This function is no longer needed as handleSelectNovel updates activeNovel
-    }
-  };
-
   const handleSaveChapterContent = async (chapterId: number, newContent: string) => {
     const chapterToSave = findChapter(chapterId);
     if (!chapterToSave) {
@@ -373,9 +410,32 @@ export default function Home() {
     }
   };
   
+  const refreshActiveNovel = () => {
+    if (activeNovel) {
+      fetchNovels();
+    }
+  };
+  
   useEffect(() => {
     fetchNovels();
   }, []);
+
+  useEffect(() => {
+    // When the main novels list is updated, find the latest version of the
+    // active novel and update the activeNovel state to avoid staleness.
+    if (activeNovel) {
+      const updatedActiveNovel = novels.find(n => n.id === activeNovel.id);
+      if (updatedActiveNovel) {
+        // Simple stringify comparison to avoid infinite loops from object reference changes
+        if (JSON.stringify(activeNovel) !== JSON.stringify(updatedActiveNovel)) {
+           setActiveNovel(updatedActiveNovel);
+        }
+      } else {
+        // The active novel might have been deleted
+        setActiveNovel(null);
+      }
+    }
+  }, [novels, activeNovel]);
 
   const renderMainContent = () => {
     if (mainView === 'home') {
@@ -394,6 +454,7 @@ export default function Home() {
           onAnalyzeBlueprint={handleAnalyzeBlueprint} 
           onNewNovel={() => setIsModalOpen(true)}
           onDeleteNovel={handleDeleteNovel}
+          onExportNovel={handleExportNovel}
           isAnalyzing={isAnalyzing} 
         />;
     }
@@ -412,7 +473,13 @@ export default function Home() {
           const chapter = activeNovel.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters).find(c => c.id === viewingChapterId);
           if (chapter) return <ChapterView chapter={chapter} onBack={() => setViewingChapterId(null)} onSave={handleSaveChapterContent} onRegenerate={handleOpenRegenerateChapterModal} onNavigate={handleNavigation} hasPrev={false} hasNext={false} />;
         }
-        return <NovelView novel={activeNovel} onNovelUpdate={fetchNovels} onSelectChapter={setViewingChapterId} onCreateChapter={handleOpenCreateChapterModal} />;
+        return <NovelView 
+          novel={activeNovel} 
+          onNovelUpdate={fetchNovels} 
+          onSelectChapter={setViewingChapterId} 
+          onCreateChapter={handleOpenCreateChapterModal} 
+          isSubmitting={isSubmitting} 
+        />;
     }
   };
 
@@ -429,6 +496,7 @@ export default function Home() {
         onSubmit={handleConfigModalSubmit}
         initialConfig={initialModalConfig}
         isRegenerating={modalContext.type === 'regenerate'}
+        isSubmitting={isSubmitting}
       />
       <InspirationModal
         isOpen={isInspirationModalOpen}

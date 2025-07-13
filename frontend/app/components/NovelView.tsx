@@ -40,10 +40,10 @@ interface NovelViewProps {
   onNovelUpdate: () => void;
   onSelectChapter: (chapterId: number) => void;
   onCreateChapter: (arcId: number) => void;
+  isSubmitting: boolean;
 }
 
-export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCreateChapter }: NovelViewProps) {
-  const [isCreatingChapterFor, setIsCreatingChapterFor] = React.useState<number | null>(null);
+export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCreateChapter, isSubmitting }: NovelViewProps) {
   const [editingChapter, setEditingChapter] = React.useState<{id: number, title: string, summary: string} | null>(null);
 
   const handleEditClick = (chapter: Chapter) => {
@@ -82,7 +82,6 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
 
 
   const handleCreateChapter = async (arcId: number) => {
-    setIsCreatingChapterFor(arcId);
     try {
       const response = await fetch(`http://localhost:8000/api/v1/chapters/arcs/${arcId}/chapters`, {
         method: 'POST',
@@ -95,8 +94,6 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
     } catch (error) {
       console.error(error);
       alert('创建章节失败。');
-    } finally {
-      setIsCreatingChapterFor(null);
     }
   };
 
@@ -119,7 +116,6 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
   };
 
   const handleKickstartNovel = async () => {
-    setIsCreatingChapterFor(-1); // Use a special value to indicate kickstart
     try {
         const response = await fetch(`http://localhost:8000/api/v1/novels/${novel.id}/kickstart`, {
             method: 'POST',
@@ -133,8 +129,6 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
     } catch (error) {
         console.error(error);
         alert(`创作启动失败: ${error instanceof Error ? error.message : String(error)}`);
-    } finally {
-        setIsCreatingChapterFor(null);
     }
   }
 
@@ -156,9 +150,9 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
             <button
               onClick={() => onCreateChapter(lastArcId)}
               className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-md disabled:bg-gray-400"
-              disabled={isCreatingChapterFor !== null}
+              disabled={isSubmitting}
             >
-              {isCreatingChapterFor === lastArcId ? '正在创建...' : '+ 新建章节'}
+              {isSubmitting ? '正在创建...' : '+ 新建章节'}
             </button>
           )}
         </div>
@@ -208,10 +202,10 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
                 <p className="text-gray-500 mb-8 max-w-md mx-auto">这本小说还没有任何内容。点击下方按钮，让 AI 为您生成第一个章节的草稿。</p>
                 <button
                     onClick={handleKickstartNovel}
-                    disabled={isCreatingChapterFor === -1}
+                    disabled={isSubmitting}
                     className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-transform transform hover:scale-105 disabled:bg-gray-400 disabled:scale-100"
                 >
-                    {isCreatingChapterFor === -1 ? '正在创作中...' : '🚀 开始创作'}
+                    {isSubmitting ? '正在创作中...' : '🚀 开始创作'}
                 </button>
             </div>
           )}
