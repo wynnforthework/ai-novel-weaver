@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Dict, Any
+import json
 
 from ...db.session import SessionLocal
 from ...services.llm_service import LLMService
@@ -11,7 +12,8 @@ from ...crud import inspiration as inspiration_crud
 from ...schemas.novel import Novel
 from ...crud import novel as novel_crud
 from ...services.orchestrator import Orchestrator
-from ...core.agents.config_updater import ConfigUpdaterAgent
+from ...core.agents.config_architect import ConfigArchitectAgent
+from ...utils.json_utils import extract_json_from_string
 
 
 router = APIRouter()
@@ -36,7 +38,7 @@ class InspirationRequest(BaseModel):
 
 class UpdateConfigRequest(BaseModel):
     prompt: str
-    config: str
+    config: Dict[str, Any]
 
 @router.post("/generate-inspiration", response_model=Inspiration)
 def generate_inspiration(request: InspirationRequest, db: Session = Depends(get_db)):
@@ -66,10 +68,24 @@ def update_config_with_ai(request: UpdateConfigRequest):
     """
     try:
         llm_service = LLMService()
-        agent = ConfigUpdaterAgent(llm_service)
-        result = agent.execute(prompt=request.prompt, current_config_str=request.config)
-        return result
+        agent = ConfigArchitectAgent(llm_service)
+        result_str = agent.execute(user_command=request.prompt, current_config=request.config)
+        
+        # First, try to parse the string directly.
+        try:
+            return json.loads(result_str)
+        except json.JSONDecodeError:
+            # If direct parsing fails, use our robust extractor.
+            extracted_json = extract_json_from_string(result_str)
+            if extracted_json:
+                return extracted_json
+            else:
+                # If even the extractor fails, then the data is truly malformed.
+                print(f"Failed to decode or extract JSON from agent response: {result_str}")
+                raise HTTPException(status_code=500, detail="AI agent returned malformed data.")
+
     except Exception as e:
+        # Catch any other exceptions during agent execution.
         raise HTTPException(status_code=500, detail=f"Failed to update config with AI: {str(e)}")
 
 

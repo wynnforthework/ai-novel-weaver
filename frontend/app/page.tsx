@@ -204,22 +204,39 @@ function HomeComponent() {
       return;
     }
     setIsSubmitting(true);
+    // Add user prompt to chat history immediately for better UX
+    setChatHistory(prev => [...prev, { user: prompt, ai: "正在思考..." }]);
+
     try {
         const response = await fetch('http://localhost:8000/api/v1/workspace/update-config-with-ai', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ prompt: prompt, config: JSON.stringify(novelConfig) }),
+            // Pass the raw novelConfig object directly
+            body: JSON.stringify({ prompt: prompt, config: novelConfig }),
         });
+        
         const data = await response.json();
+
         if (!response.ok) {
             throw new Error(data.detail || 'AI配置更新失败');
         }
-        setChatHistory(prev => [...prev, { user: prompt, ai: data.ai_reasoning }]);
-        setNovelConfig(JSON.parse(data.updated_config));
+
+        // The AI's response (the new config) becomes the new "AI message" in history.
+        // We find the "Thinking..." message and replace it.
+        setChatHistory(prev => prev.map(chat => 
+            chat.ai === "正在思考..." ? { ...chat, ai: "配置已更新。" } : chat
+        ));
+        
+        // The API now returns the updated config object directly.
+        setNovelConfig(data);
+
     } catch (error) {
         const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
         alert(errorMessage);
-        setChatHistory(prev => [...prev, { user: prompt, ai: `错误: ${errorMessage}` }]);
+        // Update the "Thinking..." message with the error
+        setChatHistory(prev => prev.map(chat => 
+            chat.ai === "正在思考..." ? { ...chat, ai: `错误: ${errorMessage}` } : chat
+        ));
     } finally {
         setIsSubmitting(false);
     }
