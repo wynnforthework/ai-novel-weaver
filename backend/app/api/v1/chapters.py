@@ -1,11 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
-from typing import Optional, List
+from typing import List
 from sqlalchemy.orm import Session
 
+from ...db.session import SessionLocal
 from ...schemas.novel import Chapter, ChapterUpdate, ChapterCreateConfig, ChapterRegenerateConfig, ChapterBulkCreateConfig
 from ...crud import chapter as chapter_crud
-from ...db.session import SessionLocal
 from ...services import chapter_service
 
 router = APIRouter()
@@ -19,10 +18,7 @@ def get_db():
 
 @router.post("/arcs/{arc_id}/chapters", response_model=Chapter, status_code=status.HTTP_201_CREATED)
 def create_new_chapter_for_arc(arc_id: int, config: ChapterCreateConfig, db: Session = Depends(get_db)):
-    """
-    Generates and adds a new chapter for a specific arc.
-    """
-    new_chapter = chapter_service.generate_and_add_chapter(db=db, arc_id=arc_id, config=config)
+    new_chapter = chapter_service.create_new_chapter(db=db, arc_id=arc_id, config=config)
     if not new_chapter:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -32,24 +28,14 @@ def create_new_chapter_for_arc(arc_id: int, config: ChapterCreateConfig, db: Ses
 
 @router.post("/arcs/{arc_id}/bulk-create-chapters", response_model=List[Chapter])
 def create_chapters_in_bulk(arc_id: int, config: ChapterBulkCreateConfig, db: Session = Depends(get_db)):
-    """
-    Creates multiple chapters in a row for a given arc.
-    """
     try:
-        new_chapters = chapter_service.bulk_create_chapters(
-            db=db, arc_id=arc_id, config=config
-        )
+        new_chapters = chapter_service.bulk_create_chapters(db=db, arc_id=arc_id, config=config)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
-    if not new_chapters:
-        raise HTTPException(status_code=400, detail="Failed to create chapters in bulk.")
     return new_chapters
 
 @router.get("/{chapter_id}", response_model=Chapter)
 def read_chapter(chapter_id: int, db: Session = Depends(get_db)):
-    """
-    Retrieve a single chapter by its ID.
-    """
     db_chapter = chapter_crud.get_chapter(db, chapter_id=chapter_id)
     if db_chapter is None:
         raise HTTPException(status_code=404, detail="Chapter not found")
@@ -69,16 +55,8 @@ def update_chapter(chapter_id: int, chapter: ChapterUpdate, db: Session = Depend
     )
 
 @router.post("/{chapter_id}/regenerate", response_model=Chapter)
-def regenerate_chapter_content(chapter_id: int, config: ChapterRegenerateConfig, db: Session = Depends(get_db)):
-    """
-    Regenerate the content for a chapter based on its existing summary,
-    with optional overrides for title, summary, and word count.
-    """
-    regenerated_chapter = chapter_service.regenerate_chapter(
-        db=db, 
-        chapter_id=chapter_id,
-        config=config
-    )
+def regenerate_chapter(chapter_id: int, config: ChapterRegenerateConfig, db: Session = Depends(get_db)):
+    regenerated_chapter = chapter_service.regenerate_chapter_content(db=db, chapter_id=chapter_id, config=config)
     if not regenerated_chapter:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -87,12 +65,9 @@ def regenerate_chapter_content(chapter_id: int, config: ChapterRegenerateConfig,
     return regenerated_chapter
 
 
-@router.delete("/{chapter_id}", response_model=Chapter)
+@router.delete("/{chapter_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_chapter(chapter_id: int, db: Session = Depends(get_db)):
-    """
-    Delete a chapter by its ID.
-    """
-    db_chapter = chapter_crud.get_chapter(db, chapter_id=chapter_id)
-    if db_chapter is None:
+    success = chapter_crud.delete_chapter(db=db, chapter_id=chapter_id)
+    if not success:
         raise HTTPException(status_code=404, detail="Chapter not found")
-    return chapter_crud.delete_chapter(db=db, chapter_id=chapter_id) 
+    return 

@@ -237,20 +237,32 @@ function HomeComponent() {
         config: config, // Send the whole config object
       };
 
-      const response = await fetch('http://localhost:8000/api/v1/novels/', {
+      const createResponse = await fetch('http://localhost:8000/api/v1/novels/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newNovelData),
       });
 
-      if (!response.ok) {
-        const errorData = await response.json();
+      if (!createResponse.ok) {
+        const errorData = await createResponse.json();
         throw new Error(errorData.detail || '创建小说失败');
       }
 
+      const newNovel = await createResponse.json();
+
+      // Immediately kickstart the novel creation process
+      const kickstartResponse = await fetch(`http://localhost:8000/api/v1/novels/${newNovel.id}/kickstart`, {
+        method: 'POST',
+      });
+
+      if (!kickstartResponse.ok) {
+        const errorData = await kickstartResponse.json();
+        throw new Error(errorData.detail || '启动小说创作流程失败');
+      }
+
       await fetchNovels(); // Refresh the list of novels
-      alert('小说创建成功!');
-      router.push('/?view=works'); // Navigate to my works page
+      alert('小说创建并初始化成功!');
+      router.push(`/?view=editor&novelId=${newNovel.id}`); // Navigate directly to the editor
       
     } catch (error) {
        const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
@@ -527,15 +539,16 @@ function HomeComponent() {
       />;
     }
     if (mainView === 'works') {
-        return <MyWorksView 
-          novels={novels} 
-          onSelectNovel={handleSelectNovel} 
-          onAnalyzeBlueprint={handleAnalyzeBlueprint} 
-          onNewNovel={() => setIsModalOpen(true)}
+      return (
+        <MyWorksView 
+          novels={novels}
+          isLoading={isLoadingNovels}
+          onSelectNovel={handleSelectNovel}
           onDeleteNovel={handleDeleteNovel}
           onExportNovel={handleExportNovel}
-          isAnalyzing={isAnalyzing} 
-        />;
+          onAnalyzeBlueprint={handleAnalyzeBlueprint}
+        />
+      );
     }
 
     if (mainView === 'inspirations') {

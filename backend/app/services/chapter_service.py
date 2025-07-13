@@ -12,7 +12,6 @@ from ..core.agents.content import ContentAgent
 from ..core.memory.episodic import EpisodicLayer
 from ..core.memory.semantic import SemanticLayer
 from ..services.orchestrator import Orchestrator
-from app.schemas.chapter import ChapterConfig, ChapterCreate, ChapterUpdate
 
 
 def extract_json_from_string(s: str) -> Optional[str]:
@@ -57,8 +56,6 @@ def create_new_chapter(db: Session, arc_id: int, config: ChapterCreateConfig) ->
     This function is complex due to its interaction with the orchestrator.
     For now, we will focus on the creation logic.
     """
-    pass
-
     arc = arc_crud.get_arc(db, arc_id)
     if not arc:
         raise ValueError(f"Arc with id {arc_id} not found.")
@@ -110,17 +107,73 @@ def create_new_chapter(db: Session, arc_id: int, config: ChapterCreateConfig) ->
         raise ValueError("Failed to create chapter due to invalid AI response.")
 
 
-def regenerate_chapter_content(db: Session, chapter_id: int, config: ChapterRegenerateConfig) -> Chapter:
+def _get_context_for_regenerate_chapter(db: Session, chapter: ChapterORM) -> str:
+    """Helper to assemble context for regenerating a chapter."""
+    arc = chapter.arc
+    novel = arc.volume.novel
+
+    # Find the index of the current chapter to find the previous one
+    chapter_index = -1
+    all_chapters_flat = [ch for vol in novel.volumes for arc_item in vol.arcs for ch in arc_item.chapters]
+    
+    # Sort chapters by ID to ensure order
+    all_chapters_flat.sort(key=lambda c: c.id)
+
+    for i, ch in enumerate(all_chapters_flat):
+        if ch.id == chapter.id:
+            chapter_index = i
+            break
+    
+    last_chapter_content = ""
+    if chapter_index > 0:
+        prev_chapter = all_chapters_flat[chapter_index - 1]
+        last_chapter_content = f"The previous chapter ('{prev_chapter.title}') ended with: {prev_chapter.content[-500:]}"
+    elif chapter_index == -1:
+        # This case should ideally not be hit if chapter is in the novel
+        print(f"Warning: Chapter with ID {chapter.id} not found in novel's chapter list during regeneration.")
+
+    return f"Arc Summary: {arc.summary}\n\n{last_chapter_content}"
+
+
+def regenerate_chapter_content(db: Session, chapter_id: int, config: ChapterRegenerateConfig) -> Optional[ChapterORM]:
     chapter = chapter_crud.get_chapter(db, chapter_id)
     if not chapter:
         raise ValueError(f"Chapter with id {chapter_id} not found.")
-        
-    orchestrator = Orchestrator(novel=chapter.arc.volume.novel, llm_service=LLMService())
-    updated_chapter = orchestrator.regenerate_chapter_content(chapter=chapter, config_override=config)
 
-    db.commit()
-    db.refresh(updated_chapter)
-    return updated_chapter
+    llm_service = LLMService()
+    content_agent = ContentAgent(llm_service)
+    
+    # Get context from the chapter *before* this one
+    context = _get_context_for_regenerate_chapter(db, chapter)
+    novel_config = chapter.arc.volume.novel.config or {}
+
+    # Users can provide a new summary (outline) for regeneration
+    summary_for_regen = config.summary or str(chapter.summary)
+
+    raw_response = content_agent.execute(
+        summary=summary_for_regen,
+        context=context,
+        language=novel_config.get("language", "Chinese"),
+        word_count_min=config.word_count_min or novel_config.get("word_count_min", 300),
+        word_count_max=config.word_count_max or novel_config.get("word_count_max", 1000),
+        existing_title=config.title or str(chapter.title)
+    )
+
+    try:
+        generated_data = json.loads(raw_response)
+        
+        chapter.title = config.title or generated_data.get('title', chapter.title) # type: ignore
+        chapter.summary = summary_for_regen # type: ignore
+        chapter.content = generated_data.get('content', chapter.content) # type: ignore
+        chapter.version += 1 # type: ignore
+        
+        db.commit()
+        db.refresh(chapter)
+        return chapter
+    except (json.JSONDecodeError, KeyError) as e:
+        print(f"Error processing LLM response in regenerate_chapter_content: {e}")
+        db.rollback()
+        return None
 
 def bulk_create_chapters(db: Session, arc_id: int, config: ChapterBulkCreateConfig) -> List[Chapter]:
     created_chapters = []
