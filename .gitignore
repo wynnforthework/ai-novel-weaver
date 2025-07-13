@@ -147,3 +147,4 @@ yarn-error.log*
 .DS_Store 
 backend/novel_database.db
 backend/novel_database.db
+novel.config.json
