@@ -20,7 +20,14 @@ export default function ChapterConfigModal({ isOpen, onClose, onSubmit, initialC
 
     useEffect(() => {
         if (isOpen) {
-            setConfig(initialConfig || {});
+            // Set initial config, providing a default empty string for summary if it's undefined
+            const newConfig = {
+                title: initialConfig?.title || '',
+                summary: initialConfig?.summary || '',
+                word_count_min: initialConfig?.word_count_min,
+                word_count_max: initialConfig?.word_count_max,
+            };
+            setConfig(newConfig);
         }
     }, [isOpen, initialConfig]);
 
@@ -28,11 +35,11 @@ export default function ChapterConfigModal({ isOpen, onClose, onSubmit, initialC
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        // Ensure title and summary are not empty for submission
-        if (config.title && config.summary) {
+        // Only title is required for submission. Summary can be empty.
+        if (config.title) {
             onSubmit(config as ChapterConfig);
         } else {
-            alert('标题和章节大纲不能为空。');
+            alert('章节标题不能为空。');
         }
     };
     

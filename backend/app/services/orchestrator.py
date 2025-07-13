@@ -293,12 +293,12 @@ class Orchestrator:
 
         context = self.context_assembler.assemble(context_query)
         
-        # Determine summary: use override or generate new
-        summary = config_override.summary if config_override and config_override.summary else self.summary_agent.execute(arc_outline=cast(str, arc.summary), context=context)
+        # Determine summary: use override or generate new. Respects empty string as a valid override.
+        summary = config_override.summary if config_override and config_override.summary is not None else self.summary_agent.execute(arc_outline=cast(str, arc.summary), context=context)
         
-        # Determine title
-        chapter_count = len(arc.chapters)
-        title = config_override.title if config_override and config_override.title else f"Chapter {chapter_count + 1}"
+        # Determine title using total chapter count for the novel
+        total_chapter_count = len(self.get_all_chapters())
+        title = config_override.title if config_override and config_override.title else f"第{total_chapter_count + 1}章"
 
         # Determine word count
         novel_config = self.novel.config or {}

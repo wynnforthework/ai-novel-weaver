@@ -29,8 +29,12 @@ export default function Home() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleOpenCreateChapterModal = (arcId: number) => {
+    if (!activeNovel) return;
+    const totalChapters = activeNovel.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters).length;
+    const defaultTitle = `第${totalChapters + 1}章`;
+
     setModalContext({ type: 'create', arcId });
-    setInitialModalConfig({});
+    setInitialModalConfig({ title: defaultTitle, summary: '' });
     setIsConfigModalOpen(true);
   };
 
