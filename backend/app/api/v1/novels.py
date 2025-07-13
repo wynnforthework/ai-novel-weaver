@@ -6,6 +6,9 @@ from ...schemas.novel import Novel, NovelCreate, NovelConfig
 from ...crud import novel as novel_crud
 from ...db.session import SessionLocal
 from ...services import novel_service
+from ...services.orchestrator import Orchestrator
+from ...services.llm_service import LLMService
+from ...core.agents.analysis import NovelAnalysisAgent
 
 
 router = APIRouter()
@@ -70,6 +73,27 @@ def update_novel_config(novel_id: int, config: NovelConfig, db: Session = Depend
     if db_novel is None:
         raise HTTPException(status_code=404, detail="Novel not found")
     return db_novel
+
+
+@router.post("/{novel_id}/analyze-blueprint")
+def analyze_novel_blueprint(novel_id: int, db: Session = Depends(get_db)):
+    """
+    Analyzes the entire novel for narrative consistency and quality.
+    """
+    db_novel = novel_crud.get_novel(db, novel_id=novel_id)
+    if db_novel is None:
+        raise HTTPException(status_code=404, detail="Novel not found")
+    
+    try:
+        llm_service = LLMService()
+        agent = NovelAnalysisAgent(llm_service)
+        analysis = agent.execute(novel=db_novel)
+        if "error" in analysis:
+             raise HTTPException(status_code=500, detail=analysis["error"])
+        return analysis
+    except Exception as e:
+        print(f"Error during novel analysis: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to analyze novel: {e}")
 
 @router.delete("/{novel_id}", response_model=Novel)
 def delete_novel(novel_id: int, db: Session = Depends(get_db)):

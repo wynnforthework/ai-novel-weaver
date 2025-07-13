@@ -1,10 +1,17 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from typing import List
+
+from ...db.session import SessionLocal
+from ...services.llm_service import LLMService
+from ...core.agents.blueprint import StoryBlueprintAgent
+from ...schemas.inspiration import Inspiration, InspirationCreate
+from ...crud import inspiration as inspiration_crud
 from ...schemas.novel import Novel
 from ...crud import novel as novel_crud
-from ...db.session import SessionLocal
 from ...services.orchestrator import Orchestrator
-from ...services.llm_service import LLMService
+
 
 router = APIRouter()
 
@@ -22,6 +29,39 @@ def get_db():
 
 # Create a single LLMService instance to be shared across the application.
 llm_service_instance = LLMService()
+
+class InspirationRequest(BaseModel):
+    idea: str
+
+@router.post("/generate-inspiration", response_model=Inspiration)
+def generate_inspiration(request: InspirationRequest, db: Session = Depends(get_db)):
+    """
+    Generates a full novel blueprint from a simple user idea and saves it.
+    """
+    try:
+        llm_service = LLMService()
+        agent = StoryBlueprintAgent(llm_service)
+        blueprint = agent.execute(concept=request.idea)
+        
+        inspiration_data = InspirationCreate(idea=request.idea, blueprint=blueprint)
+        db_inspiration = inspiration_crud.create_inspiration(db=db, inspiration=inspiration_data)
+
+        return db_inspiration
+    except Exception as e:
+        print(f"Error during inspiration generation: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to generate inspiration: {e}"
+        )
+
+@router.get("/inspirations", response_model=List[Inspiration])
+def get_all_inspirations(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+    """
+    Retrieves all saved inspirations.
+    """
+    inspirations = inspiration_crud.get_inspirations(db, skip=skip, limit=limit)
+    return inspirations
+
 
 @router.post("/run-cycle/{novel_id}", response_model=Novel)
 def run_creation_cycle(novel_id: int, db: Session = Depends(get_db)):

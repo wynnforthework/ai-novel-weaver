@@ -2,31 +2,162 @@
 
 import { useState, useEffect } from 'react';
 import Header from './components/Header';
-import LeftSidebar from './components/LeftSidebar';
 import NewNovelModal from './components/NewNovelModal';
-import NovelView, { Novel, Chapter } from './components/NovelView'; // Import full Novel interface
+import NovelView, { Novel } from './components/NovelView';
 import ChapterView from './components/ChapterView';
 import ChapterConfigModal, { ChapterConfig } from './components/ChapterConfigModal';
+import InspirationModal from './components/InspirationModal';
+import BlueprintView, { BlueprintAnalysis } from './components/BlueprintView';
+import MyWorksView from './components/MyWorksView';
+import InspirationLibraryView, { Inspiration } from './components/InspirationLibraryView';
+import HomeView from './components/HomeView';
 
-// Summary interface for the list in the sidebar
-interface NovelSummary {
-  id: number;
-  title: string;
+type MainView = 'home' | 'works' | 'inspirations' | 'editor';
+
+interface ChatMessage {
+  user: string;
+  ai: string;
 }
 
 export default function Home() {
-  const [novels, setNovels] = useState<NovelSummary[]>([]);
+  const [novels, setNovels] = useState<Novel[]>([]);
   const [activeNovel, setActiveNovel] = useState<Novel | null>(null);
-  const [isLoadingNovels, setIsLoadingNovels] = useState(true); // For the initial list
-  const [isLoadingNovel, setIsLoadingNovel] = useState(false); // For loading a single novel's details
+  const [isLoadingNovels, setIsLoadingNovels] = useState(true);
   const [viewingChapterId, setViewingChapterId] = useState<number | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false); // For NewNovelModal
+  const [isModalOpen, setIsModalOpen] = useState(false);
   
-  // State for the new ChapterConfigModal
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [modalContext, setModalContext] = useState<{ type: 'create' | 'regenerate', arcId?: number, chapterId?: number }>({ type: 'create' });
   const [initialModalConfig, setInitialModalConfig] = useState<Partial<ChapterConfig>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [isInspirationModalOpen, setIsInspirationModalOpen] = useState(false);
+  const [inspirations, setInspirations] = useState<Inspiration[]>([]);
+
+  const [analysis, setAnalysis] = useState<BlueprintAnalysis | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+
+  // New state to control the main view
+  const [mainView, setMainView] = useState<MainView>('home');
+  const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
+
+  const fetchInspirations = () => {
+    fetch("http://localhost:8000/api/v1/workspace/inspirations")
+      .then((res) => res.json())
+      .then((data: Inspiration[]) => {
+        setInspirations(data.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
+      })
+      .catch((err) => {
+        console.error("Failed to fetch inspirations:", err);
+        setInspirations([]);
+      });
+  };
+
+  const fetchNovels = () => {
+    setIsLoadingNovels(true);
+    fetch("http://localhost:8000/api/v1/novels/")
+      .then((res) => res.json())
+      .then((data: Novel[]) => {
+        setNovels(data);
+      })
+      .catch((err) => {
+        console.error("Failed to fetch novels:", err);
+        setNovels([]);
+      })
+      .finally(() => {
+        setIsLoadingNovels(false);
+      });
+  };
+
+  const handleNavigate = (view: 'works' | 'inspirations') => {
+    setMainView(view);
+    setActiveNovel(null);
+    setViewingChapterId(null);
+    setAnalysis(null);
+    if(view === 'works' && novels.length === 0) {
+        fetchNovels();
+    }
+    if (view === 'inspirations') {
+        fetchInspirations();
+    }
+  };
+  
+  const handleAnalyzeBlueprint = async (novelId: number) => {
+    const novel = novels.find(n => n.id === novelId);
+    if (!novel) return;
+
+    setActiveNovel(novel);
+    setAnalysis(null);
+    setIsAnalyzing(true);
+    setMainView('editor');
+    try {
+      const response = await fetch(`http://localhost:8000/api/v1/novels/${novelId}/analyze-blueprint`, {
+        method: 'POST',
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || 'Failed to analyze novel.');
+      setAnalysis(data);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
+      setAnalysis({ error: errorMessage } as BlueprintAnalysis);
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  const handleChatSubmit = async (prompt: string) => {
+    setIsSubmitting(true);
+    // For the home page, we'll use a default novel_id for generic commands.
+    // This assumes a novel with id=1 exists, or the endpoint can handle it.
+    const novelId = activeNovel ? activeNovel.id : 1; 
+    try {
+        const response = await fetch('http://localhost:8000/api/v1/assistant/command', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ novel_id: novelId, command: prompt }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.detail || 'Failed to process command.');
+        }
+        setChatHistory(prev => [...prev, { user: prompt, ai: data.response }]);
+    } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
+        alert(errorMessage);
+        setChatHistory(prev => [...prev, { user: prompt, ai: `Error: ${errorMessage}` }]);
+    } finally {
+        setIsSubmitting(false);
+    }
+  };
+
+  const handleInspirationSubmit = async (idea: string) => {
+    setIsSubmitting(true);
+    try {
+      const response = await fetch('http://localhost:8000/api/v1/workspace/generate-inspiration', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idea }),
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.detail || 'Failed to generate inspiration.');
+      }
+      const newInspiration = await response.json();
+      setInspirations([newInspiration, ...inspirations]);
+      setIsInspirationModalOpen(false);
+      handleNavigate('inspirations');
+
+    } catch (error) {
+      console.error(error);
+      alert(error instanceof Error ? error.message : 'An unknown error occurred.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleOpenInspirationModal = () => {
+    setIsInspirationModalOpen(true);
+  };
 
   const handleOpenCreateChapterModal = (arcId: number) => {
     if (!activeNovel) return;
@@ -40,7 +171,7 @@ export default function Home() {
 
   const handleOpenRegenerateChapterModal = () => {
     if (!activeNovel || !viewingChapterId) return;
-    const chapter = findChapter(viewingChapterId);
+    const chapter = activeNovel.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters).find(c => c.id === viewingChapterId);
     if (chapter) {
         setModalContext({ type: 'regenerate', chapterId: viewingChapterId });
         setInitialModalConfig({ title: chapter.title, summary: chapter.summary });
@@ -49,23 +180,19 @@ export default function Home() {
   };
 
   const handleConfigModalSubmit = async (config: ChapterConfig) => {
-    if (modalContext.type === 'create' && modalContext.arcId) {
-        await handleApiCall(
-            `http://localhost:8000/api/v1/chapters/arcs/${modalContext.arcId}/chapters`,
-            'POST',
-            config,
-            "创建章节失败"
-        );
-    } else if (modalContext.type === 'regenerate' && modalContext.chapterId) {
-        await handleApiCall(
-            `http://localhost:8000/api/v1/chapters/${modalContext.chapterId}/regenerate`,
-            'POST',
-            config,
-            "重新生成章节失败"
-        );
+    const url = modalContext.type === 'create' && modalContext.arcId
+      ? `http://localhost:8000/api/v1/chapters/arcs/${modalContext.arcId}/chapters`
+      : `http://localhost:8000/api/v1/chapters/${modalContext.chapterId}/regenerate`;
+    
+    const errorMsg = modalContext.type === 'create' ? "创建章节失败" : "重新生成章节失败";
+
+    try {
+      await handleApiCall(url, 'POST', config, errorMsg);
+      setIsConfigModalOpen(false);
+      refreshActiveNovel();
+    } catch (error) {
+      // Error is already handled by handleApiCall
     }
-    setIsConfigModalOpen(false);
-    refreshActiveNovel();
   };
   
   const handleApiCall = async (url: string, method: string, body: any, errorMsg: string) => {
@@ -80,14 +207,46 @@ export default function Home() {
             const data = await response.json();
             throw new Error(data.detail || errorMsg);
         }
+        if (method !== 'DELETE') {
+            return await response.json();
+        }
     } catch (error) {
         console.error(error);
         alert(error instanceof Error ? error.message : errorMsg);
-        throw error; // re-throw to prevent closing modal etc.
+        throw error;
     } finally {
         setIsSubmitting(false);
     }
-  }
+  };
+
+  const handleDeleteChapter = async (chapterId: number) => {
+    if (window.confirm("你确定要删除这一章吗？这个操作无法撤销。")) {
+        try {
+            await handleApiCall(
+                `http://localhost:8000/api/v1/chapters/${chapterId}`,
+                'DELETE',
+                {},
+                "删除章节失败"
+            );
+            refreshActiveNovel(); // Refresh to show the updated chapter list
+        } catch (error) {
+            // Error is already alerted in handleApiCall
+        }
+    }
+  };
+
+  const handleUpdateChapterTitle = async (chapterId: number, newTitle: string) => {
+    const chapter = activeNovel?.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters).find(c => c.id === chapterId);
+    if (!chapter) return;
+    
+    await handleApiCall(
+      `http://localhost:8000/api/v1/chapters/${chapterId}`,
+      'PUT',
+      { ...chapter, title: newTitle },
+      "更新标题失败"
+    );
+    refreshActiveNovel();
+  };
 
   const findChapter = (chapterId: number) => {
     if (!activeNovel) return null;
@@ -95,7 +254,7 @@ export default function Home() {
         .flatMap(v => v.arcs)
         .flatMap(a => a.chapters)
         .find(c => c.id === chapterId);
-  }
+  };
 
   const handleNavigation = (direction: 'prev' | 'next') => {
     if (!activeNovel || !viewingChapterId) return;
@@ -107,200 +266,94 @@ export default function Home() {
     } else if (direction === 'next' && currentIndex < allChapters.length - 1) {
         setViewingChapterId(allChapters[currentIndex + 1].id);
     }
-  }
+  };
 
-  const handleSelectNovel = async (novelSummary: NovelSummary | null) => {
-    if (!novelSummary) {
-      setActiveNovel(null);
-      setViewingChapterId(null);
-      return;
-    }
-
-    // If the selected novel is already active, deselect it.
-    if (activeNovel?.id === novelSummary.id) {
-        setActiveNovel(null);
-        setViewingChapterId(null);
-        return;
-    }
-
-    setIsLoadingNovel(true);
-    setActiveNovel(null); // Clear previous novel while loading
-    setViewingChapterId(null);
-    try {
-      const res = await fetch(`http://localhost:8000/api/v1/novels/${novelSummary.id}`);
-      if (!res.ok) {
-        throw new Error(`Failed to fetch novel with id ${novelSummary.id}`);
-      }
-      const data: Novel = await res.json();
-      setActiveNovel(data);
-    } catch (err) {
-      console.error(err);
-      // Optionally, set an error state to show in the UI
-    } finally {
-      setIsLoadingNovel(false);
-    }
+  const handleSelectNovel = (novel: Novel) => {
+    setActiveNovel(novel);
+    setMainView('editor');
   };
 
   const refreshActiveNovel = () => {
     if (activeNovel) {
-        // A bit of a hack to re-trigger the fetch in handleSelectNovel
-        const currentId = activeNovel.id;
-        const currentTitle = activeNovel.title;
-        setActiveNovel(null); 
-        handleSelectNovel({ id: currentId, title: currentTitle });
+        // This function is no longer needed as handleSelectNovel updates activeNovel
     }
-  }
+  };
 
   const handleSaveChapterContent = async (chapterId: number, newContent: string) => {
-    if (!activeNovel) return;
-
-    // Find the chapter to get its other details for the PUT request
-    const chapterToSave = activeNovel.volumes
-      .flatMap(v => v.arcs)
-      .flatMap(a => a.chapters)
-      .find(c => c.id === chapterId);
-
+    const chapterToSave = findChapter(chapterId);
     if (!chapterToSave) {
         alert("无法找到要保存的章节。");
         return;
     }
-
     try {
-        const response = await fetch(`http://localhost:8000/api/v1/chapters/${chapterId}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                title: chapterToSave.title,
-                summary: chapterToSave.summary,
-                content: newContent
-            }),
-        });
-        if (!response.ok) throw new Error("保存失败");
-        
-        // Optimistically update the local state to feel faster
-        const updatedNovel = JSON.parse(JSON.stringify(activeNovel));
-        const chapterInState = updatedNovel.volumes
-            .flatMap((v: any) => v.arcs)
-            .flatMap((a: any) => a.chapters)
-            .find((c: any) => c.id === chapterId);
-        if(chapterInState) chapterInState.content = newContent;
-        setActiveNovel(updatedNovel);
-
+        await handleApiCall(
+            `http://localhost:8000/api/v1/chapters/${chapterId}`,
+            'PUT',
+            { title: chapterToSave.title, summary: chapterToSave.summary, content: newContent },
+            "保存失败"
+        );
         alert("保存成功！");
-
-    } catch (error) {
-        console.error(error);
-        alert("保存章节内容时出错。");
-        // Optionally, refetch to revert optimistic update
         refreshActiveNovel();
+    } catch (error) {
+      // Error handled in API call
     }
-  }
-  
-  const fetchNovels = () => {
-    setIsLoadingNovels(true);
-    fetch("http://localhost:8000/api/v1/novels")
-      .then((res) => res.json())
-      .then((data: NovelSummary[]) => {
-        setNovels(data);
-        if (data.length > 0) {
-          // If no novel is active, or the active one is no longer in the list, select the first one.
-          const currentActiveNovelInList = data.find(n => n.id === activeNovel?.id);
-          if (!currentActiveNovelInList) {
-             handleSelectNovel(data[0]);
-          }
-        } else {
-          setActiveNovel(null); // No novels, so clear active one
-        }
-      })
-      .catch((err) => {
-        console.error("Failed to fetch novels:", err);
-        setNovels([]); // Clear novels on error
-      })
-      .finally(() => {
-        setIsLoadingNovels(false);
-      });
   };
-
+  
   useEffect(() => {
     fetchNovels();
-  }, []); // Run only once on mount
+  }, []);
 
-  const renderCenterPanel = () => {
-    if (isLoadingNovel) {
-      return (
-        <main className="flex-1 p-8 flex justify-center items-center">
-          <p className="text-gray-500">Loading novel...</p>
-        </main>
-      );
+  const renderMainContent = () => {
+    if (mainView === 'home') {
+      return <HomeView onChatSubmit={handleChatSubmit} history={chatHistory} isSubmitting={isSubmitting} />;
+    }
+    if (mainView === 'works') {
+        return <MyWorksView 
+          novels={novels} 
+          onSelectNovel={handleSelectNovel} 
+          onAnalyzeBlueprint={handleAnalyzeBlueprint} 
+          onNewNovel={() => setIsModalOpen(true)}
+          isAnalyzing={isAnalyzing} 
+        />;
     }
 
-    if (activeNovel && viewingChapterId) {
-        const chapter = findChapter(viewingChapterId);
-        const allChapters = activeNovel.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters);
-        const currentIndex = allChapters.findIndex(c => c.id === viewingChapterId);
-        
-        if (chapter) {
-            return <ChapterView 
-                chapter={chapter} 
-                onBack={() => setViewingChapterId(null)}
-                onSave={handleSaveChapterContent}
-                onRegenerate={handleOpenRegenerateChapterModal}
-                onNavigate={handleNavigation}
-                hasPrev={currentIndex > 0}
-                hasNext={currentIndex < allChapters.length - 1}
-            />;
+    if (mainView === 'inspirations') {
+        return <InspirationLibraryView 
+          inspirations={inspirations} 
+          onGenerateInspiration={() => setIsInspirationModalOpen(true)} 
+        />;
+    }
+    
+    if (mainView === 'editor') {
+        if (isAnalyzing || !activeNovel) return <main className="flex-1 p-8 flex justify-center items-center"><p className="text-gray-500">{isAnalyzing ? '正在分析小说...' : '返回作品列表...'}</p></main>;
+        if (analysis) return <BlueprintView analysis={analysis} novelTitle={activeNovel.title || ''} onBack={() => handleNavigate('works')} />;
+        if (viewingChapterId) {
+          const chapter = activeNovel.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters).find(c => c.id === viewingChapterId);
+          if (chapter) return <ChapterView chapter={chapter} onBack={() => setViewingChapterId(null)} onSave={handleSaveChapterContent} onRegenerate={handleOpenRegenerateChapterModal} onNavigate={handleNavigation} hasPrev={false} hasNext={false} />;
         }
+        return <NovelView novel={activeNovel} onNovelUpdate={fetchNovels} onSelectChapter={setViewingChapterId} onCreateChapter={handleOpenCreateChapterModal} />;
     }
-
-    if (activeNovel) {
-      return <NovelView 
-        novel={activeNovel} 
-        onNovelUpdate={refreshActiveNovel} 
-        onSelectChapter={(id: number) => setViewingChapterId(id)}
-        onCreateChapter={handleOpenCreateChapterModal}
-      />;
-    }
-
-    // When no novel is selected
-    return (
-      <main className="flex-1 p-8 flex flex-col justify-center items-center text-center">
-        <h2 className="text-2xl font-semibold mb-4">欢迎使用 AI 小说创作助手</h2>
-        <p className="text-gray-600">
-          请从左侧列表中选择一个项目开始，或者点击“新建项目”创建一个新的小说。
-        </p>
-      </main>
-    );
-  }
+  };
 
   return (
-    <div className="h-screen w-screen bg-white flex flex-col font-sans text-gray-900">
-      <Header onNewNovelClick={() => setIsModalOpen(true)} />
+    <div className="flex flex-col h-screen bg-white font-sans">
+      <Header onNavigate={handleNavigate} />
       <div className="flex flex-1 overflow-hidden">
-        <LeftSidebar 
-            novels={novels} 
-            isLoading={isLoadingNovels} 
-            activeNovel={activeNovel}
-            onSelectNovel={handleSelectNovel}
-        />
-        {renderCenterPanel()}
+        {renderMainContent()}
       </div>
-      <NewNovelModal 
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onNovelCreated={() => {
-          setIsModalOpen(false);
-          fetchNovels(); // Refetch the list to include the new novel
-        }}
-      />
-      <footer className="text-center py-2 text-xs text-gray-500 border-t border-gray-200">
-        © 2024 AI小说创作助手. All rights reserved.
-      </footer>
-      <ChapterConfigModal
+      <NewNovelModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onNovelCreated={fetchNovels} />
+      <ChapterConfigModal 
         isOpen={isConfigModalOpen}
         onClose={() => setIsConfigModalOpen(false)}
         onSubmit={handleConfigModalSubmit}
         initialConfig={initialModalConfig}
         isRegenerating={modalContext.type === 'regenerate'}
+      />
+      <InspirationModal
+        isOpen={isInspirationModalOpen}
+        onClose={() => setIsInspirationModalOpen(false)}
+        onSubmit={handleInspirationSubmit}
+        isSubmitting={isSubmitting}
       />
     </div>
   );

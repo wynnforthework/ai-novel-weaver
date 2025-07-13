@@ -12,72 +12,40 @@ interface LeftSidebarProps {
   isLoading: boolean;
   activeNovel: Novel | null; // The full novel object can be passed here
   onSelectNovel: (novel: NovelSummary | null) => void;
+  onNewNovel: () => void; // Added for new novel button
+  onGenerateInspiration: () => void; // Added for the new button
+  onAnalyzeBlueprint: () => void; // Added for the blueprint button
 }
 
-const creationTools = [
-  { name: '灵感生成' },
-  { name: '章节续写' },
-  { name: '人物设定' },
-  { name: '世界观构建' },
-  { name: '对话生成' },
-  { name: '语法检查' },
-];
-
-export default function LeftSidebar({ novels, isLoading, activeNovel, onSelectNovel }: LeftSidebarProps) {
+export default function LeftSidebar({ novels, activeNovel, onSelectNovel, onNewNovel, isLoading }: LeftSidebarProps) {
   return (
-    <aside className="w-64 bg-white p-6 border-r border-gray-200">
-      <div className="mb-10">
-        <h2 className="text-sm font-semibold text-gray-900 mb-4">创作工具</h2>
-        <ul className="space-y-2">
-          {creationTools.map((tool) => (
-            <li key={tool.name}>
-              <a href="#" className="block text-sm text-gray-600 hover:text-blue-600 p-2 rounded-md hover:bg-gray-100">
-                {tool.name}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div>
-        <h2 className="text-sm font-semibold text-gray-900 mb-4">最近项目</h2>
-        <ul className="space-y-1">
-            <li>
-                <a
-                href="#"
-                onClick={(e) => {
-                    e.preventDefault();
-                    onSelectNovel(null);
-                }}
-                className="block text-sm text-gray-600 hover:text-blue-600 p-2 rounded-md hover:bg-gray-100 font-medium"
-                >
-                ← 返回主页
-                </a>
-            </li>
-        </ul>
-        {isLoading ? (
-          <p className="text-sm text-gray-500">Loading...</p>
-        ) : (
-          <ul className="space-y-1 mt-2">
-            {novels.map((project) => (
-              <li key={project.id}>
-                <a 
-                  href="#" 
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onSelectNovel(project);
-                  }}
-                  className={`block text-sm p-2 rounded-md ${
-                    activeNovel?.id === project.id 
-                    ? 'bg-blue-100 text-blue-700 font-semibold' 
-                    : 'text-gray-600 hover:text-blue-600 hover:bg-gray-100'
-                  }`}
-                >
-                  {project.title}
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
+    <aside className="w-72 bg-gray-50 p-6 flex flex-col">
+      <div className="flex-1">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-sm font-semibold text-gray-900">最近项目</h2>
+        </div>
+        <div>
+          {isLoading ? (
+            <p className="text-sm text-gray-500">Loading novels...</p>
+          ) : (
+            <ul className="space-y-1">
+              {novels.map((novel) => (
+                <li key={novel.id}>
+                  <button
+                    onClick={() => onSelectNovel(novel)}
+                    className={`w-full text-left px-2 py-2 text-sm font-medium rounded-md ${
+                      activeNovel?.id === novel.id
+                        ? 'bg-blue-100 text-blue-700'
+                        : 'text-gray-600 hover:bg-gray-200'
+                    }`}
+                  >
+                    {novel.title}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </aside>
   );

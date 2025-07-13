@@ -3,10 +3,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .db.session import engine
 from .db.models import novel as novel_model
+from .db.models import inspiration as inspiration_model # Import the new model
 
 # This creates the database tables based on our models.
 # It should be called once when the application starts.
 novel_model.Base.metadata.create_all(bind=engine)
+inspiration_model.Base.metadata.create_all(bind=engine)
+
 
 from .api.v1 import novels, chapters, workspace, assistant, database
 
