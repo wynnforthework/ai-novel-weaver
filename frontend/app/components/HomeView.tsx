@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ConfigForm } from './ConfigForm'; // Assuming the new component is in the same directory
+import { ConfigForm } from './ConfigForm';
 
 interface ChatMessage {
     user: string;
@@ -8,13 +8,14 @@ interface ChatMessage {
 
 interface HomeViewProps {
     onChatSubmit: (prompt: string) => void;
-    history: ChatMessage[];
+    chatHistory: ChatMessage[];
     isSubmitting: boolean;
-    novelConfig: string;
-    onNovelConfigChange: (newConfig: string) => void;
+    novelConfig: object;
+    onNovelConfigChange: (newConfig: object) => void;
+    onCreateNovel: (config: object) => void;
 }
 
-export default function HomeView({ onChatSubmit, isSubmitting, novelConfig, onNovelConfigChange }: HomeViewProps) {
+export default function HomeView({ onChatSubmit, isSubmitting, novelConfig, onNovelConfigChange, chatHistory, onCreateNovel }: HomeViewProps) {
     const [prompt, setPrompt] = useState('');
 
     const handleSubmit = () => {
@@ -23,33 +24,36 @@ export default function HomeView({ onChatSubmit, isSubmitting, novelConfig, onNo
             setPrompt('');
         }
     };
-    
-    let configObject = {};
-    try {
-        configObject = JSON.parse(novelConfig);
-    } catch (e) {
-        console.error("Failed to parse novel config JSON:", e);
-        // We can show an error in the form area if parsing fails
-    }
-
-    const handleFormChange = (newConfig: object) => {
-        onNovelConfigChange(JSON.stringify(newConfig, null, 2));
-    };
 
     return (
         <main className="flex-1 flex gap-8 p-8 bg-gray-50">
-            {/* Left Panel: Creation Canvas */}
-            <div className="flex-1 bg-white p-6 rounded-lg shadow-sm flex flex-col">
+            {/* Left Panel: Creation Canvas & Chat History */}
+            <div className="w-1/2 bg-white p-6 rounded-lg shadow-sm flex flex-col">
                 <h2 className="text-xl font-bold mb-4">创作画布</h2>
                 <div className="text-sm text-gray-600 space-y-2 mb-6">
                     <p>请在下方的输入框中输入您想要修改的小说配置，例如“将主角名字改为阿尔萨斯”，AI将自动为您更新右侧的表单。</p>
                 </div>
-                <div className="flex-grow flex flex-col">
+
+                {/* Chat History */}
+                <div className="flex-grow overflow-y-auto mb-4 p-4 bg-gray-50 rounded-md">
+                    {chatHistory.map((msg, index) => (
+                        <div key={index} className="mb-4">
+                            <p className="font-semibold text-blue-600">You:</p>
+                            <p className="mb-2">{msg.user}</p>
+                            <p className="font-semibold text-green-600">AI:</p>
+                            <p className="text-gray-700 whitespace-pre-wrap">{msg.ai}</p>
+                        </div>
+                    ))}
+                </div>
+
+                {/* Prompt Input */}
+                <div className="flex-grow-0 flex flex-col">
                     <textarea
                         value={prompt}
                         onChange={(e) => setPrompt(e.target.value)}
-                        className="w-full flex-grow p-4 border rounded-md resize-none"
+                        className="w-full p-4 border rounded-md resize-none"
                         placeholder="在此输入您的指令..."
+                        rows={4}
                     />
                     <div className="flex justify-end mt-4">
                         <button
@@ -64,9 +68,19 @@ export default function HomeView({ onChatSubmit, isSubmitting, novelConfig, onNo
             </div>
 
             {/* Right Panel: Novel Configuration Form */}
-            <div className="w-96 bg-white p-6 rounded-lg shadow-sm flex flex-col overflow-hidden">
-                <h2 className="text-xl font-bold mb-4">小说配置</h2>
-                <ConfigForm config={configObject} onConfigChange={handleFormChange} />
+            <div className="w-1/2 bg-white p-6 rounded-lg shadow-sm flex flex-col overflow-hidden">
+                <div className="flex justify-between items-center mb-4">
+                    <h2 className="text-xl font-bold">小说配置</h2>
+                    <button
+                        onClick={() => onCreateNovel(novelConfig)}
+                        className="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-md shadow-sm"
+                    >
+                        创建小说
+                    </button>
+                </div>
+                <div className="flex-grow overflow-y-auto pr-2">
+                    <ConfigForm config={novelConfig} onConfigChange={onNovelConfigChange} />
+                </div>
             </div>
         </main>
     );

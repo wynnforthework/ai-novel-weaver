@@ -1,0 +1,416 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" href="./logo.ico">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GemDesign</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            font-size: 14px;
+        }
+
+        body {
+            height: 100vh;
+            margin: 0; /* 去掉默认的边距 */
+            padding: 0; /* 去掉默认的内边距 */
+            display: flex; /* 使用 flexbox 布局 */
+            flex-direction: column; /* 垂直排列内容 */
+            min-height: 100vh; /* 确保 body 至少占满视口高度 */
+            font-size: 14px;
+        }
+        body #app{
+          height: 100%;
+        }
+        .iframePC {
+            width: 100%; /* 设置 iframe 宽度为 100% */
+            border: none; /* 去掉边框 */
+            height: 100%;
+        }
+        .ai-tag {
+          width: 208px;
+          height: 40px;
+          padding-right: 12px;
+          border-radius: 6px;
+          background: #171313;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          position: fixed;
+          right: 20px;
+          bottom: 28px;
+          z-index: 9999;
+        }
+        .ai-tag .custom-text-prefix {
+          font-weight: 400;
+          font-size: 12px;
+          line-height: 24px;
+          font-family: Source Han Sans CN, Source Han Sans CN;
+          text-align: left;
+          font-style: normal;
+          color: #ADB5C1;
+          text-transform: none;
+          line-height: 38px;
+        }
+        .ai-tag .custom-text-sufix {
+          font-weight: 700;
+          font-size: 12px;
+          line-height: 24px;
+          font-family: Source Han Sans CN, Source Han Sans CN;
+          text-align: left;
+          font-style: normal;
+          color: #FFFFFF;
+          text-transform: none;
+          line-height: 38px;
+        }
+        .ai-tag img.img-logo {
+          width: 22px;
+          margin: 0 6px;
+        }
+        .ai-tag img.ai-tag-close {
+          width: 8px;
+          position: absolute;
+          top: 6px;
+          right: 6px;
+          object-fit: none;
+        }
+    </style>
+    <style>
+      /* app样式 */
+      .preview-suitable-app{
+        height: 100%;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .preview-suitable-content-app{
+        width: 100%;
+        height: calc(100% - 12px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .app-border{
+        position: relative;
+        border-radius: 30px 30px 30px 30px;
+        /* padding: 46px 0; */
+      }
+      .app-border::after{
+        content: '';
+        position: absolute;
+        top: 0px;
+        left: -4px;
+        width: calc(100% + 8px);
+        height: 100%;
+        pointer-events: none;
+        border: 4px solid rgb(51, 51, 51);
+        border-radius: 30px 30px 30px 30px;
+      }
+      /* .app-border .app-border-header{
+        position: absolute;
+        top: 8px;
+        left: -2px;
+        width: 397px;
+        max-width: unset;
+        border-radius: 16px 16px 0 0 ;
+      }
+      .app-border .app-border-right{
+        position: absolute;
+        top: 259px;
+        right: -16px;
+      }
+      .app-border .app-border-footer{
+        position: absolute;
+        bottom: 8px;
+        left: -2px;
+        width: 397px;
+        max-width: unset;
+        border-radius: 0 0 16px 16px;
+      } */
+      .preview-suitable-app iframe{
+        height: 100%;
+        width: 100%;
+        border: none; /* 去掉边框 */
+        overflow: hidden;
+        border-radius: 30px;
+      }
+      .preview-web{
+        width: 100%;
+        height: 100%;
+        display: flex;
+        justify-content:center;
+        align-items: center;
+        overflow: hidden;
+      }
+      .preview-web iframe{
+        flex-shrink: 0
+      }
+    </style>
+
+    <style>
+      /* 页面顶部样式 */
+      .w-70px{
+        width: 70px;
+      }
+      .w-140px{
+        width: 140px;
+      }
+      .w-260px{
+        width: 260px;
+      }
+      .h-28px{
+        height: 28px;
+      }
+      .h-48px{
+        height: 48px;
+      }
+      .h-40px{
+        height: 40px;
+      }
+      .h-32px{
+        height: 32px;
+      }
+      .page-top{
+        color: #333333;
+      }
+      .appName{
+        font-size: 16px;
+        margin-right: 30px;
+      }
+      .previewList{
+        width: 140px;
+        overflow: hidden !important;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .previewList .first-option {
+        position: relative;
+      }
+      .previewList .first-option:after {
+        content: '';
+        width: 100%;
+        height: 1px;
+        position: absolute;
+        bottom: -3px;
+        left: 0;
+        background-color: #dbdbdb;
+      }
+      .previewList .option-item:hover {
+        background-color: #3C8EFF;
+      }
+      
+      .previewList .option-item.selected {
+        background-color: #3C8EFF;
+      }
+      /* 全局下拉框样式重置 */
+      select.previewList {
+        padding: 5px 11px;
+      }
+      select.previewList option {
+        margin-bottom: 5px;
+      }
+      /* 禁用焦点样式 */
+      select option:focus {
+        outline: none !important;
+        background-color: transparent !important;
+      }
+      select.previewList option:checked,
+      select.previewList option:checked:focus {
+
+      }
+      .tool-right {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin-right: 20px;
+      }
+      .ml-16px {
+        margin-left: 16px;
+      }
+      .ml-10px {
+        margin-left: 10px;
+      }
+      .mr-10px {
+        margin-right: 10px;
+      }
+      .page{
+        height: calc(100% - 48px);
+      }
+      .page.preview{
+        height: 100%;
+      }
+      .page-content{
+        background: #F2F3F6;
+      }
+      /* 页面列表 */
+      .page-left{
+        font-size: 12px;
+        line-height: 16px;
+        color: #333333;
+      }
+      .tree-menu {
+        height: calc( 100% - 40px) ;
+        overflow: auto;
+      }
+      .tip {
+        position: fixed;
+        bottom: 30px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 410px;
+        height: 46px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #FFFFFF;
+        box-shadow: 0px 0px 20px 0px rgba(163,170,190,0.3);
+        border-radius: 200px 200px 200px 200px;
+        font-size: 14px;
+        color: #3D3D3D;
+        gap: 10px;
+      }
+      .changesize-container .size-item {
+        width: 28px;
+        height: 28px;
+        padding: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      .changesize-container .size-item.active {
+        background: #3C8EFF;
+      }
+    </style>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/public/libs/axios.js"></script>
+    <!-- <script src="/public/libs/aiHtmlPreview/tool.js"></script> -->
+    <script type="importmap">
+      {
+        "imports": {
+          "vue": "https://unpkg.com/vue@3/dist/vue.esm-browser.prod.js"
+        }
+      }
+    </script>
+  <script type="module" crossorigin src="./assets/aiHtmlPreview-FsR89SpP.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-B5Qt9EMX.js">
+  <link rel="modulepreload" crossorigin href="./assets/vendor-BAJvaYnr.js">
+  <link rel="stylesheet" crossorigin href="./assets/font-awesome-BI8wjVxQ.css">
+</head>
+<body>
+  <div id="app" style="display: none;">
+    <div class="page-top" v-if="!isPreview && appName">
+      <div class="flex justify-between items-center border-b h-48px">
+        <div class="flex items-center">
+          <h1 class="appName ml-16px font-bold">{{appName}}</h1>
+          <p style="line-height: 16px;">当前页面：{{pageName}}</p>
+        </div>
+        <div class="flex items-center">
+          <span class="mr-[8px] text-[#666666]">尺寸:</span>
+          <select class="mr-[8px] rounded previewList w-140px h-28px outline-none bg-[#F3F3F3] pl-[7px] pr-[11px] text-[13px]" v-model="previewSize">
+            <option :class="`option-item w-[140px] text-[13px] h-[26px] mb-[5px] px-[6px] hover:bg-[#0000000a] ${!index && 'first-option' || ''} ${'selected'&& previewSize === opt.value||'' }`" v-for="(opt, index) in previewSizeOptions" :key="opt.value" :value="opt.value" :w="opt.w" :h="opt.h">{{opt.label}}</option>
+          </select>
+          <input type="text" @change="changeAutoSize" :disabled="!(previewSize==='auto')" v-model="previewSizeW" class="rounded text-center outline-none w-70px h-28px bg-[#F3F3F3]">
+          <span>×</span>
+          <input type="text" @bur="changeAutoSize" :disabled="!(previewSize==='auto')" v-model="previewSizeH" class="rounded text-center outline-none w-70px h-28px bg-[#F3F3F3]">
+        </div>
+        <!-- <div v-if="pageType !== 'app'" class="flex items-center gap-x-[23px] changesize-container">
+          <div :class="['size-item', {active: currentScreen === 'web'}]" @click="(e) => {e.stopPropagation();changeCurrentScreen('web')}">
+            <img v-if="currentScreen === 'web'" class="changesize-btn web-active-btn" src="./public/assets/preview/changesize-web-active.png" alt="">
+            <img v-else class="changesize-btn web-btn" src="./public/assets/preview/changesize-web.png" alt="">
+          </div>
+          <div :class="['size-item', {active: currentScreen === 'pad'}]" @click="(e) => {e.stopPropagation();changeCurrentScreen('pad')}">
+            <img v-if="currentScreen === 'pad'" class="changesize-btn pad-active-btn" src="./public/assets/preview/changesize-pad-active.png" alt="">
+            <img v-else class="changesize-btn pad-btn" src="./public/assets/preview/changesize-pad.png" alt="">
+          </div>
+          <div :class="['size-item', {active: currentScreen === 'app'}]" @click="(e) => {e.stopPropagation();changeCurrentScreen('app')}">
+            <img v-if="currentScreen === 'app'" class="changesize-btn app-active-btn" src="./public/assets/preview/changesize-app-active.png" alt="">
+            <img v-else class="changesize-btn app-btn" src="./public/assets/preview/changesize-app.png" alt="">
+          </div>
+        </div> -->
+        <div class="tool-right">
+          <img @click="toPreview" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAYAAAA7MK6iAAAAAXNSR0IArs4c6QAAAw9JREFUSEvtV1Fkm1EUPlclWkamTyWUWgilhE4opXspocRCHqqVSDVCaYhaKw95afVhdKqkWiLV6kM1FjKh5KkWSqmVUvo2JZQ+dWv+0UjF3b5jt5I0yf+PNnvYPv6X89+c75zvO/fmv4KIqFQqvbq/v/8gpXwjhHiJ2FNDSvlDCJEzmUzRzs7OrwKk5XL5y3MR1jcgpfxuNptfC03TPhKR96k71Mn3SRSLRU0I8aKdxOgaHct2kiqu/8RtU92w1OVymfL5PJ2cnFChUKDr62uqVCrU29tLVquVBgcHaXR0lDo6OgwVb4g4m81SKpWiu7s7Tg4iPAAKuLy8pMPDQ+rq6qJAIMBr9KBLnEgk6ODggHw+H7ndbjKbzQ1zQhEUuLOzQ2NjYzQzM9OSuykxZFxfX2d519bWWFIFdI4uscZut9cUAxsikQgNDw/T3NxcU/KmxOgS3W5sbDzIiizHx8e0srLCsoPYYrFQNBpljxWurq4oHA6z7FCpERoS397e0uTkJM3OzpLL5Xr4HboJBoMUCoXI4/FwHN5D3u3t7ZoCc7kcF55MJqm7u/sRd0NidASSeDxe8wMkQnx5ebkmvrCwQH19fY98heQYwvn5eWPE4+PjND09/Wg6Y7EYe42Oq7G1tcUFLS4u1sQx6Sh2f3/fGDESwUv4Wz3FiJ+ennK8GuhsYGCAi1WA/1NTUzQyMlITb3lWY2v4/X7eFthGCjc3N+yx0+mkiYkJHq5MJsOTv7u7y4OmsLe3x9sQ3jfagk2n+ujoiJaWlthPEClA0tXVVTo/P2fi/v5+9hAeK+B0gy2QfmhoyPhUV1eNia0nx3tsJwCnVTUUKZSqVqueXffkSqfTtLm5yYOGROqorE+EoxNrcXph+Lze1h81usQgODs7470KeR0OB8va09PDfwiQHg/eKe8hvx4MEaskFxcXPNXoDmQgRgF4cETabDY9vof3f0RsOKuBhf8gcbFY/Nauj3nlAN8qNE3L/BrctwZsecol6b93hUEbvy9t76WUrue6VfDtQYjPJpPpHS5tPwFLycZuNjMxkAAAAABJRU5ErkJggg==" alt="">
+          <img @click="changeCurrentIndex(-1)" :src="currentIndex === 0 ? './public/assets/preview/left-not.png' : './public/assets/preview/left-on.png'" alt="">
+          <img @click="changeCurrentIndex(1)" :src="currentIndex === pageList.length - 1 ? './public/assets/preview/right-not.png': './public/assets/preview/right-on.png'" alt="">
+        </div>
+      </div>
+    </div>
+    <div :class="['page', 'flex', {'preview': isPreview || !appName}]">
+      <div class="page-left flex-[0_0_197px] border-r" v-if="!isPreview && appName">
+        <div class="border-b h-40px flex items-center">
+          <h2 class="ml-12px px-4 font-black">页面列表</h2>
+        </div>
+        <div class="tree-menu px-[10px] pt-[10px]">
+          <tree-node 
+            v-for="(node, index) in treeData"
+            :key="node.id"
+            :node="node"
+             @node-click="handleChangePage"
+            :selectId="pageUuid" >
+          </tree-node>
+        </div>
+      </div>
+      <div class="page-content" :style="{width:!isPreview && appName ? 'calc(100vw - 197px)': '100%', padding: appName && !isPreview ? '5px' : '', background:pageType === 'app'?'#ffffff':'#F2F3F6'}">
+        <div v-if="pageType === 'app'" class="preview-suitable-app">
+          <div class="preview-suitable-content-app">
+            <div class="app-border" :style="{width:previewSizeW+'px',height:previewSizeH+'px'}">
+              <!-- <img class="app-border-header" src="/src/main/assets/image/app-border-header.png" alt="">
+              <img class="app-border-right" src="/src/main/assets/image/app-border-right.png" alt="">
+              <img class="app-border-footer" src="/src/main/assets/image/app-border-footer.png" alt=""> -->
+              <div  style="width:100%;height:100%;">
+                <template v-if="isHtml">
+                  <iframe id="iframeApp" style="width:100%;height:100%;border: none;"></iframe>
+                </template>
+                <template v-else>
+                  <iframe id="vueIframeApp" style="width:100%;height:100%;border: none;" :src="url" @load="vueIfameloaded"></iframe>
+                </template>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div v-else :class="{'preview-web': true,'has-app-border': currentScreen === 'app'}" >
+          <template v-if="isHtml">
+          <iframe id="iframe" :style="{width:this.appName?previewSizeW+'px':'100%',height:this.appName?previewSizeH+'px':'100%'}" class="iframePC" style="border: none;"></iframe>
+          </template>
+          <template v-else>
+              <iframe id="vueIframeWeb" :style="{width:this.appName?previewSizeW+'px':'100%',height:this.appName?previewSizeH+'px':'100%'}" :src="url" @load="vueIfameloaded"></iframe>></iframe>
+          </template>
+        </div>
+        <div class="ai-tag">
+          <span class="custom-text-prefix">Designed by</span>
+          <img id="dynamicLogo" class="img-logo" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABYAAAAWCAYAAADEtGw7AAAAAXNSR0IArs4c6QAAA0RJREFUSEuFVVtIFUEY/v7ZXY+ZkUKRZZFhviTZHYkKhC5IENqNXgR7iV4KumiQld3s7kNET0XUS5CQaRQUpWFEUC8h9NzloYLumpp69pz5a3Z2z+7s0ZqXYXdmvv+f7/v+fwhqnOfSHMmtNlBlMRfYDNjM8Gbo2Qq+1Qy1Hu6x9J5BW3KXEKLhQUvuG/JBe21GfgCiQK0IaCaI+h8D9da8f/qMAwxCiIWUOCs7bOZaDRTJ1D9gZGoE828RP+PdDp2UdyY94ESy9QLEaAi+/SsbNGRRpWiR3EeTT6c5pMAEjQYpKQSm5nvZYGSY8fk7Q6Z8HSL8a6oYNOVUiqMcZUT5q2mexdiz2sL6CoGCPPJ0DkZaMi7fcfH0VSq8QYQWKmpRwGZkFbUwwWjb6WBGgQkYBb9+P4mHzxVwttg0q8Vlg1dfoOYNFjYuViGA3ncS1x65ePtRgtLA5AQwdzp5lHz4JA1bBkFozkmXM+L4TkgQ8PiAg0m5hP4hRv3FUQ8kSlNowbHdQWUnkhwviAXFhKs7crxsu3vTaL2dzICa/vbFjvg4CEjzjitgk6NVZQLn6hwP+OYTF7e6NY/rllqYPU1AMKCYF2C0301mqjNaSFRxbFRnHCnd6gqBpi064+sPXNx75noZN9blYFm58lA4djcOjFnytPioAg7LUgFUzhU4Xa+B27pdtHcpYEb1chulxQLFRQIlM7Wwext++TT5ZR34uLJ5JOZjRlkR4fKuXO/gi9cpXLo5aii/doWDrTUJb71xfwBsJkcrjijgmI+ZcePgBBROIiRdxoELwxjol7oxMWP1Sgeba3Tgpn39mopYz6CqI8MxH+vIdesc1FZpAX/0S/Q8d/H1i4QAsGi+jaVL9FrzXg0c73K05vCw6WNfyAkW0FCfQHmZKZah3F9nnNjT59NkdkaqPvQ7y8dBY1eFUrnAxqJyG0VTCfkTCVLqJvTzm8Sn9ym87Ar5j1YwbWga+mkxwlcjxtX/GntIQeRFYR6kTQeHOixGbbAhu7EbB7IfgzGEE0AnbTs8UipSbq8t6R9P0/ilG+/lAhjktL3Q64n1jSOlRG6rI3mNDeSbKo//BHmtIHwD+yygR6bthu1XCt78ATAKZehObCusAAAAAElFTkSuQmCC"/>
+          <span id="dynamicText" class="custom-text-sufix">GemDesign</span>
+          <img class="ai-tag-close" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA0AAAANCAYAAABy6+R8AAAAAXNSR0IArs4c6QAAALBJREFUKFNjZCADMJKhh4FyTQ9efd/O9J9xgpw4x06YCx6++pH///8/GwVxrlCYGIpNj17+cP/H+G8F03+mCJBGiIb/BWxsDA5SgpwPsWoCCcI0/v/PuIqRgcENXQNIDVY/3X/5fSYjA0MaAyNDioIY51z0wMLQBHMSAyNDCwPD/x6YU5E1omhC9wO6H7H66cHLb+vZ2BgLkD0N0fi/QEGM0xNnQBAT2ZRHLjG2gNQAAIT1Ug4PKirkAAAAAElFTkSuQmCC"/>
+        </div>
+      </div>
+    </div>
+    <div v-if="isPreview && appName && isShowTip" class="tip">
+      <p>按Esc键显示操作面板，按</p>
+      <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAYAAAA7MK6iAAAAAXNSR0IArs4c6QAAAUlJREFUSEvtlzFqhUAQhmeKFQuL3CFXyAFSpkzhATxEihwhRU4gCIJgk0CClSDIK6wkRzCNYGvCbgpZkQlrYpC8BAPP3ZfCBRuL+eb/Z0f8EQCg67rTvu9viegcEU/Uu7UPEb0hYsoYu7Zt+xkVVEr5pAv4XQARvVqWdYZCiDsAcNdWuFDvETnnAhEdk2ClWikmk9CJtYGNub5Z/T+tllJCkiRjc6572DfnTzOegHEcQ9u24Hne+BxyFsF5nkMYhlDX9RdHK7goihFYVdWeMG1g3/dB2brW+anRX60uyxJUA0YVT0qHYYAsyyCKImiaxsyM5zarBtI0hSAIzN3qeQNqrdTsHccxs8drXbJ5ncU91gFVNTewLmf36h7Pas75i6mf+Un2mCqEEA8AcGnM4w/Q/fEijMJ/hrYbIrrQlSrG9IC4Y4xdqdD2Do1Y9F/X01seAAAAAElFTkSuQmCC" alt="">
+      <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAYAAAA7MK6iAAAAAXNSR0IArs4c6QAAAVFJREFUSEvtlz9qhUAQxmd4KBYpgq1gE48QrCyCIFhJilSCIAieIEWOkOIdwj5CUqbMAXKFnCFh10K0mDCPmMKE58Z/IcQFG9nd3/d9s4sOAgDUdX3Wtu2eiC4Q8ZTfzT2IqELER03TbgzDeEGGNk3zvBSwb4CI3nRdP0cp5R0AXM3tcGC/BxRCSEQ8WRPMrtkxrQntWBt4tdS3qP9O1GVZQlVVEMcx6LquLHxyjYuiAH5M04QsyyAMQ9jtdoMCZgN3JMuyIEkSCILgqIDZwZ0Ax3Egz3NwXfdb91/AXXSDWSlO4NqzgP5Y1HGapuB5nppjRSOf0/oJ2bYNDPR9/+hWsznmU82xRlGkdK0mg/ke81AFbp/Fn56pyfMn13isgn8IFkK8rvUz35Xl0FVIKe8B4HJsrUauK3+vhWHFH03bLRGFS3UVh+4B8UnTtGtu2t4B/VXWX5qPzcoAAAAASUVORK5CYII=" alt="">
+      <p>可切换页面</p>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('load', function() {
+        document.querySelector('.ai-tag img.ai-tag-close')?.addEventListener('click', (e) => {
+          e.stopPropagation()
+          document.querySelector('.ai-tag').style.display = 'none'
+        })
+        document.querySelector('.ai-tag')?.addEventListener('click', () => {
+          window.open(`${window.location.origin}/#/?ci=fx`)
+        })
+    });
+  </script>
+</body>
+
+</html>

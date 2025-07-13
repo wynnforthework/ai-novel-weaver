@@ -99,7 +99,7 @@ function HomeComponent() {
   // New state to control the main view
   const [mainView, setMainView] = useState<MainView>('home');
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
-  const [novelConfig, setNovelConfig] = useState(JSON.stringify(defaultConfig, null, 2));
+  const [novelConfig, setNovelConfig] = useState<object>(defaultConfig);
 
   useEffect(() => {
     // This effect synchronizes the component state from the URL search params
@@ -208,20 +208,53 @@ function HomeComponent() {
         const response = await fetch('http://localhost:8000/api/v1/workspace/update-config-with-ai', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ prompt: prompt, config: novelConfig }),
+            body: JSON.stringify({ prompt: prompt, config: JSON.stringify(novelConfig) }),
         });
         const data = await response.json();
         if (!response.ok) {
             throw new Error(data.detail || 'AI配置更新失败');
         }
         setChatHistory(prev => [...prev, { user: prompt, ai: data.ai_reasoning }]);
-        setNovelConfig(data.updated_config);
+        setNovelConfig(JSON.parse(data.updated_config));
     } catch (error) {
         const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
         alert(errorMessage);
         setChatHistory(prev => [...prev, { user: prompt, ai: `错误: ${errorMessage}` }]);
     } finally {
         setIsSubmitting(false);
+    }
+  };
+
+  const handleCreateNovelFromConfig = async (config: any) => {
+    try {
+      // Extract title and high_level_concept from the nested config object
+      const title = config?.novel_config?.basic_settings?.title || "未命名的小说";
+      const high_level_concept = config?.novel_config?.basic_settings?.central_theme || "暂无简介";
+
+      const newNovelData = {
+        title,
+        high_level_concept,
+        config: config, // Send the whole config object
+      };
+
+      const response = await fetch('http://localhost:8000/api/v1/novels/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newNovelData),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.detail || '创建小说失败');
+      }
+
+      await fetchNovels(); // Refresh the list of novels
+      alert('小说创建成功!');
+      router.push('/?view=works'); // Navigate to my works page
+      
+    } catch (error) {
+       const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
+       alert(`创建小说时出错: ${errorMessage}`);
     }
   };
 
@@ -486,10 +519,11 @@ function HomeComponent() {
     if (mainView === 'home') {
       return <HomeView 
         onChatSubmit={handleChatSubmit} 
-        history={chatHistory} 
-        isSubmitting={isSubmitting} 
+        chatHistory={chatHistory}
         novelConfig={novelConfig}
         onNovelConfigChange={setNovelConfig}
+        isSubmitting={isSubmitting}
+        onCreateNovel={handleCreateNovelFromConfig}
       />;
     }
     if (mainView === 'works') {
