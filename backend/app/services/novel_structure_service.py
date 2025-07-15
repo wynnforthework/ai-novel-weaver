@@ -545,25 +545,41 @@ class NovelStructureService:
             for arc in volume.arcs:
                 arc_outline = {}
                 if arc.summary:
+                    # 安全地解析arc.summary
                     try:
-                        arc_outline = json.loads(arc.summary)
-                    except json.JSONDecodeError:
-                        pass
+                        if isinstance(arc.summary, dict):
+                            arc_outline = arc.summary
+                        elif isinstance(arc.summary, str):
+                            arc_outline = json.loads(arc.summary)
+                        else:
+                            arc_outline = {"content": str(arc.summary)}
+                    except (json.JSONDecodeError, TypeError):
+                        arc_outline = {"content": str(arc.summary)}
                 
                 for chapter in arc.chapters:
                     if not chapter.summary or len(chapter.summary.strip()) < 50:
-                        # 生成简单的章节摘要
-                        summary_data = {
-                            "summary": f"章节《{chapter.title}》的详细摘要",
-                            "plot_points": ["情节点1", "情节点2"],
-                            "character_development": "角色发展描述"
-                        }
-                        chapter.summary = summary_data["summary"]
-                        results.append({
-                            "chapter_id": chapter.id,
-                            "summary": summary_data
-                        })
-                        logger.info(f"为章节 {chapter.id} 生成摘要: {summary_data}")
+                        try:
+                            # 使用LLM生成真正的章节摘要
+                            summary_data = await self._generate_chapter_summary(novel, arc, chapter, arc_outline)
+                            
+                            # 更新章节摘要
+                            chapter.summary = summary_data.get("summary", f"章节《{chapter.title}》的详细摘要")
+                            
+                            results.append({
+                                "chapter_id": chapter.id,
+                                "summary": summary_data
+                            })
+                            logger.info(f"为章节 {chapter.id} 生成摘要: {summary_data.get('summary', 'N/A')}")
+                            
+                        except Exception as e:
+                            logger.error(f"生成章节 {chapter.id} 摘要失败: {str(e)}")
+                            # 使用回退摘要
+                            fallback_summary = f"章节《{chapter.title}》的详细摘要"
+                            chapter.summary = fallback_summary
+                            results.append({
+                                "chapter_id": chapter.id,
+                                "summary": {"summary": fallback_summary}
+                            })
         
         return {"completed_chapters": results}
     
@@ -612,14 +628,35 @@ class NovelStructureService:
         
         # 解析响应
         try:
+            # 尝试从响应中提取JSON
             json_start = response.find('{')
             json_end = response.rfind('}') + 1
-            json_str = response[json_start:json_end]
-            summary_data = json.loads(json_str)
-            return summary_data
+            if json_start != -1 and json_end > json_start:
+                json_str = response[json_start:json_end]
+                summary_data = json.loads(json_str)
+                return summary_data
+            else:
+                raise ValueError("No JSON found in response")
             
-        except json.JSONDecodeError:
-            raise ValueError(f"Failed to parse chapter summary for chapter {chapter.id}")
+        except (json.JSONDecodeError, ValueError) as e:
+            logger.error(f"Failed to parse chapter summary for chapter {chapter.id}: {str(e)}")
+            logger.error(f"Raw response: {response}")
+            
+            # 提供回退摘要
+            fallback_summary = {
+                "chapter_title": chapter.title,
+                "plot_points": ["情节发展", "角色互动", "冲突推进"],
+                "character_development": {"主角": "角色发展"},
+                "conflict_progression": "冲突继续发展",
+                "tension_points": ["紧张点"],
+                "connections": {
+                    "previous_chapter": "承接前章",
+                    "next_chapter": "为下章铺垫"
+                },
+                "word_count_range": "2000-3000字",
+                "summary": f"章节《{chapter.title}》继续推进故事情节，深化角色发展，并为后续章节做好铺垫。"
+            }
+            return fallback_summary
     
     def get_structure_readiness_for_auto_generation(self, db: Session, novel_id: int) -> Dict[str, Any]:
         """检查小说是否准备好进行自动生成"""

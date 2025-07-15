@@ -36,6 +36,18 @@ def get_novels(db: Session, skip: int = 0, limit: int = 100):
 def create_novel(db: Session, novel: schemas.NovelCreate):
     novel_data = novel.model_dump(exclude_unset=True)
     
+    # 确保配置包含所有必需的默认值
+    default_config = {
+        "language": "Chinese",
+        "word_count_min": 300,
+        "word_count_max": 1000,
+        "target_word_count": 100000,
+        "chapters_per_arc": 5
+    }
+    
+    # 合并提供的配置和默认配置
+    final_config = {**default_config, **novel_data.get('config', {})}
+    
     # Create instance without the JSON field
     db_novel = models.Novel(
         title=novel.title,
@@ -43,8 +55,7 @@ def create_novel(db: Session, novel: schemas.NovelCreate):
     )
 
     # Use setattr to bypass strict type checking for the JSON field
-    if 'config' in novel_data:
-        setattr(db_novel, 'config', novel_data['config'])
+    setattr(db_novel, 'config', final_config)
 
     db.add(db_novel)
     # We flush to get the ID for the new novel, but we don't commit yet.

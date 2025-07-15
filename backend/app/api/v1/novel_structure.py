@@ -161,6 +161,43 @@ def get_structure_tasks(
             detail=f"Failed to get tasks: {str(e)}"
         )
 
+@router.get("/novels/{novel_id}/config")
+def get_novel_config(
+    novel_id: int,
+    db: Session = Depends(get_db)
+):
+    """获取小说配置（目标字数、每章字数范围等）"""
+    try:
+        novel = db.query(Novel).filter(Novel.id == novel_id).first()
+        if not novel:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Novel not found"
+            )
+        
+        # 返回配置，确保包含所有必需的默认值
+        config = novel.config or {}
+        
+        # 确保所有必需字段都有默认值
+        default_config = {
+            "language": "Chinese",
+            "word_count_min": 300,
+            "word_count_max": 1000,
+            "target_word_count": 100000,
+            "chapters_per_arc": 5
+        }
+        
+        # 合并默认配置和实际配置
+        final_config = {**default_config, **config}
+        
+        return {"config": final_config}
+        
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get config: {str(e)}"
+        )
+
 @router.put("/novels/{novel_id}/config")
 def update_novel_config(
     novel_id: int,
