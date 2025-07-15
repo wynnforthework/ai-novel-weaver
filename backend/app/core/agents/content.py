@@ -1,7 +1,9 @@
 from .base import BaseAgent
 from ...services.llm_service import LLMService
 from ...utils.word_count import count_chinese_words, format_word_count_feedback
+from ...utils.json_utils import safe_extract_json_with_fallback
 import json
+import logging
 
 class ContentAgent(BaseAgent):
     """
@@ -69,45 +71,41 @@ Now, begin your work. Remember to return only the JSON object.
             response_str = self.llm_service.generate_text(
                 prompt,
                 model="openai/gpt-4o",
-                max_tokens=max(word_count_max * 2, 4000)  # 给更多tokens空间
+                max_tokens=max(word_count_max * 2, 4000),  # 给更多tokens空间
+                max_retries=3
             )
             
-            # 验证生成的内容字数
-            try:
-                import json
-                generated_data = json.loads(response_str)
-                content = generated_data.get("content", "")
-                
-                # 计算中文字数（去除空格和换行）
-                word_count = len(content.replace(' ', '').replace('\n', '').replace('\r', ''))
-                
-                print(f"Generated content word count: {word_count} (target: {word_count_min}-{word_count_max})")
-                
-                # 检查字数是否在范围内
-                if word_count_min <= word_count <= word_count_max:
-                    print(f"✅ Word count is within range on attempt {attempt + 1}")
-                    return response_str
-                else:
-                    print(f"⚠️ Word count {word_count} is outside range {word_count_min}-{word_count_max}, attempt {attempt + 1}")
-                    if attempt < max_attempts - 1:
-                        print("Retrying with adjusted prompt...")
-                        # 根据字数调整下一次的提示
-                        if word_count < word_count_min:
-                            summary = f"[EXPAND CONTENT] {summary}. Make the content longer with more descriptions, dialogue, and details to reach at least {word_count_min} words."
-                        else:
-                            summary = f"[SHORTEN CONTENT] {summary}. Make the content more concise to stay within {word_count_max} words."
-                        continue
-                    else:
-                        print(f"⚠️ Final attempt failed, returning content with {word_count} words")
-                        return response_str
-                        
-            except (json.JSONDecodeError, KeyError) as e:
-                print(f"Error parsing JSON response on attempt {attempt + 1}: {e}")
+            # 准备fallback数据
+            fallback_data = {
+                'content': f"章节内容生成失败，请重试。（章节标题：{title}）"
+            }
+            
+            # 使用安全的JSON解析
+            generated_data = safe_extract_json_with_fallback(response_str, fallback_data)
+            content = generated_data.get("content", fallback_data['content'])
+            
+            # 计算中文字数（去除空格和换行）
+            word_count = len(content.replace(' ', '').replace('\n', '').replace('\r', ''))
+            
+            logger.info(f"Generated content word count: {word_count} (target: {word_count_min}-{word_count_max})")
+            
+            # 检查字数是否在范围内
+            if word_count_min <= word_count <= word_count_max:
+                logger.info(f"✅ Word count is within range on attempt {attempt + 1}")
+                return json.dumps(generated_data, ensure_ascii=False)
+            else:
+                logger.warning(f"⚠️ Word count {word_count} is outside range {word_count_min}-{word_count_max}, attempt {attempt + 1}")
                 if attempt < max_attempts - 1:
+                    logger.info("Retrying with adjusted prompt...")
+                    # 根据字数调整下一次的提示
+                    if word_count < word_count_min:
+                        summary = f"[EXPAND CONTENT] {summary}. Make the content longer with more descriptions, dialogue, and details to reach at least {word_count_min} words."
+                    else:
+                        summary = f"[SHORTEN CONTENT] {summary}. Make the content more concise to stay within {word_count_max} words."
                     continue
                 else:
-                    print("Final attempt failed, returning raw response")
-                    return response_str
+                    logger.warning(f"⚠️ Final attempt failed, returning content with {word_count} words")
+                    return json.dumps(generated_data, ensure_ascii=False)
         
         return response_str
 
@@ -118,6 +116,8 @@ Now, begin your work. Remember to return only the JSON object.
         Returns:
             A JSON string containing 'title' and 'summary'.
         """
+        logger = logging.getLogger(__name__)
+        
         prompt = f"""
 You are a master storyteller tasked with creating a chapter outline for a novel.
 
@@ -152,12 +152,25 @@ You are a master storyteller tasked with creating a chapter outline for a novel.
 Now, begin your work. Remember to return only the JSON object with title and summary.
 """
 
+        # 使用重试机制调用LLM
         response_str = self.llm_service.generate_text(
             prompt,
             model="openai/gpt-4o",
-            max_tokens=800  # Smaller buffer for outline only
+            max_tokens=800,  # Smaller buffer for outline only
+            max_retries=3
         )
-        return response_str
+        
+        # 准备fallback数据
+        fallback_data = {
+            'title': existing_title or "章节标题",
+            'summary': summary or "章节摘要"
+        }
+        
+        # 使用安全的JSON解析
+        generated_data = safe_extract_json_with_fallback(response_str, fallback_data)
+        
+        # 返回JSON字符串
+        return json.dumps(generated_data, ensure_ascii=False)
 
     def execute_content_only(self, summary: str, context: str, language: str, word_count_min: int, word_count_max: int, title: str) -> str:
         """
@@ -166,6 +179,8 @@ Now, begin your work. Remember to return only the JSON object with title and sum
         Returns:
             A JSON string containing 'content'.
         """
+        logger = logging.getLogger(__name__)
+        
         # 尝试最多3次生成符合字数要求的内容
         max_attempts = 3
         for attempt in range(max_attempts):
@@ -217,44 +232,44 @@ Now, begin your work. Remember to return only the JSON object with content.
             response_str = self.llm_service.generate_text(
                 prompt,
                 model="openai/gpt-4o",
-                max_tokens=max(word_count_max * 2, 4000)  # 给更多tokens空间
+                max_tokens=max(word_count_max * 2, 4000),  # 给更多tokens空间
+                max_retries=3
             )
             
-            # 验证生成的内容字数
-            try:
-                import json
-                generated_data = json.loads(response_str)
-                content = generated_data.get("content", "")
-                
-                # 计算中文字数（去除空格和换行）
-                word_count = len(content.replace(' ', '').replace('\n', '').replace('\r', ''))
-                
-                print(f"Generated content word count: {word_count} (target: {word_count_min}-{word_count_max})")
-                
-                # 检查字数是否在范围内
-                if word_count_min <= word_count <= word_count_max:
-                    print(f"✅ Word count is within range on attempt {attempt + 1}")
-                    return response_str
-                else:
-                    print(f"⚠️ Word count {word_count} is outside range {word_count_min}-{word_count_max}, attempt {attempt + 1}")
-                    if attempt < max_attempts - 1:
-                        print("Retrying with adjusted prompt...")
-                        # 根据字数调整下一次的提示
-                        if word_count < word_count_min:
-                            summary = f"[EXPAND CONTENT] {summary}. Make the content longer with more descriptions, dialogue, and details to reach at least {word_count_min} words."
-                        else:
-                            summary = f"[SHORTEN CONTENT] {summary}. Make the content more concise to stay within {word_count_max} words."
-                        continue
-                    else:
-                        print(f"⚠️ Final attempt failed, returning content with {word_count} words")
-                        return response_str
-                        
-            except (json.JSONDecodeError, KeyError) as e:
-                print(f"Error parsing JSON response on attempt {attempt + 1}: {e}")
+            # 准备fallback数据
+            fallback_data = {
+                'content': f"章节内容生成失败，请重试。（章节标题：{title}）"
+            }
+            
+            # 使用安全的JSON解析
+            generated_data = safe_extract_json_with_fallback(response_str, fallback_data)
+            content = generated_data.get("content", fallback_data['content'])
+            
+            # 计算中文字数（去除空格和换行）
+            word_count = len(content.replace(' ', '').replace('\n', '').replace('\r', ''))
+            
+            logger.info(f"Generated content word count: {word_count} (target: {word_count_min}-{word_count_max})")
+            
+            # 检查字数是否在范围内
+            if word_count_min <= word_count <= word_count_max:
+                logger.info(f"✅ Word count is within range on attempt {attempt + 1}")
+                return json.dumps(generated_data, ensure_ascii=False)
+            else:
+                logger.warning(f"⚠️ Word count {word_count} is outside range {word_count_min}-{word_count_max}, attempt {attempt + 1}")
                 if attempt < max_attempts - 1:
+                    logger.info("Retrying with adjusted prompt...")
+                    # 根据字数调整下一次的提示
+                    if word_count < word_count_min:
+                        summary = f"[EXPAND CONTENT] {summary}. Make the content longer with more descriptions, dialogue, and details to reach at least {word_count_min} words."
+                    else:
+                        summary = f"[SHORTEN CONTENT] {summary}. Make the content more concise to stay within {word_count_max} words."
                     continue
                 else:
-                    print("Final attempt failed, returning raw response")
-                    return response_str
+                    logger.warning(f"⚠️ Final attempt failed, returning content with {word_count} words")
+                    return json.dumps(generated_data, ensure_ascii=False)
         
-        return response_str 
+        # 如果所有尝试都失败，返回fallback内容
+        fallback_data = {
+            'content': f"章节内容生成失败，请重试。（章节标题：{title}）"
+        }
+        return json.dumps(fallback_data, ensure_ascii=False) 

@@ -684,6 +684,83 @@ class NovelStructureService:
         
         return readiness 
     
+    async def auto_generate_structure_by_chapters(self, db: Session, novel_id: int, 
+                                                target_chapters: int, 
+                                                force_regenerate: bool = False) -> Dict[str, Any]:
+        """根据目标章节数自动生成完整的小说结构"""
+        logger.info(f"开始生成结构: novel_id={novel_id}, target_chapters={target_chapters}")
+        
+        novel = db.query(Novel).filter(Novel.id == novel_id).first()
+        if not novel:
+            return {"error": "Novel not found"}
+        
+        try:
+            # 1. 更新小说配置
+            config = novel.config or {}
+            config.update({
+                "target_chapters": target_chapters,
+                "chapters_per_arc": 5  # 每个情节段5章
+            })
+            novel.config = config
+            
+            # 2. 确保有全书大纲
+            if not config.get("main_plot") or force_regenerate:
+                logger.info("生成全书大纲...")
+                await self._complete_global_outline(db, novel)
+            
+            # 3. 根据目标章节数计算卷数和情节段数
+            chapters_per_arc = 5
+            arcs_per_volume = 3
+            chapters_per_volume = chapters_per_arc * arcs_per_volume  # 15章/卷
+            
+            estimated_volumes = max(int(target_chapters / chapters_per_volume), 1)
+            
+            # 确保章节数分配合理
+            if estimated_volumes == 1:
+                # 单卷情况
+                arcs_per_volume = max(int(target_chapters / chapters_per_arc), 1)
+                chapters_per_arc = max(int(target_chapters / arcs_per_volume), 1)
+            
+            logger.info(f"预计需要 {estimated_volumes} 卷，每卷 {arcs_per_volume} 个情节段，每段 {chapters_per_arc} 章")
+            
+            # 4. 生成或更新卷结构
+            await self._ensure_volume_structure_by_chapters(db, novel, estimated_volumes, target_chapters, chapters_per_arc)
+            
+            # 5. 完成所有结构化任务
+            for task in self.structure_tasks:
+                if task.task_id == "global_outline":
+                    continue  # 已完成
+                
+                # 重新获取novel对象以确保数据是最新的
+                novel = db.query(Novel).filter(Novel.id == novel_id).first()
+                task_status = self._check_task_completion(novel, task)
+                if not task_status["completed"] or force_regenerate:
+                    logger.info(f"完成任务: {task.task_id}")
+                    if task.task_id == "volume_blueprints":
+                        await self._complete_volume_blueprints(db, novel)
+                    elif task.task_id == "arc_outlines":
+                        await self._complete_arc_outlines(db, novel)
+                    elif task.task_id == "chapter_summaries":
+                        await self._complete_chapter_summaries(db, novel)
+            
+            db.commit()
+            
+            # 计算实际章节数
+            actual_chapters = sum(len(arc.chapters) for volume in novel.volumes for arc in volume.arcs)
+            
+            return {
+                "message": "Structure generated successfully",
+                "target_chapters": target_chapters,
+                "actual_chapters": actual_chapters,
+                "estimated_volumes": estimated_volumes,
+                "chapters_per_arc": chapters_per_arc
+            }
+            
+        except Exception as e:
+            logger.error(f"自动生成结构失败: {str(e)}")
+            db.rollback()
+            return {"error": f"Failed to generate structure: {str(e)}"}
+    
     async def auto_generate_complete_structure(self, db: Session, novel_id: int, 
                                              target_word_count: int, chapters_per_arc: int = 5,
                                              force_regenerate: bool = False) -> Dict[str, Any]:
@@ -812,3 +889,110 @@ class NovelStructureService:
                         db.add(chapter)
         
         db.flush() 
+    
+    async def _ensure_volume_structure_by_chapters(self, db: Session, novel: Novel, 
+                                                 target_volumes: int, target_chapters: int, 
+                                                 chapters_per_arc: int):
+        """根据目标章节数确保小说有正确的卷结构"""
+        from ..db.models.novel import Volume, Arc, Chapter
+        
+        # 计算分配
+        chapters_per_volume = target_chapters // target_volumes
+        arcs_per_volume = max(chapters_per_volume // chapters_per_arc, 1)
+        
+        # 如果只有一卷，重新计算情节段数
+        if target_volumes == 1:
+            arcs_per_volume = max(target_chapters // chapters_per_arc, 1)
+            chapters_per_arc = max(target_chapters // arcs_per_volume, 1)
+        
+        current_chapter_count = 0
+        
+        # 创建或更新卷
+        for volume_index in range(target_volumes):
+            volume_title = f"第{volume_index + 1}卷"
+            
+            # 检查卷是否存在
+            volume = None
+            if volume_index < len(novel.volumes):
+                volume = novel.volumes[volume_index]
+                volume.title = volume_title
+            else:
+                volume = Volume(
+                    title=volume_title,
+                    summary=f"第{volume_index + 1}卷的故事概要",
+                    blueprint="",
+                    novel_id=novel.id
+                )
+                db.add(volume)
+                db.flush()
+            
+            # 计算这一卷应该有多少章
+            remaining_chapters = target_chapters - current_chapter_count
+            remaining_volumes = target_volumes - volume_index
+            
+            if remaining_volumes == 1:
+                # 最后一卷，分配剩余所有章节
+                volume_chapters = remaining_chapters
+                volume_arcs = max(volume_chapters // chapters_per_arc, 1)
+            else:
+                # 平均分配章节
+                volume_chapters = min(chapters_per_volume, remaining_chapters)
+                volume_arcs = arcs_per_volume
+            
+            # 为每卷创建情节段
+            for arc_index in range(volume_arcs):
+                arc_title = f"第{arc_index + 1}情节段"
+                
+                # 检查情节段是否存在
+                arc = None
+                if arc_index < len(volume.arcs):
+                    arc = volume.arcs[arc_index]
+                    arc.title = arc_title
+                else:
+                    arc = Arc(
+                        title=arc_title,
+                        summary=f"第{volume_index + 1}卷第{arc_index + 1}情节段的故事概要",
+                        volume_id=volume.id
+                    )
+                    db.add(arc)
+                    db.flush()
+                
+                # 计算这个情节段应该有多少章
+                remaining_volume_chapters = volume_chapters - (arc_index * chapters_per_arc)
+                remaining_arcs = volume_arcs - arc_index
+                
+                if remaining_arcs == 1:
+                    # 最后一个情节段，分配剩余章节
+                    arc_chapters = remaining_volume_chapters
+                else:
+                    # 平均分配
+                    arc_chapters = min(chapters_per_arc, remaining_volume_chapters)
+                
+                # 为每个情节段创建章节
+                for chapter_index in range(arc_chapters):
+                    current_chapter_count += 1
+                    chapter_title = f"第{current_chapter_count}章"
+                    
+                    # 检查章节是否存在
+                    if chapter_index >= len(arc.chapters):
+                        chapter = Chapter(
+                            title=chapter_title,
+                            summary="",  # 留空，让后续生成过程填充
+                            content="",
+                            version=1,
+                            arc_id=arc.id
+                        )
+                        db.add(chapter)
+                        
+                    # 确保不超过目标章节数
+                    if current_chapter_count >= target_chapters:
+                        break
+                
+                if current_chapter_count >= target_chapters:
+                    break
+            
+            if current_chapter_count >= target_chapters:
+                break
+        
+        db.flush()
+        logger.info(f"结构生成完成，目标章节数: {target_chapters}, 实际章节数: {current_chapter_count}")

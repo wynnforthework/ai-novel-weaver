@@ -1,0 +1,442 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+
+interface AutoNovelModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onComplete: (novelId: number) => void;
+}
+
+interface GenerationProgress {
+  step: number;
+  message: string;
+  completed: boolean;
+  stats?: {
+    current_chapter?: number;
+    total_chapters?: number;
+    estimated_remaining_minutes?: number;
+    avg_time_per_chapter?: number;
+    recent_chapter_times?: number[];
+  };
+  result?: {
+    success: boolean;
+    novel_id?: number;
+    novel_title?: string;
+    total_chapters?: number;
+    txt_content?: string;
+    message: string;
+    error?: string;
+    chapter_stats?: {
+      total_time: number;
+      average_time_per_chapter: number;
+      chapter_times: number[];
+    };
+  };
+}
+
+export default function AutoNovelModal({ isOpen, onClose, onComplete }: AutoNovelModalProps) {
+  const [idea, setIdea] = useState('');
+  const [targetChapters, setTargetChapters] = useState(50);
+  const [autoCreateContent, setAutoCreateContent] = useState(true);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [progress, setProgress] = useState<GenerationProgress | null>(null);
+  const [taskId, setTaskId] = useState<string | null>(null);
+
+  // 重置状态
+  const resetState = () => {
+    setIdea('');
+    setTargetChapters(50);
+    setAutoCreateContent(true);
+    setIsGenerating(false);
+    setProgress(null);
+    setTaskId(null);
+  };
+
+  // 关闭模态框
+  const handleClose = () => {
+    if (!isGenerating) {
+      resetState();
+      onClose();
+    }
+  };
+
+  // 开始生成
+  const handleGenerate = async () => {
+    if (!idea.trim()) {
+      alert('请输入您的想法');
+      return;
+    }
+
+    setIsGenerating(true);
+    
+    try {
+      const response = await fetch('http://localhost:8000/api/v1/auto-novel/generate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          idea: idea.trim(),
+          target_chapters: targetChapters,
+          auto_create_content: autoCreateContent,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.detail || '启动生成失败');
+      }
+
+      const result = await response.json();
+      
+      // 从响应消息中提取任务ID
+      const taskIdMatch = result.message.match(/任务ID: ([a-f0-9-]+)/);
+      if (taskIdMatch) {
+        setTaskId(taskIdMatch[1]);
+        // 开始轮询进度
+        pollProgress(taskIdMatch[1]);
+      } else {
+        throw new Error('无法获取任务ID');
+      }
+
+    } catch (error) {
+      console.error('生成失败:', error);
+      alert(`生成失败: ${error instanceof Error ? error.message : '未知错误'}`);
+      setIsGenerating(false);
+    }
+  };
+
+  // 轮询进度
+  const pollProgress = async (taskId: string) => {
+    try {
+      const response = await fetch(`http://localhost:8000/api/v1/auto-novel/progress/${taskId}`);
+      
+      if (response.ok) {
+        const progressData: GenerationProgress = await response.json();
+        setProgress(progressData);
+
+        if (progressData.completed) {
+          setIsGenerating(false);
+          
+          if (progressData.result?.success && progressData.result.novel_id) {
+            // 生成成功 - 不自动跳转，让用户选择
+            console.log('小说生成完成:', progressData.result.novel_title);
+          } else {
+            // 生成失败
+            alert(`生成失败: ${progressData.result?.error || '未知错误'}`);
+          }
+        } else {
+          // 继续轮询
+          setTimeout(() => pollProgress(taskId), 2000);
+        }
+      } else {
+        console.error('获取进度失败');
+        setTimeout(() => pollProgress(taskId), 2000);
+      }
+    } catch (error) {
+      console.error('轮询进度失败:', error);
+      setTimeout(() => pollProgress(taskId), 2000);
+    }
+  };
+
+  // 下载TXT文件
+  const handleDownload = async () => {
+    if (!progress?.result?.novel_id) return;
+
+    try {
+      // 显示下载中状态
+      const button = document.activeElement as HTMLButtonElement;
+      if (button) {
+        button.disabled = true;
+        button.textContent = '📥 下载中...';
+      }
+
+      const response = await fetch(`http://localhost:8000/api/v1/auto-novel/download/${progress.result.novel_id}`, {
+        method: 'POST',
+      });
+
+      if (!response.ok) {
+        throw new Error('下载失败');
+      }
+
+      const result = await response.json();
+      
+      // 创建下载链接
+      const blob = new Blob([result.txt_content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${result.novel_title}.txt`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      // 显示下载成功
+      if (button) {
+        button.textContent = '✅ 下载完成';
+        setTimeout(() => {
+          button.disabled = false;
+          button.textContent = '📥 下载TXT文件';
+        }, 2000);
+      }
+
+    } catch (error) {
+      console.error('下载失败:', error);
+      alert(`下载失败: ${error instanceof Error ? error.message : '未知错误'}`);
+      
+      // 恢复按钮状态
+      const button = document.activeElement as HTMLButtonElement;
+      if (button) {
+        button.disabled = false;
+        button.textContent = '📥 下载TXT文件';
+      }
+    }
+  };
+
+  // 获取进度百分比
+  const getProgressPercentage = () => {
+    if (!progress) return 0;
+    if (progress.completed) return 100;
+    return Math.min((progress.step / 5) * 100, 90);
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
+      <div className="bg-white p-8 rounded-lg shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-2xl font-bold text-gray-800">🚀 一键写小说</h2>
+          <button
+            onClick={handleClose}
+            disabled={isGenerating}
+            className="text-gray-500 hover:text-gray-700 disabled:opacity-50"
+          >
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        {!isGenerating ? (
+          // 配置界面
+          <div className="space-y-6">
+            <div>
+              <label htmlFor="idea" className="block text-sm font-medium text-gray-700 mb-2">
+                您的想法 *
+              </label>
+              <textarea
+                id="idea"
+                value={idea}
+                onChange={(e) => setIdea(e.target.value)}
+                placeholder="请输入您的小说想法，比如：一个程序员穿越到修仙世界，用编程思维修炼..."
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                rows={4}
+                maxLength={500}
+              />
+              <p className="text-xs text-gray-500 mt-1">
+                {idea.length}/500 字符
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="targetChapters" className="block text-sm font-medium text-gray-700 mb-2">
+                目标章节数
+              </label>
+              <input
+                type="number"
+                id="targetChapters"
+                value={targetChapters}
+                onChange={(e) => setTargetChapters(parseInt(e.target.value) || 50)}
+                min="10"
+                max="200"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <p className="text-xs text-gray-500 mt-1">
+                建议10-200章，每章约3000字
+              </p>
+            </div>
+
+            <div>
+              <label className="flex items-center">
+                <input
+                  type="checkbox"
+                  checked={autoCreateContent}
+                  onChange={(e) => setAutoCreateContent(e.target.checked)}
+                  className="mr-2"
+                />
+                <span className="text-sm text-gray-700">自动生成正文内容</span>
+              </label>
+              <p className="text-xs text-gray-500 mt-1">
+                如果关闭，只会生成章节大纲
+              </p>
+            </div>
+
+            <div className="bg-blue-50 border border-blue-200 rounded-md p-4">
+              <h4 className="text-sm font-medium text-blue-800 mb-2">生成流程：</h4>
+              <ol className="text-sm text-blue-700 space-y-1">
+                <li>1. 根据想法生成完整的小说配置</li>
+                <li>2. 创建小说并初始化基本结构</li>
+                <li>3. 自动生成详细的小说结构</li>
+                <li>4. 生成所有章节大纲和正文</li>
+                <li>5. 自动生成TXT文件供下载</li>
+              </ol>
+            </div>
+
+            <div className="bg-yellow-50 border border-yellow-200 rounded-md p-4">
+              <h4 className="text-sm font-medium text-yellow-800 mb-2">⚠️ 注意事项：</h4>
+              <ul className="text-sm text-yellow-700 space-y-1">
+                <li>• 生成过程可能需要10-30分钟，请耐心等待</li>
+                <li>• 生成期间请不要关闭页面</li>
+                <li>• 建议先用较少章节数测试效果</li>
+                <li>• 生成完成后可以手动编辑和完善</li>
+              </ul>
+            </div>
+
+            <div className="flex justify-end space-x-3">
+              <button
+                onClick={handleClose}
+                className="px-4 py-2 text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300"
+              >
+                取消
+              </button>
+              <button
+                onClick={handleGenerate}
+                disabled={!idea.trim()}
+                className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+              >
+                🚀 开始生成
+              </button>
+            </div>
+          </div>
+        ) : (
+          // 进度界面
+          <div className="space-y-6">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto mb-4"></div>
+              <h3 className="text-lg font-semibold text-gray-800 mb-2">正在生成您的小说...</h3>
+              <p className="text-gray-600">{progress?.message || '准备开始...'}</p>
+            </div>
+
+            <div className="w-full bg-gray-200 rounded-full h-3">
+              <div 
+                className="bg-blue-600 h-3 rounded-full transition-all duration-300"
+                style={{ width: `${getProgressPercentage()}%` }}
+              />
+            </div>
+
+            <div className="text-center text-sm text-gray-500">
+              {progress?.completed ? (
+                progress.result?.success ? (
+                  <div className="text-green-600">
+                    ✅ 生成完成！
+                    {progress.result.chapter_stats && (
+                      <span className="ml-2">
+                        总耗时 {Math.round(progress.result.chapter_stats.total_time / 60)} 分钟
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <div className="text-red-600">
+                    ❌ 生成失败：{progress.result?.error}
+                  </div>
+                )
+              ) : (
+                <div className="space-y-1">
+                  <div>
+                    步骤 {progress?.step || 0}/5
+                    {progress?.stats?.estimated_remaining_minutes && progress.stats.estimated_remaining_minutes > 0 ? (
+                      <span> - 预计还需要 {progress.stats.estimated_remaining_minutes} 分钟</span>
+                    ) : (
+                      <span> - 预计还需要 {Math.max(0, 20 - (progress?.step || 0) * 4)} 分钟</span>
+                    )}
+                  </div>
+                  
+                  {progress?.stats?.current_chapter && progress?.stats?.total_chapters && (
+                    <div className="text-xs text-gray-400">
+                      章节进度: {progress.stats.current_chapter}/{progress.stats.total_chapters}
+                      {progress.stats.avg_time_per_chapter && progress.stats.avg_time_per_chapter > 0 && (
+                        <span className="ml-2">
+                          平均每章 {Math.round(progress.stats.avg_time_per_chapter)} 秒
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  
+                  {progress?.stats?.recent_chapter_times && progress.stats.recent_chapter_times.length > 0 && (
+                    <div className="text-xs text-gray-400">
+                      最近章节耗时: {progress.stats.recent_chapter_times.map(t => `${Math.round(t)}s`).join(', ')}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {progress?.completed && progress.result?.success && (
+              <div className="space-y-4">
+                <div className="text-center">
+                  <div className="bg-green-50 border border-green-200 rounded-md p-4">
+                    <div className="flex items-center justify-center space-x-2 mb-2">
+                      <span className="text-green-600">✅</span>
+                      <span className="text-green-800 font-medium">小说生成完成！</span>
+                    </div>
+                    <p className="text-green-700 text-sm">
+                      《{progress.result.novel_title}》已成功生成 {progress.result.total_chapters} 章
+                    </p>
+                    <p className="text-green-600 text-sm mt-1">
+                      TXT文件已准备就绪，点击下载保存到本地
+                    </p>
+                  </div>
+                </div>
+                
+                <div className="flex justify-center space-x-3">
+                  <button
+                    onClick={handleDownload}
+                    className="px-6 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 font-medium"
+                  >
+                    📥 下载TXT文件
+                  </button>
+                  <button
+                    onClick={() => {
+                      onComplete(progress.result!.novel_id!);
+                      handleClose();
+                    }}
+                    className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 font-medium"
+                  >
+                    📖 查看小说
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="bg-gray-50 border border-gray-200 rounded-md p-4">
+              <h4 className="text-sm font-medium text-gray-800 mb-2">生成信息：</h4>
+              <div className="text-sm text-gray-600 space-y-1">
+                <div>想法：{idea}</div>
+                <div>目标章节：{targetChapters}章</div>
+                <div>生成正文：{autoCreateContent ? '是' : '否'}</div>
+                {progress?.result?.novel_title && (
+                  <div>小说标题：{progress.result.novel_title}</div>
+                )}
+                {progress?.result?.total_chapters && (
+                  <div>实际章节：{progress.result.total_chapters}章</div>
+                )}
+                {progress?.result?.chapter_stats && (
+                  <div className="mt-2 pt-2 border-t border-gray-300">
+                    <div className="text-xs text-gray-500 mb-1">时间统计：</div>
+                    <div>总耗时：{Math.round(progress.result.chapter_stats.total_time / 60)} 分钟</div>
+                    <div>平均每章：{Math.round(progress.result.chapter_stats.average_time_per_chapter)} 秒</div>
+                    <div>最快章节：{Math.round(Math.min(...progress.result.chapter_stats.chapter_times))} 秒</div>
+                    <div>最慢章节：{Math.round(Math.max(...progress.result.chapter_stats.chapter_times))} 秒</div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+} 

@@ -14,6 +14,7 @@ import MyWorksView from './components/MyWorksView';
 import InspirationLibraryView, { Inspiration } from './components/InspirationLibraryView';
 import HomeView from './components/HomeView';
 import LoadingModal from './components/LoadingModal';
+import AutoNovelModal from './components/AutoNovelModal';
 
 type MainView = 'home' | 'works' | 'inspirations' | 'editor';
 
@@ -103,6 +104,9 @@ function HomeComponent() {
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
   const [novelConfig, setNovelConfig] = useState<object>(defaultConfig);
   const [isCreatingNovel, setIsCreatingNovel] = useState(false);
+  
+  // Auto novel modal state
+  const [isAutoNovelModalOpen, setIsAutoNovelModalOpen] = useState(false);
 
   useEffect(() => {
     // This effect synchronizes the component state from the URL search params
@@ -317,6 +321,12 @@ function HomeComponent() {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleAutoNovelComplete = (novelId: number) => {
+    // Navigate to the completed novel
+    router.push(`/?view=editor&novelId=${novelId}`);
+    fetchNovels(); // Refresh the novels list
   };
 
   const handleOpenInspirationModal = () => {
@@ -563,6 +573,7 @@ function HomeComponent() {
         onNovelConfigChange={setNovelConfig}
         isSubmitting={isSubmitting}
         onCreateNovel={handleCreateNovelFromConfig}
+        onOpenAutoNovelModal={() => setIsAutoNovelModalOpen(true)}
       />;
     }
     if (mainView === 'works') {
@@ -643,6 +654,11 @@ function HomeComponent() {
       <LoadingModal 
         isOpen={isCreatingNovel}
         message="正在创建小说并初始化内容，请稍候..."
+      />
+      <AutoNovelModal
+        isOpen={isAutoNovelModalOpen}
+        onClose={() => setIsAutoNovelModalOpen(false)}
+        onComplete={handleAutoNovelComplete}
       />
     </div>
   );

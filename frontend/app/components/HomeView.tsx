@@ -13,9 +13,10 @@ interface HomeViewProps {
     novelConfig: object;
     onNovelConfigChange: (newConfig: object) => void;
     onCreateNovel: (config: object) => void;
+    onOpenAutoNovelModal: () => void;
 }
 
-export default function HomeView({ onChatSubmit, isSubmitting, novelConfig, onNovelConfigChange, chatHistory, onCreateNovel }: HomeViewProps) {
+export default function HomeView({ onChatSubmit, isSubmitting, novelConfig, onNovelConfigChange, chatHistory, onCreateNovel, onOpenAutoNovelModal }: HomeViewProps) {
     const [prompt, setPrompt] = useState('');
 
     const handleSubmit = () => {
@@ -71,12 +72,20 @@ export default function HomeView({ onChatSubmit, isSubmitting, novelConfig, onNo
             <div className="w-1/2 bg-white p-6 rounded-lg shadow-sm flex flex-col overflow-hidden">
                 <div className="flex justify-between items-center mb-4">
                     <h2 className="text-xl font-bold">小说配置</h2>
-                    <button
-                        onClick={() => onCreateNovel(novelConfig)}
-                        className="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-md shadow-sm"
-                    >
-                        创建小说
-                    </button>
+                    <div className="flex space-x-2">
+                        <button
+                            onClick={onOpenAutoNovelModal}
+                            className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-md shadow-sm"
+                        >
+                            🚀 一键写小说
+                        </button>
+                        <button
+                            onClick={() => onCreateNovel(novelConfig)}
+                            className="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-md shadow-sm"
+                        >
+                            创建小说
+                        </button>
+                    </div>
                 </div>
                 <div className="flex-grow overflow-y-auto pr-2">
                     <ConfigForm config={novelConfig} onConfigChange={onNovelConfigChange} />

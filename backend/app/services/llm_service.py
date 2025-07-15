@@ -236,7 +236,7 @@ class LLMService:
 
     def generate_text(self, prompt: str, model: Optional[str] = None, 
                      task_type: Optional[TaskType] = None, max_tokens: Optional[int] = None,
-                     temperature: Optional[float] = None) -> str:
+                     temperature: Optional[float] = None, max_retries: int = 3) -> str:
         """
         Generates text using the specified model via OpenRouter.
 
@@ -246,10 +246,16 @@ class LLMService:
             task_type: The type of task being performed. Used to select appropriate model if model is None.
             max_tokens: The maximum number of tokens to generate.
             temperature: The temperature for generation.
+            max_retries: Maximum number of retry attempts for failed API calls.
 
         Returns:
             The generated text as a string.
         """
+        import time
+        import logging
+        
+        logger = logging.getLogger(__name__)
+        
         # 确定使用的模型
         if model is None:
             if task_type is not None:
@@ -268,26 +274,58 @@ class LLMService:
             max_tokens = max_tokens or 1500
             temperature = temperature or 0.7
 
-        print(f"Sending prompt to LLM (model: {model}, task: {task_type}):\n---\n{prompt[:200]}...\n---")
-        try:
-            response = self.client.chat.completions.create(
-                model=model,
-                messages=[
-                    {"role": "system", "content": "You are a world-class novelist and writing assistant."},
-                    {"role": "user", "content": prompt}
-                ],
-                max_tokens=max_tokens,
-                temperature=temperature,
-            )
-            content = response.choices[0].message.content
-            if content is None:
-                return "Error: LLM returned empty content."
-            
-            print(f"LLM generation successful with model {model}.")
-            return content.strip()
-        except Exception as e:
-            print(f"An error occurred while calling the LLM API: {e}")
-            return f"Error: Could not generate text due to an API error: {e}"
+        logger.info(f"Sending prompt to LLM (model: {model}, task: {task_type}, max_tokens: {max_tokens})")
+        logger.debug(f"Prompt preview: {prompt[:200]}...")
+        
+        last_error = None
+        for attempt in range(max_retries):
+            try:
+                # 设置更长的超时时间
+                response = self.client.chat.completions.create(
+                    model=model,
+                    messages=[
+                        {"role": "system", "content": "You are a world-class novelist and writing assistant."},
+                        {"role": "user", "content": prompt}
+                    ],
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                    timeout=120.0  # 增加超时时间到120秒
+                )
+                
+                content = response.choices[0].message.content
+                if content is None:
+                    logger.warning(f"LLM returned empty content on attempt {attempt + 1}")
+                    if attempt < max_retries - 1:
+                        time.sleep(2 ** attempt)  # 指数退避
+                        continue
+                    else:
+                        return "Error: LLM returned empty content after all retries."
+                
+                logger.info(f"LLM generation successful with model {model} on attempt {attempt + 1}")
+                return content.strip()
+                
+            except Exception as e:
+                last_error = e
+                logger.warning(f"LLM API call failed on attempt {attempt + 1}: {str(e)}")
+                
+                # 检查是否是超时错误
+                if "timeout" in str(e).lower() or "timed out" in str(e).lower():
+                    logger.warning(f"Request timed out on attempt {attempt + 1}")
+                    if attempt < max_retries - 1:
+                        wait_time = 2 ** attempt
+                        logger.info(f"Waiting {wait_time} seconds before retry...")
+                        time.sleep(wait_time)
+                        continue
+                else:
+                    # 对于非超时错误，也进行重试但等待时间更短
+                    if attempt < max_retries - 1:
+                        logger.info(f"Retrying in 1 second...")
+                        time.sleep(1)
+                        continue
+        
+        # 所有重试都失败了
+        logger.error(f"All {max_retries} attempts failed. Last error: {last_error}")
+        return f"Error: Could not generate text after {max_retries} attempts. Last error: {last_error}"
 
     def get_model_usage_stats(self) -> Dict[str, Dict]:
         """获取模型使用统计（简化版本，实际应用中可以从数据库获取）"""
