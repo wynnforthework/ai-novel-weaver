@@ -120,8 +120,8 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
     await checkStructureBeforeAction('创建章节', executeAction);
   };
 
-  // 检查结构完整性的通用函数 - 修改为直接阻止操作
-  const checkStructureBeforeAction = async (actionName: string, actionCallback: () => void) => {
+  // 检查结构完整性的通用函数 - 修改为返回布尔值
+  const checkStructureBeforeAction = async (actionName: string, actionCallback?: () => void): Promise<boolean> => {
     try {
       const response = await fetch(`/api/v1/structure/novels/${novel.id}/auto-generation-readiness`);
       if (!response.ok) {
@@ -130,18 +130,24 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
       const data = await response.json();
       
       if (data.ready) {
-        // 结构完整，直接执行操作
-        actionCallback();
+        // 结构完整，执行回调（如果提供）
+        if (actionCallback) {
+          actionCallback();
+        }
+        return true;
       } else {
         // 结构不完整，阻止操作并提示用户
         alert(`小说结构尚未完整，无法${actionName}。请先到小说蓝图页面完成结构生成。`);
+        return false;
       }
     } catch (err) {
       console.error('结构检查失败:', err);
       // 如果结构检查失败，询问用户是否继续
-      if (window.confirm(`无法检查小说结构完整性。是否继续${actionName}？`)) {
+      if (actionCallback && window.confirm(`无法检查小说结构完整性。是否继续${actionName}？`)) {
         actionCallback();
+        return true;
       }
+      return false;
     }
   };
 
@@ -209,6 +215,78 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
 
     // 先检查结构完整性
     await checkStructureBeforeAction('创建正文', executeAction);
+  };
+
+  // 自动生成专用的章纲创建函数 - 不显示弹窗，返回成功状态
+  const handleCreateChapterOutlineForAuto = async (arcId: number): Promise<boolean> => {
+    // 检查结构完整性
+    const structureReady = await checkStructureBeforeAction('创建章纲');
+    if (!structureReady) {
+      return false;
+    }
+
+    setIsCreatingOutline(true);
+    try {
+      const response = await fetch(`http://localhost:8000/api/v1/chapters/arcs/${arcId}/chapters/outline`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: '',
+          summary: '',
+          word_count_min: 300,
+          word_count_max: 1000
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to create chapter outline');
+      }
+      onNovelUpdate();
+      return true;
+    } catch (error) {
+      console.error(error);
+      return false;
+    } finally {
+      setIsCreatingOutline(false);
+    }
+  };
+
+  // 自动生成专用的正文创建函数 - 不显示弹窗，返回成功状态
+  const handleCreateChapterContentForAuto = async (chapterId: number): Promise<boolean> => {
+    // 检查结构完整性
+    const structureReady = await checkStructureBeforeAction('创建正文');
+    if (!structureReady) {
+      return false;
+    }
+
+    setIsCreatingContent(true);
+    setCreatingContentForChapter(chapterId);
+    try {
+      const response = await fetch(`http://localhost:8000/api/v1/chapters/${chapterId}/content`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          word_count_min: 300,
+          word_count_max: 1000
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to create chapter content');
+      }
+      onNovelUpdate();
+      return true;
+    } catch (error) {
+      console.error(error);
+      return false;
+    } finally {
+      setIsCreatingContent(false);
+      setCreatingContentForChapter(null);
+    }
   };
 
   // 判断章节状态
@@ -408,45 +486,105 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
         
         // 创建第一章章纲
         setCurrentAutoAction('正在创建第一章章纲...');
-        await handleCreateChapterOutline(lastArcId);
-        scheduleNextAction(config, currentCount);
+        const success = await handleCreateChapterOutlineForAuto(lastArcId);
+        if (success) {
+          scheduleNextAction(config, currentCount);
+        } else {
+          console.log(`[自动生成] 创建第一章章纲失败，停止自动生成`);
+          setCurrentAutoAction('创建第一章章纲失败，自动生成已停止');
+          setTimeout(() => {
+            stopAutoGeneration();
+          }, 2000);
+        }
         return;
       }
 
-      const lastChapter = allChapters[allChapters.length - 1];
-      const lastChapterStatus = getChapterStatus(lastChapter);
+      // 找到第一个只有章纲的章节，或者最后一个章节
+      let targetChapter = null;
+      let targetChapterIndex = -1;
       
-      console.log(`[自动生成] 当前章节数: ${allChapters.length}, 最后章节状态: ${lastChapterStatus}`);
+      // 首先查找第一个只有章纲没有正文的章节
+      for (let i = 0; i < allChapters.length; i++) {
+        const chapter = allChapters[i];
+        const chapterStatus = getChapterStatus(chapter);
+        if (chapterStatus === 'outline_only') {
+          targetChapter = chapter;
+          targetChapterIndex = i;
+          break;
+        }
+      }
       
-      if (lastChapterStatus === 'no_outline') {
+      // 如果没有找到只有章纲的章节，处理最后一个章节
+      if (!targetChapter) {
+        targetChapter = allChapters[allChapters.length - 1];
+        targetChapterIndex = allChapters.length - 1;
+      }
+      
+      const targetChapterStatus = getChapterStatus(targetChapter);
+      
+      console.log(`[自动生成] 目标章节: 第${targetChapterIndex + 1}章, 状态: ${targetChapterStatus}`);
+      
+      if (targetChapterStatus === 'no_outline') {
         // 创建章纲
-        console.log(`[自动生成] 为第${allChapters.length}章创建章纲`);
-        setCurrentAutoAction(`正在创建第${allChapters.length}章章纲...`);
-        await handleCreateChapterOutline(lastChapter.arcId);
-        scheduleNextAction(config, currentCount);
-      } else if (lastChapterStatus === 'outline_only') {
+        console.log(`[自动生成] 为第${targetChapterIndex + 1}章创建章纲`);
+        setCurrentAutoAction(`正在创建第${targetChapterIndex + 1}章章纲...`);
+        const success = await handleCreateChapterOutlineForAuto(targetChapter.arcId);
+        if (success) {
+          scheduleNextAction(config, currentCount);
+        } else {
+          console.log(`[自动生成] 创建章纲失败，停止自动生成`);
+          setCurrentAutoAction('创建章纲失败，自动生成已停止');
+          setTimeout(() => {
+            stopAutoGeneration();
+          }, 2000);
+        }
+      } else if (targetChapterStatus === 'outline_only') {
         if (config.autoCreateContent) {
           // 创建正文，完成后计数+1
-          console.log(`[自动生成] 为第${allChapters.length}章创建正文，完成后计数+1`);
-          setCurrentAutoAction(`正在创建第${allChapters.length}章正文...`);
-          await handleCreateChapterContent(lastChapter.id);
-          scheduleNextAction(config, currentCount + 1);
+          console.log(`[自动生成] 为第${targetChapterIndex + 1}章创建正文，完成后计数+1`);
+          setCurrentAutoAction(`正在创建第${targetChapterIndex + 1}章正文...`);
+          const success = await handleCreateChapterContentForAuto(targetChapter.id);
+          if (success) {
+            scheduleNextAction(config, currentCount + 1);
+          } else {
+            console.log(`[自动生成] 创建正文失败，停止自动生成`);
+            setCurrentAutoAction('创建正文失败，自动生成已停止');
+            setTimeout(() => {
+              stopAutoGeneration();
+            }, 2000);
+          }
         } else {
           // 不自动创建正文，章纲完成就算一章完成，计数+1，然后创建下一章章纲
           console.log(`[自动生成] 不创建正文，章纲完成计数+1，创建第${allChapters.length + 1}章章纲`);
           if (lastArcId) {
             setCurrentAutoAction(`正在创建第${allChapters.length + 1}章章纲...`);
-            await handleCreateChapterOutline(lastArcId);
-            scheduleNextAction(config, currentCount + 1);
+            const success = await handleCreateChapterOutlineForAuto(lastArcId);
+            if (success) {
+              scheduleNextAction(config, currentCount + 1);
+            } else {
+              console.log(`[自动生成] 创建章纲失败，停止自动生成`);
+              setCurrentAutoAction('创建章纲失败，自动生成已停止');
+              setTimeout(() => {
+                stopAutoGeneration();
+              }, 2000);
+            }
           }
         }
-      } else if (lastChapterStatus === 'complete') {
+      } else if (targetChapterStatus === 'complete') {
         // 章节完整，创建下一章章纲
-        console.log(`[自动生成] 第${allChapters.length}章已完成，创建第${allChapters.length + 1}章章纲`);
+        console.log(`[自动生成] 第${targetChapterIndex + 1}章已完成，创建第${allChapters.length + 1}章章纲`);
         if (lastArcId) {
           setCurrentAutoAction(`正在创建第${allChapters.length + 1}章章纲...`);
-          await handleCreateChapterOutline(lastArcId);
-          scheduleNextAction(config, currentCount);
+          const success = await handleCreateChapterOutlineForAuto(lastArcId);
+          if (success) {
+            scheduleNextAction(config, currentCount);
+          } else {
+            console.log(`[自动生成] 创建章纲失败，停止自动生成`);
+            setCurrentAutoAction('创建章纲失败，自动生成已停止');
+            setTimeout(() => {
+              stopAutoGeneration();
+            }, 2000);
+          }
         }
       }
     } catch (error) {
