@@ -4,7 +4,7 @@
 """
 from typing import Dict, Any, Optional, List
 from .base import BaseAgent, AgentResult, AgentContext, AgentType
-from ..services.llm_service import LLMService
+from ..services.llm_service import LLMService, TaskType
 import logging
 
 logger = logging.getLogger(__name__)
@@ -34,8 +34,11 @@ class SummaryAgent(BaseAgent):
                 novel_info, arc_outline, chapter_position, previous_summaries
             )
             
-            # 生成摘要
-            response = self.llm_service.generate_text(prompt)
+            # 使用情节发展任务类型生成摘要
+            response = self.llm_service.generate_text(
+                prompt, 
+                task_type=TaskType.PLOT_DEVELOPMENT
+            )
             
             # 解析响应
             summary_data = self._parse_summary_response(response)
@@ -164,8 +167,11 @@ class ContentAgent(BaseAgent):
                 chapter_summary, novel_info, writing_style, previous_content
             )
             
-            # 生成内容
-            response = self.llm_service.generate_text(prompt)
+            # 使用创意写作任务类型生成内容
+            response = self.llm_service.generate_text(
+                prompt, 
+                task_type=TaskType.CREATIVE_WRITING
+            )
             
             # 处理生成的内容
             content_data = self._process_content_response(response, chapter_summary)
