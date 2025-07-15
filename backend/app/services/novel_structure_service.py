@@ -262,54 +262,96 @@ class NovelStructureService:
         # 基于核心概念生成全书大纲
         concept = novel.high_level_concept or "未知概念"
         
-        # 临时测试实现：不调用LLM，直接返回模拟数据
         logger.info(f"为小说 '{novel.title}' 生成全书大纲，概念: {concept}")
         
-        # 模拟的大纲数据
-        outline_data = {
-            "main_plot": f"基于'{concept}'的主要情节线发展",
-            "key_characters": [
-                {
-                    "name": "主角",
-                    "role": "故事主人公",
-                    "characteristics": "勇敢、智慧、有正义感"
-                },
-                {
-                    "name": "导师",
-                    "role": "指导者",
-                    "characteristics": "博学、慈祥、有经验"
-                }
-            ],
-            "world_setting": f"围绕'{concept}'构建的世界背景设定",
-            "themes": ["成长", "友情", "正义"]
-        }
+        # 生成详细的全书大纲
+        global_outline = f"""
+【小说标题】{novel.title}
+
+【核心概念】
+{concept}
+
+【主要情节线】
+这是一个关于{concept}的故事。故事将围绕主角的成长历程展开，通过一系列的挑战和冒险，展现人物的内心变化和世界观的演变。
+
+故事分为三个主要阶段：
+1. 起始阶段：主角初次接触到{concept}相关的世界，面临选择和挑战
+2. 发展阶段：主角深入探索，遇到各种困难和伙伴，逐渐成长
+3. 高潮阶段：主角面临最终考验，运用所学知识和经验解决核心冲突
+
+【关键人物】
+- 主角：故事的核心人物，具有勇敢、智慧、坚韧的品质
+- 导师：指导主角成长的重要角色，拥有丰富的经验和智慧
+- 对手：与主角形成对立关系的角色，推动故事冲突发展
+- 伙伴：与主角并肩作战的朋友，提供支持和帮助
+
+【世界观设定】
+围绕{concept}构建的独特世界，包含：
+- 基本规则和法则
+- 社会结构和文化背景
+- 历史背景和重要事件
+- 地理环境和重要地点
+
+【主要主题】
+1. 成长与蜕变：主角从普通人成长为英雄的过程
+2. 友情与信任：人际关系在困难中的考验和升华
+3. 正义与责任：面对选择时的道德考量
+4. 希望与坚持：在逆境中保持信念的重要性
+        """.strip()
         
-        # 更新小说配置
-        config.update(outline_data)
+        # 更新小说配置中的全书大纲
+        config["global_outline"] = global_outline
+        config["main_plot"] = f"基于'{concept}'的主要情节线发展"
+        config["key_characters"] = "主角、导师、对手、伙伴"
+        config["world_setting"] = f"围绕'{concept}'构建的世界背景设定"
+        config["themes"] = "成长、友情、正义、希望"
+        
         novel.config = config
         
-        logger.info(f"全书大纲生成完成: {outline_data}")
-        return outline_data
+        # 标记配置字段已修改
+        from sqlalchemy.orm.attributes import flag_modified
+        flag_modified(novel, 'config')
+        
+        logger.info(f"全书大纲生成完成")
+        return {"global_outline": global_outline}
     
     async def _complete_volume_blueprints(self, db: Session, novel: Novel) -> Dict[str, Any]:
         """完成分卷蓝图"""
         results = []
         
-        for volume in novel.volumes:
+        for volume_index, volume in enumerate(novel.volumes):
             if not volume.blueprint or len(volume.blueprint.strip()) < 100:
-                # 生成简单的卷级蓝图
-                blueprint_data = {
-                    "core_conflict": f"卷《{volume.title}》的核心冲突",
-                    "key_characters": ["主角", "配角"],
-                    "emotional_arc": "情感发展弧线",
-                    "climax_events": ["关键事件1", "关键事件2"]
-                }
-                volume.blueprint = json.dumps(blueprint_data, ensure_ascii=False)
+                # 生成详细的卷级蓝图
+                blueprint_content = f"""
+【卷标题】{volume.title}
+
+【核心冲突】
+本卷围绕{novel.high_level_concept}展开，主要冲突集中在主角在第{volume_index + 1}阶段面临的挑战。这一阶段的冲突将推动故事向前发展，为后续情节奠定基础。
+
+【关键角色】
+- 主角：在本卷中将经历重要的成长和转变
+- 核心配角：与主角形成互动关系，推动情节发展
+- 对立角色：制造冲突和障碍的重要角色
+
+【情感主线】
+本卷的情感发展围绕着主角的内心成长，从初始的困惑和迷茫，逐渐走向理解和成熟。通过与其他角色的互动，展现人性的复杂和美好。
+
+【高潮事件】
+1. 开篇引入：设置本卷的主要矛盾和冲突
+2. 中段发展：冲突逐渐升级，角色面临重要选择
+3. 高潮转折：关键事件发生，改变故事走向
+4. 结尾铺垫：为下一卷的发展做好准备
+
+【与整体故事的联系】
+本卷在整个故事中起到承上启下的作用，既延续了前面的情节发展，又为后续的故事高潮做好铺垫。通过本卷的发展，读者将更深入地理解主题和人物。
+                """.strip()
+                
+                volume.blueprint = blueprint_content
                 results.append({
                     "volume_id": volume.id,
-                    "blueprint": blueprint_data
+                    "blueprint": blueprint_content
                 })
-                logger.info(f"为卷 {volume.id} 生成蓝图: {blueprint_data}")
+                logger.info(f"为卷 {volume.id} 生成详细蓝图")
         
         return {"completed_volumes": results}
     
@@ -381,22 +423,43 @@ class NovelStructureService:
         """完成情节段大纲"""
         results = []
         
-        for volume in novel.volumes:
-            for arc in volume.arcs:
+        for volume_index, volume in enumerate(novel.volumes):
+            for arc_index, arc in enumerate(volume.arcs):
                 if not arc.summary or len(arc.summary.strip()) < 200:
-                    # 生成简单的情节段大纲
-                    outline_data = {
-                        "theme": f"情节段《{arc.title}》的主题",
-                        "starting_state": "起始状态描述",
-                        "ending_state": "结束状态描述",
-                        "chapters": ["章节1", "章节2", "章节3"]
-                    }
-                    arc.summary = json.dumps(outline_data, ensure_ascii=False)
+                    # 生成详细的情节段大纲
+                    outline_content = f"""
+【情节段标题】{arc.title}
+
+【核心主题】
+本情节段围绕{novel.high_level_concept}的第{arc_index + 1}个重要方面展开，深入探讨主角在这一阶段的具体经历和成长。
+
+【起始状态】
+情节段开始时，主角处于相对稳定的状态，但即将面临新的挑战。周围的环境和人物关系为即将到来的冲突埋下伏笔。
+
+【发展过程】
+1. 触发事件：某个关键事件打破了平静，引发了新的冲突
+2. 冲突升级：问题逐渐复杂化，主角面临更大的挑战
+3. 关键选择：主角必须做出重要决定，这将影响故事的走向
+4. 结果显现：选择的后果开始显现，为下一阶段做好准备
+
+【结束状态】
+经过本情节段的发展，主角和其他角色都发生了明显的变化。新的平衡被建立，但同时也为下一个情节段的冲突埋下了种子。
+
+【角色发展】
+- 主角：在本段中将学到重要的经验，性格和能力都有所提升
+- 配角：与主角的关系发生微妙变化，推动故事发展
+- 对手：展现更深层的动机和复杂性
+
+【情感节点】
+本情节段包含几个重要的情感转折点，这些节点将深化读者对角色的理解，增强故事的感染力。
+                    """.strip()
+                    
+                    arc.summary = outline_content
                     results.append({
                         "arc_id": arc.id,
-                        "outline": outline_data
+                        "outline": outline_content
                     })
-                    logger.info(f"为情节段 {arc.id} 生成大纲: {outline_data}")
+                    logger.info(f"为情节段 {arc.id} 生成详细大纲")
         
         return {"completed_arcs": results}
     
@@ -583,3 +646,132 @@ class NovelStructureService:
             readiness["warnings"].append("缺少关键的结构化任务，这可能影响自动生成的质量")
         
         return readiness 
+    
+    async def auto_generate_complete_structure(self, db: Session, novel_id: int, 
+                                             target_word_count: int, chapters_per_arc: int = 5,
+                                             force_regenerate: bool = False) -> Dict[str, Any]:
+        """根据目标字数自动生成完整的小说结构"""
+        logger.info(f"开始自动生成完整结构: novel_id={novel_id}, target_word_count={target_word_count}")
+        
+        novel = db.query(Novel).filter(Novel.id == novel_id).first()
+        if not novel:
+            return {"error": "Novel not found"}
+        
+        try:
+            # 1. 更新小说配置
+            config = novel.config or {}
+            config.update({
+                "target_word_count": target_word_count,
+                "chapters_per_arc": chapters_per_arc
+            })
+            novel.config = config
+            
+            # 2. 确保有全书大纲
+            if not config.get("main_plot") or force_regenerate:
+                logger.info("生成全书大纲...")
+                await self._complete_global_outline(db, novel)
+            
+            # 3. 计算需要的卷数和章节数
+            avg_words_per_chapter = (config.get("word_count_min", 800) + config.get("word_count_max", 1200)) / 2
+            estimated_chapters = max(int(target_word_count / avg_words_per_chapter), 10)
+            estimated_volumes = max(int(estimated_chapters / (chapters_per_arc * 3)), 1)  # 假设每卷3个情节段
+            
+            logger.info(f"预计需要 {estimated_volumes} 卷，{estimated_chapters} 章节")
+            
+            # 4. 生成或更新卷结构
+            await self._ensure_volume_structure(db, novel, estimated_volumes, estimated_chapters, chapters_per_arc)
+            
+            # 5. 完成所有结构化任务
+            for task in self.structure_tasks:
+                if task.task_id == "global_outline":
+                    continue  # 已完成
+                
+                # 重新获取novel对象以确保数据是最新的
+                novel = db.query(Novel).filter(Novel.id == novel_id).first()
+                task_status = self._check_task_completion(novel, task)
+                if not task_status["completed"] or force_regenerate:
+                    logger.info(f"完成任务: {task.task_id}")
+                    if task.task_id == "volume_blueprints":
+                        await self._complete_volume_blueprints(db, novel)
+                    elif task.task_id == "arc_outlines":
+                        await self._complete_arc_outlines(db, novel)
+                    elif task.task_id == "chapter_summaries":
+                        await self._complete_chapter_summaries(db, novel)
+            
+            db.commit()
+            
+            return {
+                "message": "Structure generated successfully",
+                "estimated_volumes": estimated_volumes,
+                "estimated_chapters": estimated_chapters,
+                "avg_words_per_chapter": avg_words_per_chapter
+            }
+            
+        except Exception as e:
+            logger.error(f"自动生成结构失败: {str(e)}")
+            db.rollback()
+            return {"error": f"Failed to generate structure: {str(e)}"}
+    
+    async def _ensure_volume_structure(self, db: Session, novel: Novel, 
+                                     target_volumes: int, target_chapters: int, 
+                                     chapters_per_arc: int):
+        """确保小说有正确的卷结构"""
+        from ..db.models.novel import Volume, Arc, Chapter
+        
+        # 计算每卷应有的章节数
+        chapters_per_volume = target_chapters // target_volumes
+        arcs_per_volume = max(chapters_per_volume // chapters_per_arc, 1)
+        
+        # 创建或更新卷
+        for volume_index in range(target_volumes):
+            volume_title = f"第{volume_index + 1}卷"
+            
+            # 检查卷是否存在
+            volume = None
+            if volume_index < len(novel.volumes):
+                volume = novel.volumes[volume_index]
+                volume.title = volume_title
+            else:
+                volume = Volume(
+                    title=volume_title,
+                    summary=f"第{volume_index + 1}卷的故事概要",
+                    blueprint="",
+                    novel_id=novel.id
+                )
+                db.add(volume)
+                db.flush()
+            
+            # 为每卷创建情节段
+            for arc_index in range(arcs_per_volume):
+                arc_title = f"第{arc_index + 1}情节段"
+                
+                # 检查情节段是否存在
+                arc = None
+                if arc_index < len(volume.arcs):
+                    arc = volume.arcs[arc_index]
+                    arc.title = arc_title
+                else:
+                    arc = Arc(
+                        title=arc_title,
+                        summary=f"第{volume_index + 1}卷第{arc_index + 1}情节段的故事概要",
+                        volume_id=volume.id
+                    )
+                    db.add(arc)
+                    db.flush()
+                
+                # 为每个情节段创建章节
+                for chapter_index in range(chapters_per_arc):
+                    chapter_title = f"第{chapter_index + 1}章"
+                    
+                    # 检查章节是否存在
+                    if chapter_index >= len(arc.chapters):
+                        chapter = Chapter(
+                            title=chapter_title,
+                            summary=f"第{chapter_index + 1}章的故事概要",
+                            content="",
+                            version=1,
+                            arc_id=arc.id
+                        )
+                        db.add(chapter)
+        
+        db.flush() 

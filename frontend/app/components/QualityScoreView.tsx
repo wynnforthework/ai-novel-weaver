@@ -7,6 +7,8 @@ interface Chapter {
   summary: string;
   content: string;
   version: number;
+  word_count?: number;
+  has_content?: boolean;
 }
 
 interface Arc {
@@ -31,6 +33,30 @@ interface Novel {
     language: string;
     word_count_min: number;
     word_count_max: number;
+    target_word_count?: number;
+    chapters_per_arc?: number;
+    main_plot?: string;
+    key_characters?: string;
+    world_setting?: string;
+    themes?: string;
+    global_outline?: string;
+  };
+  volumes: Volume[];
+}
+
+// 结构概览接口
+interface StructureOverview {
+  novel_id: number;
+  novel_title: string;
+  concept: string;
+  config: Novel['config'];
+  statistics: {
+    total_volumes: number;
+    total_arcs: number;
+    total_chapters: number;
+    completed_chapters: number;
+    total_words: number;
+    completion_rate: number;
   };
   volumes: Volume[];
 }
@@ -75,6 +101,172 @@ interface QualityScoreViewProps {
   novelId: number;
   novelTitle: string;
   onBack: () => void;
+}
+
+// 配置编辑模态框
+interface ConfigEditModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  config: Novel['config'];
+  onSave: (config: Novel['config']) => void;
+}
+
+function ConfigEditModal({ isOpen, onClose, config, onSave }: ConfigEditModalProps) {
+  const [editedConfig, setEditedConfig] = useState(config);
+
+  useEffect(() => {
+    setEditedConfig(config);
+  }, [config]);
+
+  const handleSave = () => {
+    onSave(editedConfig);
+    onClose();
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[80vh] overflow-y-auto">
+        <h2 className="text-xl font-bold mb-4">编辑小说配置</h2>
+        
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              目标字数
+            </label>
+            <input
+              type="number"
+              value={editedConfig.target_word_count || 100000}
+              onChange={(e) => setEditedConfig({...editedConfig, target_word_count: parseInt(e.target.value)})}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                每章最少字数
+              </label>
+              <input
+                type="number"
+                value={editedConfig.word_count_min}
+                onChange={(e) => setEditedConfig({...editedConfig, word_count_min: parseInt(e.target.value)})}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                每章最多字数
+              </label>
+              <input
+                type="number"
+                value={editedConfig.word_count_max}
+                onChange={(e) => setEditedConfig({...editedConfig, word_count_max: parseInt(e.target.value)})}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+          
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              每个情节段章节数
+            </label>
+            <input
+              type="number"
+              value={editedConfig.chapters_per_arc || 5}
+              onChange={(e) => setEditedConfig({...editedConfig, chapters_per_arc: parseInt(e.target.value)})}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              语言
+            </label>
+            <select
+              value={editedConfig.language}
+              onChange={(e) => setEditedConfig({...editedConfig, language: e.target.value})}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="Chinese">中文</option>
+              <option value="English">English</option>
+            </select>
+          </div>
+        </div>
+        
+        <div className="flex justify-end space-x-3 mt-6">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50"
+          >
+            取消
+          </button>
+          <button
+            onClick={handleSave}
+            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+          >
+            保存
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// 大纲编辑模态框
+interface OutlineEditModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  title: string;
+  content: string;
+  onSave: (content: string) => void;
+}
+
+function OutlineEditModal({ isOpen, onClose, title, content, onSave }: OutlineEditModalProps) {
+  const [editedContent, setEditedContent] = useState(content);
+
+  useEffect(() => {
+    setEditedContent(content);
+  }, [content]);
+
+  const handleSave = () => {
+    onSave(editedContent);
+    onClose();
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg p-6 w-full max-w-4xl max-h-[80vh] overflow-y-auto">
+        <h2 className="text-xl font-bold mb-4">编辑{title}</h2>
+        
+        <textarea
+          value={editedContent}
+          onChange={(e) => setEditedContent(e.target.value)}
+          className="w-full h-96 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+          placeholder={`请输入${title}内容...`}
+        />
+        
+        <div className="flex justify-end space-x-3 mt-6">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50"
+          >
+            取消
+          </button>
+          <button
+            onClick={handleSave}
+            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+          >
+            保存
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 // 简单的SVG图标组件
@@ -132,36 +324,65 @@ const CollectionIcon = () => (
   </svg>
 );
 
+const SettingsIcon = () => (
+  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+  </svg>
+);
+
+const EditIcon = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+  </svg>
+);
+
+const PlusIcon = () => (
+  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+  </svg>
+);
+
 export default function QualityScoreView({ novelId, novelTitle, onBack }: QualityScoreViewProps) {
-  const [novel, setNovel] = useState<Novel | null>(null);
+  const [structureOverview, setStructureOverview] = useState<StructureOverview | null>(null);
   const [metrics, setMetrics] = useState<QualityMetrics | null>(null);
   const [pipelineStatus, setPipelineStatus] = useState<PipelineStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'content' | 'analysis'>('overview');
+  const [activeTab, setActiveTab] = useState<'structure' | 'analysis'>('structure');
+  
+  // 模态框状态
+  const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
+  const [isOutlineModalOpen, setIsOutlineModalOpen] = useState(false);
+  const [outlineModalData, setOutlineModalData] = useState<{
+    title: string;
+    content: string;
+    type: 'global' | 'volume' | 'arc';
+    targetId?: number;
+  }>({ title: '', content: '', type: 'global' });
+  
+  // 操作状态
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
-  // 获取小说详细信息
-  const fetchNovelDetails = async () => {
+  // 获取小说结构概览
+  const fetchStructureOverview = async () => {
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/novels/debug/simple`);
+      const response = await fetch(`http://localhost:8000/api/v1/structure/novels/${novelId}/structure-overview`);
       if (!response.ok) {
-        throw new Error('Failed to fetch novel details');
+        throw new Error('Failed to fetch structure overview');
       }
-      const novels = await response.json();
-      const novelData = novels.find((n: Novel) => n.id === novelId);
-      if (!novelData) {
-        throw new Error('Novel not found');
-      }
-      setNovel(novelData);
+      const data = await response.json();
+      setStructureOverview(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch novel details');
+      setError(err instanceof Error ? err.message : 'Failed to fetch structure overview');
     }
   };
 
   // 获取质量指标
   const fetchQualityMetrics = async () => {
     try {
-      const response = await fetch(`/api/v1/pipeline/novels/${novelId}/quality`);
+      const response = await fetch(`http://localhost:8000/api/v1/pipeline/novels/${novelId}/quality`);
       if (!response.ok) {
         throw new Error('Failed to fetch quality metrics');
       }
@@ -175,7 +396,7 @@ export default function QualityScoreView({ novelId, novelTitle, onBack }: Qualit
   // 获取Pipeline状态
   const fetchPipelineStatus = async () => {
     try {
-      const response = await fetch(`/api/v1/pipeline/novels/${novelId}/pipeline/status`);
+      const response = await fetch(`http://localhost:8000/api/v1/pipeline/novels/${novelId}/pipeline/status`);
       if (!response.ok) {
         throw new Error('Failed to fetch pipeline status');
       }
@@ -190,31 +411,110 @@ export default function QualityScoreView({ novelId, novelTitle, onBack }: Qualit
   useEffect(() => {
     const loadData = async () => {
       setIsLoading(true);
-      await Promise.all([fetchNovelDetails(), fetchQualityMetrics(), fetchPipelineStatus()]);
+      await Promise.all([fetchStructureOverview(), fetchQualityMetrics(), fetchPipelineStatus()]);
       setIsLoading(false);
     };
     loadData();
   }, [novelId]);
 
-  // 计算统计信息
-  const getNovelStats = () => {
-    if (!novel) return null;
+  // 保存配置
+  const handleSaveConfig = async (config: Novel['config']) => {
+    setIsSaving(true);
+    try {
+      const response = await fetch(`http://localhost:8000/api/v1/structure/novels/${novelId}/config`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          target_word_count: config.target_word_count,
+          word_count_min: config.word_count_min,
+          word_count_max: config.word_count_max,
+          language: config.language,
+          chapters_per_arc: config.chapters_per_arc,
+        }),
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to save config');
+      }
+      
+      await fetchStructureOverview(); // 重新获取数据
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to save config');
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
-    const allChapters = novel.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters);
-    const totalWords = allChapters.reduce((sum, chapter) => sum + (chapter.content?.length || 0), 0);
-    const completedChapters = allChapters.filter(chapter => chapter.content && chapter.content.trim() !== '').length;
-    const chaptersWithSummary = allChapters.filter(chapter => chapter.summary && chapter.summary.trim() !== '').length;
+  // 保存大纲
+  const handleSaveOutline = async (content: string) => {
+    setIsSaving(true);
+    try {
+      const response = await fetch(`http://localhost:8000/api/v1/structure/novels/${novelId}/outline`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          outline_type: outlineModalData.type,
+          target_id: outlineModalData.targetId,
+          content: content,
+        }),
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to save outline');
+      }
+      
+      await fetchStructureOverview(); // 重新获取数据
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to save outline');
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
-    return {
-      totalChapters: allChapters.length,
-      completedChapters,
-      chaptersWithSummary,
-      totalWords,
-      totalVolumes: novel.volumes.length,
-      totalArcs: novel.volumes.reduce((sum, v) => sum + v.arcs.length, 0),
-      averageWordsPerChapter: completedChapters > 0 ? Math.round(totalWords / completedChapters) : 0,
-      completionRate: allChapters.length > 0 ? Math.round((completedChapters / allChapters.length) * 100) : 0
-    };
+  // 自动生成结构
+  const handleAutoGenerate = async () => {
+    if (!structureOverview) return;
+    
+    const targetWordCount = structureOverview.config.target_word_count || 100000;
+    const chaptersPerArc = structureOverview.config.chapters_per_arc || 5;
+    
+    setIsGenerating(true);
+    try {
+      const response = await fetch(`http://localhost:8000/api/v1/structure/novels/${novelId}/auto-generate`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          target_word_count: targetWordCount,
+          chapters_per_arc: chaptersPerArc,
+          force_regenerate: false,
+        }),
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to auto-generate structure');
+      }
+      
+      const result = await response.json();
+      alert(`结构生成成功！预计生成 ${result.result.estimated_volumes} 卷，${result.result.estimated_chapters} 章节`);
+      
+      await fetchStructureOverview(); // 重新获取数据
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to auto-generate structure');
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  // 打开大纲编辑模态框
+  const openOutlineModal = (type: 'global' | 'volume' | 'arc', title: string, content: string, targetId?: number) => {
+    setOutlineModalData({ type, title, content, targetId });
+    setIsOutlineModalOpen(true);
   };
 
   const getScoreColor = (score: number) => {
@@ -230,43 +530,33 @@ export default function QualityScoreView({ novelId, novelTitle, onBack }: Qualit
   };
 
   const formatDimensionName = (dimension: string) => {
-    const nameMap: { [key: string]: string } = {
-      'plot_coherence': '情节连贯性',
+    const dimensionMap: { [key: string]: string } = {
+      'plot_consistency': '情节一致性',
       'character_development': '人物发展',
       'world_building': '世界构建',
       'pacing': '节奏控制',
       'dialogue_quality': '对话质量',
-      'emotional_impact': '情感冲击',
+      'narrative_voice': '叙述声音',
       'theme_development': '主题发展',
-      'writing_style': '写作风格',
-      'consistency': '一致性',
-      'engagement': '读者参与度'
+      'emotional_impact': '情感冲击',
+      'technical_quality': '技术质量',
+      'reader_engagement': '读者参与度'
     };
-    return nameMap[dimension] || dimension.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+    return dimensionMap[dimension] || dimension;
   };
 
   const formatStage = (stage: string) => {
     const stageMap: { [key: string]: string } = {
-      'blueprint_generation': '蓝图生成',
-      'arc_outline': '弧线大纲',
+      'blueprint': '蓝图生成',
+      'arc_outline': '情节段大纲',
       'chapter_summary': '章节摘要',
-      'content_creation': '内容创作',
+      'chapter_content': '章节内容',
       'validation': '内容验证',
-      'improvement': '质量改进',
+      'improvement': '内容改进',
       'memory_update': '记忆更新',
-      'evaluation': '效果评估'
+      'evaluation': '质量评估'
     };
-    return stageMap[stage] || stage.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-  };
-
-  const getChapterStatus = (chapter: Chapter) => {
-    if (!chapter.summary || chapter.summary.trim() === '') {
-      return { status: 'no_outline', label: '无大纲', color: 'bg-gray-100 text-gray-600' };
-    } else if (!chapter.content || chapter.content.trim() === '') {
-      return { status: 'outline_only', label: '仅大纲', color: 'bg-yellow-100 text-yellow-600' };
-    } else {
-      return { status: 'complete', label: '已完成', color: 'bg-green-100 text-green-600' };
-    }
+    return stageMap[stage] || stage;
   };
 
   if (isLoading) {
@@ -302,8 +592,6 @@ export default function QualityScoreView({ novelId, novelTitle, onBack }: Qualit
     );
   }
 
-  const stats = getNovelStats();
-
   return (
     <main className="flex-1 p-8 overflow-y-auto bg-gray-100">
       <div className="max-w-6xl mx-auto">
@@ -319,24 +607,14 @@ export default function QualityScoreView({ novelId, novelTitle, onBack }: Qualit
           <div className="border-b border-gray-200">
             <nav className="flex space-x-8">
               <button
-                onClick={() => setActiveTab('overview')}
+                onClick={() => setActiveTab('structure')}
                 className={`py-2 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === 'overview'
+                  activeTab === 'structure'
                     ? 'border-blue-500 text-blue-600'
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                 }`}
               >
-                概览信息
-              </button>
-              <button
-                onClick={() => setActiveTab('content')}
-                className={`py-2 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === 'content'
-                    ? 'border-blue-500 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                内容结构
+                结构管理
               </button>
               <button
                 onClick={() => setActiveTab('analysis')}
@@ -352,25 +630,37 @@ export default function QualityScoreView({ novelId, novelTitle, onBack }: Qualit
           </div>
         </div>
 
-        {/* 概览信息标签 */}
-        {activeTab === 'overview' && novel && stats && (
+        {/* 结构管理标签 */}
+        {activeTab === 'structure' && structureOverview && (
           <div className="space-y-6">
-            {/* 基本信息 */}
+            {/* 基本信息和配置 */}
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <div className="flex items-center gap-3 mb-4">
-                <BookOpenIcon />
-                <h2 className="text-xl font-semibold">基本信息</h2>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <BookOpenIcon />
+                  <h2 className="text-xl font-semibold">基本信息</h2>
+                </div>
+                <button
+                  onClick={() => setIsConfigModalOpen(true)}
+                  className="flex items-center gap-2 px-3 py-1.5 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                >
+                  <SettingsIcon />
+                  编辑配置
+                </button>
               </div>
+              
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <h3 className="font-medium text-gray-900 mb-2">小说概念</h3>
-                  <p className="text-gray-600 leading-relaxed">{novel.high_level_concept}</p>
+                  <p className="text-gray-600 leading-relaxed">{structureOverview.concept}</p>
                 </div>
                 <div>
                   <h3 className="font-medium text-gray-900 mb-2">创作配置</h3>
                   <div className="space-y-1 text-sm">
-                    <p><span className="text-gray-500">语言:</span> {novel.config.language}</p>
-                    <p><span className="text-gray-500">字数范围:</span> {novel.config.word_count_min} - {novel.config.word_count_max}</p>
+                    <p><span className="text-gray-500">目标字数:</span> {structureOverview.config.target_word_count?.toLocaleString() || '未设置'}</p>
+                    <p><span className="text-gray-500">每章字数:</span> {structureOverview.config.word_count_min} - {structureOverview.config.word_count_max}</p>
+                    <p><span className="text-gray-500">每段章节数:</span> {structureOverview.config.chapters_per_arc || 5}</p>
+                    <p><span className="text-gray-500">语言:</span> {structureOverview.config.language}</p>
                   </div>
                 </div>
               </div>
@@ -378,119 +668,121 @@ export default function QualityScoreView({ novelId, novelTitle, onBack }: Qualit
 
             {/* 统计信息 */}
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <div className="flex items-center gap-3 mb-4">
-                <BarChartIcon />
-                <h2 className="text-xl font-semibold">统计信息</h2>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <BarChartIcon />
+                  <h2 className="text-xl font-semibold">统计信息</h2>
+                </div>
+                <button
+                  onClick={handleAutoGenerate}
+                  disabled={isGenerating}
+                  className="flex items-center gap-2 px-3 py-1.5 text-sm bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-50"
+                >
+                  <PlusIcon />
+                  {isGenerating ? '生成中...' : '自动生成结构'}
+                </button>
               </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
                 <div className="text-center p-4 bg-blue-50 rounded-lg">
-                  <div className="text-2xl font-bold text-blue-600">{stats.totalWords.toLocaleString()}</div>
+                  <div className="text-2xl font-bold text-blue-600">{structureOverview.statistics.total_words.toLocaleString()}</div>
                   <div className="text-sm text-gray-600">总字数</div>
                 </div>
                 <div className="text-center p-4 bg-green-50 rounded-lg">
-                  <div className="text-2xl font-bold text-green-600">{stats.completedChapters}</div>
+                  <div className="text-2xl font-bold text-green-600">{structureOverview.statistics.completed_chapters}</div>
                   <div className="text-sm text-gray-600">已完成章节</div>
                 </div>
                 <div className="text-center p-4 bg-yellow-50 rounded-lg">
-                  <div className="text-2xl font-bold text-yellow-600">{stats.totalChapters}</div>
+                  <div className="text-2xl font-bold text-yellow-600">{structureOverview.statistics.total_chapters}</div>
                   <div className="text-sm text-gray-600">总章节数</div>
                 </div>
                 <div className="text-center p-4 bg-purple-50 rounded-lg">
-                  <div className="text-2xl font-bold text-purple-600">{stats.completionRate}%</div>
+                  <div className="text-2xl font-bold text-purple-600">{structureOverview.statistics.completion_rate.toFixed(1)}%</div>
                   <div className="text-sm text-gray-600">完成度</div>
                 </div>
               </div>
-              <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-gray-500">总卷数:</span>
-                  <span className="font-medium">{stats.totalVolumes}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">总弧数:</span>
-                  <span className="font-medium">{stats.totalArcs}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">平均章节字数:</span>
-                  <span className="font-medium">{stats.averageWordsPerChapter}</span>
-                </div>
-              </div>
             </div>
 
-            {/* 进度条 */}
+            {/* 全书大纲 */}
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <div className="flex items-center gap-3 mb-4">
-                <TrendingUpIcon />
-                <h2 className="text-xl font-semibold">创作进度</h2>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <DocumentTextIcon />
+                  <h2 className="text-xl font-semibold">全书大纲</h2>
+                </div>
+                <button
+                  onClick={() => openOutlineModal('global', '全书大纲', structureOverview.config.global_outline || '')}
+                  className="flex items-center gap-2 px-3 py-1.5 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                >
+                  <EditIcon />
+                  编辑大纲
+                </button>
               </div>
-              <div className="space-y-4">
-                <div>
-                  <div className="flex justify-between mb-2">
-                    <span className="text-sm font-medium text-gray-700">章节完成度</span>
-                    <span className="text-sm text-gray-500">{stats.completedChapters}/{stats.totalChapters}</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div 
-                      className="bg-blue-600 h-2 rounded-full"
-                      style={{ width: `${stats.completionRate}%` }}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <div className="flex justify-between mb-2">
-                    <span className="text-sm font-medium text-gray-700">大纲完成度</span>
-                    <span className="text-sm text-gray-500">{stats.chaptersWithSummary}/{stats.totalChapters}</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div 
-                      className="bg-green-600 h-2 rounded-full"
-                      style={{ width: `${stats.totalChapters > 0 ? (stats.chaptersWithSummary / stats.totalChapters) * 100 : 0}%` }}
-                    />
-                  </div>
-                </div>
+              
+              <div className="bg-gray-50 rounded-lg p-4">
+                <p className="text-gray-700 whitespace-pre-wrap">
+                  {structureOverview.config.global_outline || '暂无全书大纲，点击编辑按钮添加...'}
+                </p>
               </div>
             </div>
-          </div>
-        )}
 
-        {/* 内容结构标签 */}
-        {activeTab === 'content' && novel && (
-          <div className="space-y-6">
-            {novel.volumes.map((volume, volumeIndex) => (
-              <div key={volume.id} className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <CollectionIcon />
-                  <h2 className="text-xl font-semibold">第 {volumeIndex + 1} 卷: {volume.title}</h2>
-                </div>
-                
-                {volume.blueprint && (
-                  <div className="mb-4 p-4 bg-gray-50 rounded-lg">
-                    <h3 className="font-medium text-gray-900 mb-2">卷蓝图</h3>
-                    <p className="text-gray-600 text-sm whitespace-pre-wrap">{volume.blueprint}</p>
+            {/* 分卷和情节段结构 */}
+            <div className="space-y-6">
+              {structureOverview.volumes.map((volume, volumeIndex) => (
+                <div key={volume.id} className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                      <CollectionIcon />
+                      <h2 className="text-xl font-semibold">第 {volumeIndex + 1} 卷: {volume.title}</h2>
+                    </div>
+                    <button
+                      onClick={() => openOutlineModal('volume', `第${volumeIndex + 1}卷大纲`, volume.blueprint || '', volume.id)}
+                      className="flex items-center gap-2 px-3 py-1.5 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                    >
+                      <EditIcon />
+                      编辑卷大纲
+                    </button>
                   </div>
-                )}
+                  
+                  {volume.blueprint && (
+                    <div className="mb-4 p-4 bg-gray-50 rounded-lg">
+                      <h3 className="font-medium text-gray-900 mb-2">卷蓝图</h3>
+                      <p className="text-gray-600 text-sm whitespace-pre-wrap">{volume.blueprint}</p>
+                    </div>
+                  )}
 
-                <div className="space-y-4">
-                  {volume.arcs.map((arc, arcIndex) => (
-                    <div key={arc.id} className="border border-gray-200 rounded-lg p-4">
-                      <h3 className="font-medium text-gray-900 mb-2">
-                        弧线 {arcIndex + 1}: {arc.title}
-                      </h3>
-                      {arc.summary && (
-                        <p className="text-gray-600 text-sm mb-3">{arc.summary}</p>
-                      )}
-                      
-                      <div className="space-y-2">
-                        {arc.chapters.map((chapter, chapterIndex) => {
-                          const status = getChapterStatus(chapter);
-                          return (
+                  <div className="space-y-4">
+                    {volume.arcs.map((arc, arcIndex) => (
+                      <div key={arc.id} className="border border-gray-200 rounded-lg p-4">
+                        <div className="flex items-center justify-between mb-2">
+                          <h3 className="font-medium text-gray-900">
+                            弧线 {arcIndex + 1}: {arc.title}
+                          </h3>
+                          <button
+                            onClick={() => openOutlineModal('arc', `第${volumeIndex + 1}卷第${arcIndex + 1}情节段大纲`, arc.summary || '', arc.id)}
+                            className="flex items-center gap-1 px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded hover:bg-gray-200"
+                          >
+                            <EditIcon />
+                            编辑
+                          </button>
+                        </div>
+                        
+                        {arc.summary && (
+                          <p className="text-gray-600 text-sm mb-3 bg-gray-50 p-2 rounded">{arc.summary}</p>
+                        )}
+                        
+                        <div className="space-y-2">
+                          {arc.chapters.map((chapter, chapterIndex) => (
                             <div key={chapter.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-md">
                               <div className="flex-1">
                                 <div className="flex items-center gap-2">
                                   <span className="font-medium text-gray-900">
                                     第 {chapterIndex + 1} 章: {chapter.title}
                                   </span>
-                                  <span className={`text-xs px-2 py-1 rounded ${status.color}`}>
-                                    {status.label}
+                                  <span className={`text-xs px-2 py-1 rounded ${
+                                    chapter.has_content ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'
+                                  }`}>
+                                    {chapter.has_content ? '已完成' : '未完成'}
                                   </span>
                                 </div>
                                 {chapter.summary && (
@@ -498,17 +790,17 @@ export default function QualityScoreView({ novelId, novelTitle, onBack }: Qualit
                                 )}
                               </div>
                               <div className="text-sm text-gray-500 ml-4">
-                                {chapter.content ? `${chapter.content.length} 字` : '0 字'}
+                                {chapter.word_count?.toLocaleString() || 0} 字
                               </div>
                             </div>
-                          );
-                        })}
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         )}
 
@@ -558,7 +850,7 @@ export default function QualityScoreView({ novelId, novelTitle, onBack }: Qualit
             )}
 
             {/* 详细验证结果 */}
-            {metrics && metrics.validation_results && Object.keys(metrics.validation_results).length > 0 && (
+            {metrics && (
               <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                 <div className="flex items-center gap-3 mb-4">
                   <CheckCircleIcon />
@@ -626,31 +918,30 @@ export default function QualityScoreView({ novelId, novelTitle, onBack }: Qualit
 
                   <div className="bg-gray-50 p-4 rounded-lg">
                     <div className="flex items-center gap-2 mb-2">
-                      <span className="font-medium text-gray-900">处理进度</span>
+                      <span className="font-medium text-gray-900">进度</span>
                     </div>
-                    <div className="w-full bg-gray-200 rounded-full h-3 mb-2">
+                    <div className="w-full bg-gray-200 rounded-full h-2 mb-2">
                       <div 
-                        className="bg-blue-600 h-3 rounded-full transition-all duration-300"
-                        style={{ width: `${pipelineStatus.progress * 100}%` }}
+                        className="bg-blue-600 h-2 rounded-full"
+                        style={{ width: `${pipelineStatus.progress}%` }}
                       />
                     </div>
-                    <p className="text-sm text-gray-600">
-                      {Math.round(pipelineStatus.progress * 100)}% 完成
-                    </p>
+                    <p className="text-sm text-gray-600">{pipelineStatus.progress.toFixed(1)}%</p>
                   </div>
 
                   <div className="bg-gray-50 p-4 rounded-lg">
                     <div className="flex items-center gap-2 mb-2">
-                      <span className="font-medium text-gray-900">阶段进度</span>
+                      <span className="font-medium text-gray-900">已完成阶段</span>
                     </div>
-                    <p className="text-lg font-semibold text-gray-900">
-                      {pipelineStatus.stages_completed.length} / {pipelineStatus.stages_completed.length + pipelineStatus.stages_remaining.length}
+                    <p className="text-lg font-semibold text-green-600">
+                      {pipelineStatus.stages_completed.length}
                     </p>
-                    <p className="text-sm text-gray-600">已完成阶段</p>
+                    <p className="text-sm text-gray-600">
+                      / {pipelineStatus.stages_completed.length + pipelineStatus.stages_remaining.length}
+                    </p>
                   </div>
                 </div>
 
-                {/* 执行历史 */}
                 {pipelineStatus.execution_history && pipelineStatus.execution_history.length > 0 && (
                   <div className="bg-gray-50 p-4 rounded-lg">
                     <h3 className="font-medium text-gray-900 mb-3">最近执行历史</h3>
@@ -688,6 +979,25 @@ export default function QualityScoreView({ novelId, novelTitle, onBack }: Qualit
           </div>
         )}
       </div>
+
+      {/* 配置编辑模态框 */}
+      {structureOverview && (
+        <ConfigEditModal
+          isOpen={isConfigModalOpen}
+          onClose={() => setIsConfigModalOpen(false)}
+          config={structureOverview.config}
+          onSave={handleSaveConfig}
+        />
+      )}
+
+      {/* 大纲编辑模态框 */}
+      <OutlineEditModal
+        isOpen={isOutlineModalOpen}
+        onClose={() => setIsOutlineModalOpen(false)}
+        title={outlineModalData.title}
+        content={outlineModalData.content}
+        onSave={handleSaveOutline}
+      />
     </main>
   );
 } 

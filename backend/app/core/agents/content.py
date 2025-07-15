@@ -122,11 +122,12 @@ You are a master storyteller tasked with writing the full content for a chapter 
 **Your Instructions:**
 
 1.  **Analyze the context:** Read the provided "BROADER CONTEXT" to understand the story's flow, characters, and recent events.
-2.  **Follow the outline:** The "CHAPTER OUTLINE" is your guide for this chapter's plot. Write the full chapter content based on this outline.
+2.  **Follow the outline:** The "CHAPTER OUTLINE" is your guide for this chapter's plot. Write the full chapter content based on this outline. MAKE SURE TO FOLLOW THE SPECIFIC DETAILS AND EVENTS DESCRIBED IN THE OUTLINE.
 3.  **Language and Word Count:** Write the chapter in {language}. The word count should be between {word_count_min} and {word_count_max} words.
 4.  **Chapter Title:** The title is "{title}".
-5.  **Write the Content:** Write the full chapter content based on the outline and context.
-6.  **Format the Output:** You MUST respond with a single, valid JSON object. This object must have one key:
+5.  **Uniqueness:** Each chapter must be unique and distinct. Pay close attention to the specific plot points, character actions, and events described in the outline. Do not generate generic or similar content.
+6.  **Write the Content:** Write the full chapter content that brings the outline to life with vivid descriptions, dialogue, and narrative progression.
+7.  **Format the Output:** You MUST respond with a single, valid JSON object. This object must have one key:
     - `content`: The full chapter text (string).
 
 **BROADER CONTEXT:**
@@ -139,10 +140,16 @@ You are a master storyteller tasked with writing the full content for a chapter 
 {title}
 ---
 
-**CHAPTER OUTLINE:**
+**CHAPTER OUTLINE (MUST BE FOLLOWED PRECISELY):**
 ---
 {summary}
 ---
+
+**IMPORTANT REMINDERS:**
+- This chapter's content must be unique and specifically reflect the events described in the outline above.
+- Do not generate generic content that could apply to any chapter.
+- Focus on the specific plot points, character actions, and developments outlined for THIS chapter.
+- Use vivid, engaging prose that brings the outline to life.
 
 Now, begin your work. Remember to return only the JSON object with content.
 """

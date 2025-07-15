@@ -43,12 +43,47 @@ def _get_context_for_new_chapter(db: Session, arc: ArcORM) -> str:
         for chapter in arc_item.chapters
     ]
     
-    # A simplified context assembler logic, directly in the service
-    last_chapter_content = f"The previous chapter ended with: {all_chapters[-1].content[-500:]}" if all_chapters else ""
-    context_query = f"What is the immediate context for the next scene in the arc '{arc.title}'? {last_chapter_content}"
+    # 获取更详细的上下文信息
+    context_parts = []
     
-    # This is a mock/simplified version of the full context assembler
-    return f"Arc Summary: {arc.summary}\n\n{last_chapter_content}"
+    # 1. 小说基本信息
+    context_parts.append(f"小说标题: {novel.title}")
+    context_parts.append(f"核心概念: {novel.high_level_concept}")
+    
+    # 2. 当前卷和情节段信息
+    context_parts.append(f"当前卷: {arc.volume.title}")
+    context_parts.append(f"当前情节段: {arc.title}")
+    if arc.summary:
+        context_parts.append(f"情节段摘要: {arc.summary}")
+    
+    # 3. 前面章节的详细信息
+    if all_chapters:
+        context_parts.append("\n=== 前面章节回顾 ===")
+        # 获取最近的2-3个章节
+        recent_chapters = all_chapters[-3:] if len(all_chapters) > 3 else all_chapters
+        for i, chapter in enumerate(recent_chapters):
+            context_parts.append(f"第{chapter.id}章《{chapter.title}》:")
+            if chapter.summary:
+                context_parts.append(f"  摘要: {chapter.summary}")
+            if chapter.content:
+                # 获取章节内容的结尾部分
+                content_end = chapter.content[-300:] if len(chapter.content) > 300 else chapter.content
+                context_parts.append(f"  结尾: {content_end}")
+    
+    # 4. 当前情节段中已有章节的情况
+    arc_chapters = [ch for ch in all_chapters if ch.arc_id == arc.id]
+    if arc_chapters:
+        context_parts.append(f"\n=== 当前情节段已有章节 ===")
+        for chapter in arc_chapters:
+            context_parts.append(f"- 第{chapter.id}章《{chapter.title}》: {chapter.summary or '无摘要'}")
+    
+    # 5. 下一章节的位置信息
+    next_chapter_number = len(all_chapters) + 1
+    arc_chapter_number = len(arc_chapters) + 1
+    context_parts.append(f"\n=== 即将创建的章节 ===")
+    context_parts.append(f"这将是全书第{next_chapter_number}章，情节段《{arc.title}》的第{arc_chapter_number}章")
+    
+    return "\n".join(context_parts)
 
 
 def create_new_chapter(db: Session, arc_id: int, config: ChapterCreateConfig) -> Chapter:
