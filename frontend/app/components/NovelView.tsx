@@ -159,7 +159,28 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
   // 获取下一步操作按钮
   const getNextActionButton = () => {
     if (allChapters.length === 0) {
-      return null; // 没有章节时显示kickstart按钮
+      // 没有章节时，如果有arc就创建第一个章纲，否则先kickstart
+      if (lastArcId) {
+        return (
+          <button
+            onClick={() => handleCreateChapterOutline(lastArcId)}
+            className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-md disabled:bg-gray-400"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? '正在创建...' : '创建第一章'}
+          </button>
+        );
+      } else {
+        return (
+          <button
+            onClick={handleKickstartNovel}
+            disabled={isSubmitting}
+            className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-transform transform hover:scale-105 disabled:bg-gray-400 disabled:scale-100"
+          >
+            {isSubmitting ? '正在创作中...' : '🚀 开始创作'}
+          </button>
+        );
+      }
     }
 
     const lastChapter = allChapters[allChapters.length - 1];
@@ -309,14 +330,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
           ) : (
             <div className="text-center py-20 bg-gray-50 rounded-lg">
                 <h3 className="text-2xl font-semibold text-gray-800 mb-3">准备好开始了吗？</h3>
-                <p className="text-gray-500 mb-8 max-w-md mx-auto">这本小说还没有任何内容。点击下方按钮，让 AI 为您生成第一个章节的草稿。</p>
-                <button
-                    onClick={handleKickstartNovel}
-                    disabled={isSubmitting}
-                    className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-transform transform hover:scale-105 disabled:bg-gray-400 disabled:scale-100"
-                >
-                    {isSubmitting ? '正在创作中...' : '🚀 开始创作'}
-                </button>
+                <p className="text-gray-500 mb-8 max-w-md mx-auto">这本小说还没有任何内容。点击右上角的按钮开始创作吧！</p>
             </div>
           )}
         </div>

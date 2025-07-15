@@ -221,8 +221,18 @@ def create_chapter_outline(db: Session, arc_id: int, config: ChapterCreateConfig
         existing_title=config.title
     )
 
+    print(f"Raw LLM response in create_chapter_outline: {repr(raw_response)}")
+    
     try:
-        generated_data = json.loads(raw_response)
+        # Extract JSON from the response, handling markdown code blocks
+        json_str = extract_json_from_string(raw_response)
+        print(f"Extracted JSON string: {repr(json_str)}")
+        
+        if not json_str:
+            print(f"No JSON found in LLM response: {raw_response}")
+            raise ValueError("No JSON found in LLM response")
+        
+        generated_data = json.loads(json_str)
         
         final_title = config.title or generated_data.get('title')
         if not final_title:
@@ -246,7 +256,27 @@ def create_chapter_outline(db: Session, arc_id: int, config: ChapterCreateConfig
 
     except (json.JSONDecodeError, KeyError) as e:
         print(f"Error processing LLM response in create_chapter_outline: {e}")
-        raise ValueError("Failed to create chapter outline due to invalid AI response.")
+        print(f"Raw response was: {raw_response}")
+        
+        # Fallback: create a default chapter outline
+        total_chapters = sum(len(a.chapters) for v in arc.volume.novel.volumes for a in v.arcs)
+        fallback_title = config.title or f"第 {total_chapters + 1} 章"
+        fallback_summary = config.summary or "AI生成章节大纲时遇到了问题，但故事仍将继续。"
+        
+        print(f"Using fallback outline: title='{fallback_title}', summary='{fallback_summary}'")
+        
+        # Create fallback chapter
+        new_chapter = ChapterORM(
+            title=fallback_title,
+            summary=fallback_summary,
+            content="",  # 正文为空
+            arc_id=arc_id
+        )
+        arc.chapters.append(new_chapter)
+        
+        db.commit()
+        db.refresh(new_chapter)
+        return new_chapter
 
 
 def create_chapter_content(db: Session, chapter_id: int, config: ChapterCreateConfig) -> Optional[ChapterORM]:
@@ -274,7 +304,13 @@ def create_chapter_content(db: Session, chapter_id: int, config: ChapterCreateCo
     )
 
     try:
-        generated_data = json.loads(raw_response)
+        # Extract JSON from the response, handling markdown code blocks
+        json_str = extract_json_from_string(raw_response)
+        if not json_str:
+            print(f"No JSON found in LLM response: {raw_response}")
+            raise ValueError("No JSON found in LLM response")
+        
+        generated_data = json.loads(json_str)
         final_content = generated_data.get('content', 'Error: AI did not return content.')
 
         # 更新章节的正文内容
@@ -286,4 +322,15 @@ def create_chapter_content(db: Session, chapter_id: int, config: ChapterCreateCo
 
     except (json.JSONDecodeError, KeyError) as e:
         print(f"Error processing LLM response in create_chapter_content: {e}")
-        raise ValueError("Failed to create chapter content due to invalid AI response.") 
+        print(f"Raw response was: {raw_response}")
+        
+        # Fallback: create default content
+        fallback_content = "AI生成章节内容时遇到了问题，但故事仍将继续。请稍后重试生成内容。"
+        print(f"Using fallback content: {fallback_content}")
+        
+        # Update chapter with fallback content
+        chapter.content = fallback_content
+        
+        db.commit()
+        db.refresh(chapter)
+        return chapter 
