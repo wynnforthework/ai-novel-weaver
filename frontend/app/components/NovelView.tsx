@@ -1,4 +1,5 @@
 import React from 'react';
+import AutoGenerationModal, { AutoGenerationConfig } from './AutoGenerationModal';
 
 // Corresponds to backend/app/schemas/novel.py
 export interface Chapter {
@@ -51,6 +52,14 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
   const [isCreatingContent, setIsCreatingContent] = React.useState(false);
   const [creatingContentForChapter, setCreatingContentForChapter] = React.useState<number | null>(null);
   const [isKickstarting, setIsKickstarting] = React.useState(false);
+  
+  // 自动生成相关状态
+  const [isAutoGenerationModalOpen, setIsAutoGenerationModalOpen] = React.useState(false);
+  const [isAutoGenerating, setIsAutoGenerating] = React.useState(false);
+  const [autoGenerationConfig, setAutoGenerationConfig] = React.useState<AutoGenerationConfig | null>(null);
+  const [generatedChaptersCount, setGeneratedChaptersCount] = React.useState(0);
+  const [currentAutoAction, setCurrentAutoAction] = React.useState<string>('');
+  const [autoGenerationTimeoutId, setAutoGenerationTimeoutId] = React.useState<NodeJS.Timeout | null>(null);
 
   const handleEditClick = (chapter: Chapter) => {
     setEditingChapter({id: chapter.id, title: chapter.title, summary: chapter.summary});
@@ -179,7 +188,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
           <button
             onClick={() => handleCreateChapterOutline(lastArcId)}
             className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-md disabled:bg-gray-400"
-            disabled={isCreatingOutline}
+            disabled={isCreatingOutline || isAutoGenerating}
           >
             {isCreatingOutline ? '正在创建章纲...' : '创建第一章'}
           </button>
@@ -188,7 +197,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
         return (
           <button
             onClick={handleKickstartNovel}
-            disabled={isKickstarting}
+            disabled={isKickstarting || isAutoGenerating}
             className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-transform transform hover:scale-105 disabled:bg-gray-400 disabled:scale-100"
           >
             {isKickstarting ? '正在创作中...' : '🚀 开始创作'}
@@ -215,7 +224,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
         <button
           onClick={() => handleCreateChapterContent(lastChapter.id)}
           className="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-md disabled:bg-gray-400"
-          disabled={isCreatingContent}
+          disabled={isCreatingContent || isAutoGenerating}
         >
           {isCreatingContent ? '正在创建正文...' : '创建正文'}
         </button>
@@ -272,6 +281,134 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
     }
   }
 
+  // 自动生成相关函数
+  const startAutoGeneration = (config: AutoGenerationConfig) => {
+    setAutoGenerationConfig(config);
+    setIsAutoGenerating(true);
+    setGeneratedChaptersCount(0);
+    setCurrentAutoAction('准备开始自动生成...');
+    
+    // 开始第一次生成
+    setTimeout(() => {
+      performNextAutoAction(config, 0);
+    }, 500);
+  };
+
+  const stopAutoGeneration = () => {
+    if (autoGenerationTimeoutId) {
+      clearTimeout(autoGenerationTimeoutId);
+      setAutoGenerationTimeoutId(null);
+    }
+    setIsAutoGenerating(false);
+    setAutoGenerationConfig(null);
+    setCurrentAutoAction('');
+    setGeneratedChaptersCount(0);
+  };
+
+  const performNextAutoAction = async (config: AutoGenerationConfig, currentCount: number) => {
+    if (!isAutoGenerating) return;
+
+    // 检查是否达到目标数量
+    if (config.mode === 'count' && currentCount >= (config.targetCount || 0)) {
+      setCurrentAutoAction('已完成所有章节生成');
+      setTimeout(() => {
+        stopAutoGeneration();
+      }, 1000);
+      return;
+    }
+
+    try {
+      // 刷新小说数据
+      onNovelUpdate();
+      
+      // 等待数据更新
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      // 重新获取章节数据
+      const allChapters = novel.volumes.flatMap(volume => 
+        volume.arcs.flatMap(arc => 
+          arc.chapters.map(chapter => ({ ...chapter, arcId: arc.id }))
+        )
+      );
+      
+      const lastArcId = novel.volumes[novel.volumes.length - 1]?.arcs[novel.volumes[novel.volumes.length - 1]?.arcs.length - 1]?.id;
+      
+      if (allChapters.length === 0) {
+        // 没有章节，需要先kickstart
+        if (!lastArcId) {
+          setCurrentAutoAction('正在初始化小说结构...');
+          await handleKickstartNovel();
+          scheduleNextAction(config, currentCount);
+          return;
+        }
+        
+        // 创建第一章章纲
+        setCurrentAutoAction('正在创建第一章章纲...');
+        await handleCreateChapterOutline(lastArcId);
+        scheduleNextAction(config, currentCount);
+        return;
+      }
+
+      const lastChapter = allChapters[allChapters.length - 1];
+      const lastChapterStatus = getChapterStatus(lastChapter);
+      
+      if (lastChapterStatus === 'no_outline') {
+        // 创建章纲
+        setCurrentAutoAction(`正在创建第${allChapters.length}章章纲...`);
+        await handleCreateChapterOutline(lastChapter.arcId);
+        scheduleNextAction(config, currentCount);
+      } else if (lastChapterStatus === 'outline_only') {
+        if (config.autoCreateContent) {
+          // 创建正文
+          setCurrentAutoAction(`正在创建第${allChapters.length}章正文...`);
+          await handleCreateChapterContent(lastChapter.id);
+          scheduleNextAction(config, currentCount);
+        } else {
+          // 不自动创建正文，直接创建下一章章纲
+          if (lastArcId) {
+            setCurrentAutoAction(`正在创建第${allChapters.length + 1}章章纲...`);
+            await handleCreateChapterOutline(lastArcId);
+            scheduleNextAction(config, currentCount + 1);
+          }
+        }
+      } else if (lastChapterStatus === 'complete') {
+        // 章节完整，创建下一章章纲
+        if (lastArcId) {
+          setCurrentAutoAction(`正在创建第${allChapters.length + 1}章章纲...`);
+          await handleCreateChapterOutline(lastArcId);
+          scheduleNextAction(config, currentCount + 1);
+        }
+      }
+    } catch (error) {
+      console.error('自动生成过程中出错:', error);
+      setCurrentAutoAction(`错误: ${error instanceof Error ? error.message : String(error)}`);
+      setTimeout(() => {
+        stopAutoGeneration();
+      }, 3000);
+    }
+  };
+
+  const scheduleNextAction = (config: AutoGenerationConfig, newCount: number) => {
+    if (!isAutoGenerating) return;
+    
+    setGeneratedChaptersCount(newCount);
+    
+    const timeoutId = setTimeout(() => {
+      performNextAutoAction(config, newCount);
+    }, config.delayBetweenChapters);
+    
+    setAutoGenerationTimeoutId(timeoutId);
+  };
+
+  // 清理定时器
+  React.useEffect(() => {
+    return () => {
+      if (autoGenerationTimeoutId) {
+        clearTimeout(autoGenerationTimeoutId);
+      }
+    };
+  }, [autoGenerationTimeoutId]);
+
   // Flatten all chapters from all volumes and arcs into a single list
   const allChapters = novel.volumes.flatMap(volume => 
     volume.arcs.flatMap(arc => 
@@ -286,9 +423,52 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
       <div className="max-w-4xl mx-auto">
         <div className="flex justify-between items-center mb-2">
           <h1 className="text-3xl font-bold">{novel.title}</h1>
-          {getNextActionButton()}
+          <div className="flex items-center gap-3">
+            {!isAutoGenerating && getNextActionButton()}
+            <button
+              onClick={() => setIsAutoGenerationModalOpen(true)}
+              disabled={isAutoGenerating || isSubmitting}
+              className="bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2 px-4 rounded-md disabled:bg-gray-400"
+            >
+              {isAutoGenerating ? '自动生成中...' : '🤖 自动生成'}
+            </button>
+            {isAutoGenerating && (
+              <button
+                onClick={stopAutoGeneration}
+                className="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded-md"
+              >
+                ⏹️ 停止
+              </button>
+            )}
+          </div>
         </div>
-        <p className="text-gray-600 mb-8">{novel.high_level_concept}</p>
+        <p className="text-gray-600 mb-4">{novel.high_level_concept}</p>
+        
+        {/* 自动生成状态显示 */}
+        {isAutoGenerating && (
+          <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-md">
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="font-semibold text-blue-800">自动生成进行中</h4>
+                <p className="text-sm text-blue-600">{currentAutoAction}</p>
+                {autoGenerationConfig?.mode === 'count' && (
+                  <p className="text-xs text-blue-500 mt-1">
+                    进度: {generatedChaptersCount}/{autoGenerationConfig.targetCount}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center">
+                <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600 mr-3"></div>
+                <button
+                  onClick={stopAutoGeneration}
+                  className="text-sm bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded"
+                >
+                  停止
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="space-y-2">
           {allChapters.length > 0 ? (
@@ -327,15 +507,22 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
                             <button 
                               onClick={() => handleCreateChapterContent(chapter.id)}
                               className="text-sm text-green-600 hover:underline disabled:text-gray-400"
-                              disabled={creatingContentForChapter === chapter.id}
+                              disabled={creatingContentForChapter === chapter.id || isAutoGenerating}
                             >
                               {creatingContentForChapter === chapter.id ? '正在创建...' : '写正文'}
                             </button>
                           )}
-                          <button onClick={() => handleEditClick(chapter)} className="text-sm text-blue-600 hover:underline">编辑</button>
+                          <button 
+                            onClick={() => handleEditClick(chapter)} 
+                            className="text-sm text-blue-600 hover:underline disabled:text-gray-400"
+                            disabled={isAutoGenerating}
+                          >
+                            编辑
+                          </button>
                           <button 
                             onClick={() => handleDeleteChapter(chapter.id)}
-                            className="text-sm text-red-600 hover:underline"
+                            className="text-sm text-red-600 hover:underline disabled:text-gray-400"
+                            disabled={isAutoGenerating}
                           >
                             删除
                           </button>
@@ -353,6 +540,14 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
           )}
         </div>
       </div>
+      
+      {/* 自动生成模态框 */}
+      <AutoGenerationModal
+        isOpen={isAutoGenerationModalOpen}
+        onClose={() => setIsAutoGenerationModalOpen(false)}
+        onStart={startAutoGeneration}
+        isRunning={isAutoGenerating}
+      />
     </main>
   );
 } 
