@@ -11,11 +11,27 @@ def get_novel(db: Session, novel_id: int):
     ).filter(models.Novel.id == novel_id).first()
 
 def get_novels(db: Session, skip: int = 0, limit: int = 100):
-    return db.query(models.Novel).options(
-        joinedload(models.Novel.volumes)
-        .joinedload(models.Volume.arcs)
-        .joinedload(models.Arc.chapters)
-    ).order_by(models.Novel.id).offset(skip).limit(limit).all()
+    try:
+        # First, get all novels
+        novels = db.query(models.Novel).order_by(models.Novel.id).offset(skip).limit(limit).all()
+        
+        # For each novel, manually load volumes, arcs, and chapters
+        for novel in novels:
+            # Load volumes
+            novel.volumes = db.query(models.Volume).filter(models.Volume.novel_id == novel.id).all()
+            for volume in novel.volumes:
+                # Load arcs for each volume
+                volume.arcs = db.query(models.Arc).filter(models.Arc.volume_id == volume.id).all()
+                for arc in volume.arcs:
+                    # Load chapters for each arc
+                    arc.chapters = db.query(models.Chapter).filter(models.Chapter.arc_id == arc.id).all()
+        
+        return novels
+    except Exception as e:
+        print(f"Error in get_novels: {e}")
+        import traceback
+        traceback.print_exc()
+        raise
 
 def create_novel(db: Session, novel: schemas.NovelCreate):
     novel_data = novel.model_dump(exclude_unset=True)

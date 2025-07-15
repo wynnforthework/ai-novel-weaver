@@ -30,7 +30,15 @@ def read_novels(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
     """
     Retrieve all novels.
     """
-    return novel_crud.get_novels(db, skip=skip, limit=limit)
+    try:
+        return novel_crud.get_novels(db, skip=skip, limit=limit)
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to retrieve novels: {str(e)}"
+        )
 
 @router.post("/", response_model=Novel, status_code=status.HTTP_201_CREATED)
 def create_novel(novel: NovelCreate, db: Session = Depends(get_db)):
@@ -142,3 +150,28 @@ def kickstart_novel_endpoint(novel_id: int, db: Session = Depends(get_db)):
         import traceback
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e)) 
+
+@router.get("/debug/simple", response_model=List[dict])
+def read_novels_simple(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+    """
+    Retrieve all novels with simple data structure for debugging.
+    """
+    try:
+        novels = db.query(novel_crud.models.Novel).offset(skip).limit(limit).all()
+        result = []
+        for novel in novels:
+            result.append({
+                "id": novel.id,
+                "title": novel.title,
+                "high_level_concept": novel.high_level_concept,
+                "config": novel.config,
+                "volumes": []
+            })
+        return result
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to retrieve novels: {str(e)}"
+        ) 

@@ -123,6 +123,9 @@ function HomeComponent() {
         setActiveNovel(novel);
         if (blueprint) {
           handleAnalyzeBlueprint(novel.id);
+        } else {
+          // 如果没有blueprint参数，清除分析状态
+          setAnalysis(null);
         }
       } else if (novels.length === 0) {
         fetchNovels(); // novels will be set, and this effect will re-run
@@ -154,7 +157,8 @@ function HomeComponent() {
 
   const fetchNovels = () => {
     setIsLoadingNovels(true);
-    fetch("http://localhost:8000/api/v1/novels/")
+    // 临时使用简单的API端点
+    fetch("http://localhost:8000/api/v1/novels/debug/simple")
       .then((res) => res.json())
       .then((data: Novel[]) => {
         setNovels(data);
@@ -484,6 +488,8 @@ function HomeComponent() {
   };
 
   const handleSelectNovel = (novel: Novel) => {
+    // 确保清除任何blueprint参数，直接进入小说编辑器
+    setAnalysis(null); // 清除蓝图分析状态
     router.push(`/?view=editor&novelId=${novel.id}`);
     // State will be updated by the useEffect
   };

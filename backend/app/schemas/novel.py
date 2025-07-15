@@ -42,6 +42,7 @@ class ArcBase(BaseModel):
 
 class VolumeBase(BaseModel):
     title: str
+    summary: Optional[str] = None
     blueprint: str
 
 class NovelBase(BaseModel):
