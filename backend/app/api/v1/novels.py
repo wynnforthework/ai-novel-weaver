@@ -154,18 +154,51 @@ def kickstart_novel_endpoint(novel_id: int, db: Session = Depends(get_db)):
 @router.get("/debug/simple", response_model=List[dict])
 def read_novels_simple(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
     """
-    Retrieve all novels with simple data structure for debugging.
+    Retrieve all novels with complete data structure for debugging.
     """
     try:
         novels = db.query(novel_crud.models.Novel).offset(skip).limit(limit).all()
         result = []
         for novel in novels:
+            # Load volumes
+            volumes = db.query(novel_crud.models.Volume).filter(novel_crud.models.Volume.novel_id == novel.id).all()
+            volumes_data = []
+            for volume in volumes:
+                # Load arcs for each volume
+                arcs = db.query(novel_crud.models.Arc).filter(novel_crud.models.Arc.volume_id == volume.id).all()
+                arcs_data = []
+                for arc in arcs:
+                    # Load chapters for each arc
+                    chapters = db.query(novel_crud.models.Chapter).filter(novel_crud.models.Chapter.arc_id == arc.id).all()
+                    chapters_data = []
+                    for chapter in chapters:
+                        chapters_data.append({
+                            "id": chapter.id,
+                            "title": chapter.title,
+                            "summary": chapter.summary,
+                            "content": chapter.content,
+                            "version": chapter.version
+                        })
+                    arcs_data.append({
+                        "id": arc.id,
+                        "title": arc.title,
+                        "summary": arc.summary,
+                        "chapters": chapters_data
+                    })
+                volumes_data.append({
+                    "id": volume.id,
+                    "title": volume.title,
+                    "summary": volume.summary,
+                    "blueprint": volume.blueprint,
+                    "arcs": arcs_data
+                })
+            
             result.append({
                 "id": novel.id,
                 "title": novel.title,
                 "high_level_concept": novel.high_level_concept,
                 "config": novel.config,
-                "volumes": []
+                "volumes": volumes_data
             })
         return result
     except Exception as e:
