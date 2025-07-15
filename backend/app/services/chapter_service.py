@@ -105,8 +105,8 @@ def create_new_chapter(db: Session, arc_id: int, config: ChapterCreateConfig) ->
         summary=config.summary or "Continue the story logically.",
         context=context,
         language=novel_config.get("language", "Chinese"),
-        word_count_min=config.word_count_min or novel_config.get("word_count_min", 300),
-        word_count_max=config.word_count_max or novel_config.get("word_count_max", 1000),
+        word_count_min=config.word_count_min or novel_config.get("word_count_min", 2000),
+        word_count_max=config.word_count_max or novel_config.get("word_count_max", 4000),
         existing_title=config.title
     )
 
@@ -333,8 +333,8 @@ def create_chapter_content(db: Session, chapter_id: int, config: ChapterCreateCo
         summary=chapter.summary,
         context=context,
         language=novel_config.get("language", "Chinese"),
-        word_count_min=config.word_count_min or novel_config.get("word_count_min", 300),
-        word_count_max=config.word_count_max or novel_config.get("word_count_max", 1000),
+        word_count_min=config.word_count_min or novel_config.get("word_count_min", 2000),
+        word_count_max=config.word_count_max or novel_config.get("word_count_max", 4000),
         title=chapter.title
     )
 

@@ -4,8 +4,8 @@ from typing import List, Optional, Any, Dict
 # --- Config Schema ---
 class NovelConfig(BaseModel):
     language: str = "Chinese"
-    word_count_min: int = 300
-    word_count_max: int = 1000
+    word_count_min: int = 2000
+    word_count_max: int = 4000
 
 # --- Base Schemas ---
 # These are the base schemas with fields common to both creation and reading.

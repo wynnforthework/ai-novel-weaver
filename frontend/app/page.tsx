@@ -198,7 +198,7 @@ function HomeComponent() {
   };
   
   const handleAnalyzeBlueprint = async (novelId: number) => {
-    // 直接导航到质量评分页面
+    // 直接导航到小说蓝图页面
     router.push(`/?view=editor&novelId=${novelId}&quality=true`);
     
     const novel = novels.find(n => n.id === novelId);
@@ -283,7 +283,7 @@ function HomeComponent() {
 
       await fetchNovels(); // Refresh the list of novels
       // alert('小说创建并初始化成功!'); // Replaced with modal
-      router.push(`/?view=editor&novelId=${newNovel.id}`); // Navigate directly to the editor
+      router.push(`/?view=editor&novelId=${newNovel.id}&quality=true`); // Navigate directly to the quality score page
       
     } catch (error) {
        const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
@@ -588,7 +588,7 @@ function HomeComponent() {
     if (mainView === 'editor') {
         if (isAnalyzing || !activeNovel) return <main className="flex-1 p-8 flex justify-center items-center"><p className="text-gray-500">{isAnalyzing ? '正在分析小说...' : '返回作品列表...'}</p></main>;
         
-        // 检查是否显示质量评分页面
+        // 检查是否显示小说蓝图页面
         const quality = searchParams.get('quality');
         if (quality) {
           return <QualityScoreView 

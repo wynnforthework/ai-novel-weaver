@@ -709,7 +709,7 @@ class NovelStructureService:
                 await self._complete_global_outline(db, novel)
             
             # 3. 计算需要的卷数和章节数
-            avg_words_per_chapter = (config.get("word_count_min", 800) + config.get("word_count_max", 1200)) / 2
+            avg_words_per_chapter = (config.get("word_count_min", 2000) + config.get("word_count_max", 4000)) / 2
             estimated_chapters = max(int(target_word_count / avg_words_per_chapter), 10)
             estimated_volumes = max(int(estimated_chapters / (chapters_per_arc * 3)), 1)  # 假设每卷3个情节段
             

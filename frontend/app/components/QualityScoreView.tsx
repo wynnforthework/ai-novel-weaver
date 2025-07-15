@@ -175,7 +175,7 @@ function ConfigEditModal({ isOpen, onClose, config, onSave }: ConfigEditModalPro
             </label>
             <input
               type="number"
-              value={editedConfig.chapters_per_arc || 5}
+              value={editedConfig.chapters_per_arc || 10}
               onChange={(e) => setEditedConfig({...editedConfig, chapters_per_arc: parseInt(e.target.value)})}
               className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             />

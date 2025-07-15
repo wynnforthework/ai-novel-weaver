@@ -52,7 +52,7 @@ export default function MyWorksView({ novels, isLoading, onSelectNovel, onDelete
                                         onClick={() => onAnalyzeBlueprint(novel.id)}
                                         className="text-sm bg-purple-200 hover:bg-purple-300 text-purple-800 font-semibold py-2 px-3 rounded-md disabled:bg-gray-400 transition-colors"
                                     >
-                                        质量评分
+                                        小说蓝图
                                     </button>
                                     <button
                                         onClick={() => onSelectNovel(novel)}

@@ -181,10 +181,10 @@ def get_novel_config(
         # 确保所有必需字段都有默认值
         default_config = {
             "language": "Chinese",
-            "word_count_min": 300,
-            "word_count_max": 1000,
-            "target_word_count": 100000,
-            "chapters_per_arc": 5
+            "word_count_min": 2000,
+            "word_count_max": 4000,
+            "target_word_count": 1000000,
+            "chapters_per_arc": 10
         }
         
         # 合并默认配置和实际配置

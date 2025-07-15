@@ -1,7 +1,6 @@
 import React from 'react';
 import AutoGenerationModal, { AutoGenerationConfig } from './AutoGenerationModal';
 import PipelineStatus from './PipelineStatus';
-import StructureCheckModal from './StructureCheckModal';
 
 // Corresponds to backend/app/schemas/novel.py
 export interface Chapter {
@@ -63,10 +62,6 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
   const [currentAutoAction, setCurrentAutoAction] = React.useState<string>('');
   const [autoGenerationTimeoutId, setAutoGenerationTimeoutId] = React.useState<NodeJS.Timeout | null>(null);
   
-  // 结构检查相关状态
-  const [isStructureCheckModalOpen, setIsStructureCheckModalOpen] = React.useState(false);
-  const [pendingAction, setPendingAction] = React.useState<(() => void) | null>(null);
-  
   // 使用 ref 来跟踪自动生成状态，避免异步问题
   const isAutoGeneratingRef = React.useRef(false);
 
@@ -104,7 +99,6 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
     }
   };
 
-
   const handleCreateChapter = async (arcId: number) => {
     const executeAction = async () => {
       try {
@@ -126,7 +120,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
     await checkStructureBeforeAction('创建章节', executeAction);
   };
 
-  // 检查结构完整性的通用函数
+  // 检查结构完整性的通用函数 - 修改为直接阻止操作
   const checkStructureBeforeAction = async (actionName: string, actionCallback: () => void) => {
     try {
       const response = await fetch(`/api/v1/structure/novels/${novel.id}/auto-generation-readiness`);
@@ -139,9 +133,8 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
         // 结构完整，直接执行操作
         actionCallback();
       } else {
-        // 结构不完整，保存待执行的操作并显示结构检查模态框
-        setPendingAction(() => actionCallback);
-        setIsStructureCheckModalOpen(true);
+        // 结构不完整，阻止操作并提示用户
+        alert(`小说结构尚未完整，无法${actionName}。请先到小说蓝图页面完成结构生成。`);
       }
     } catch (err) {
       console.error('结构检查失败:', err);
@@ -507,7 +500,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
           <div className="flex items-center gap-3">
             {!isAutoGenerating && getNextActionButton()}
             <button
-              onClick={() => setIsStructureCheckModalOpen(true)}
+              onClick={() => setIsAutoGenerationModalOpen(true)}
               disabled={isAutoGenerating || isSubmitting}
               className="bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2 px-4 rounded-md disabled:bg-gray-400"
             >
@@ -637,28 +630,6 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
         </div>
       </div>
       
-      {/* 结构检查模态框 */}
-      <StructureCheckModal
-        novelId={novel.id}
-        novelTitle={novel.title}
-        isOpen={isStructureCheckModalOpen}
-        onClose={() => {
-          setIsStructureCheckModalOpen(false);
-          setPendingAction(null);
-        }}
-        onProceedToAutoGeneration={() => {
-          setIsAutoGenerationModalOpen(true);
-          setPendingAction(null);
-        }}
-        onProceedToPendingAction={() => {
-          if (pendingAction) {
-            pendingAction();
-            setPendingAction(null);
-          }
-          setIsStructureCheckModalOpen(false);
-        }}
-      />
-
       {/* 自动生成模态框 */}
       <AutoGenerationModal
         isOpen={isAutoGenerationModalOpen}
