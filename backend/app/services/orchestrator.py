@@ -159,19 +159,23 @@ class Orchestrator:
         response_str = self.llm_service.generate_text(prompt)
         try:
             response_data = json.loads(response_str)
+            summary_text = response_data.get("summary", "一个新的开始...")
             new_volume = VolumeORM(
                 title=response_data.get("title", f"第 {len(self.novel.volumes) + 1} 卷"),
-                summary=response_data.get("summary", "一个新的开始..."),
+                summary=summary_text,
+                blueprint=summary_text, # Populate both fields
                 novel_id=self.novel.id
             )
             self.novel.volumes.append(new_volume)
             print(f"  - Volume '{new_volume.title}' created.")
-        except (json.JSONDecodeError, TypeError):
-            print("  - Failed to parse volume data from LLM response.")
+        except (json.JSONDecodeError, TypeError) as e:
+            print(f"  - Failed to parse volume data from LLM response: {e}")
             # Create a default volume if parsing fails
+            fallback_text = "AI在规划新卷时遇到了点麻烦，但故事仍将继续。"
             new_volume = VolumeORM(
                 title=f"第 {len(self.novel.volumes) + 1} 卷",
-                summary="AI在规划新卷时遇到了点麻烦，但故事仍将继续。",
+                summary=fallback_text,
+                blueprint=fallback_text, # Populate both fields
                 novel_id=self.novel.id
             )
             self.novel.volumes.append(new_volume)
@@ -249,188 +253,166 @@ class Orchestrator:
             world_state = self.world_state_layer.state
             world_validation = self.world_consistency_validator.execute(current_draft, world_state)
             
-            # In a full implementation, you'd run more validators here.
-            all_feedback = []
-            if not world_validation.passed:
-                all_feedback.append(world_validation.reason)
-            
-            # 2. Check if loop should end
-            if not all_feedback:
-                print("Quality loop passed. Finalizing chapter.")
-                current_draft.version = i + 1 
+            # 2. Check validation results
+            if world_validation.passed:
+                print(f"  - Consistency check passed. Reason: {world_validation.reason}")
+                if i > 0: # If it's not the first loop, the improvements worked
+                    print(f"  - Chapter quality improved and is now consistent.")
                 return current_draft
-            
-            # 3. If it's the last iteration and it still failed, break
-            if i == max_retries:
-                print("Max retries reached. Failing chapter generation.")
-                raise Exception(f"Chapter failed quality validation after {max_retries} retries. Feedback: {all_feedback}")
+            else:
+                print(f"  - Consistency check failed! Reason: {world_validation.reason}")
+                if i < max_retries:
+                    print(f"  - Requesting improvements from the ImproveAgent...")
+                    # 3. If inconsistent, ask the improve agent for a fix
+                    
+                    # Prepare arguments for the improve agent
+                    novel_config = cast(dict, self.novel.config) or {}
+                    feedback_list = [world_validation.reason] if world_validation.reason else ["The chapter is inconsistent with the world state."]
 
-            # 4. Improve the chapter
-            print("Quality loop failed. Improving chapter...")
-            config = self.novel.config or {}
-            new_content = self.improve_agent.execute(
-                original_content=cast(str, current_draft.content),
-                summary=cast(str, current_draft.summary),
-                feedback=all_feedback,
-                language=config.get("language", "Chinese"),
-                word_count_min=config.get("word_count_min", 300),
-                word_count_max=config.get("word_count_max", 1000)
-            )
-            current_draft.content = new_content
+                    improved_content = self.improve_agent.execute(
+                        original_content=cast(str, current_draft.content),
+                        summary=cast(str, current_draft.summary),
+                        feedback=feedback_list,
+                        language=novel_config.get("language", "Chinese"),
+                        word_count_min=novel_config.get("word_count_min", 300),
+                        word_count_max=novel_config.get("word_count_max", 1000)
+                    )
+                    # Use setattr to safely assign to the ORM model's attribute
+                    setattr(current_draft, 'content', improved_content)
+                    print(f"  - Content has been revised by the ImproveAgent. Retrying validation...")
+                else:
+                    print(f"  - Max retries reached. Unable to fix chapter. Returning last inconsistent draft.")
+                    return current_draft
         
-        # This part should not be reached due to the logic above.
-        raise Exception("Exited quality loop unexpectedly.")
+        # This should not be reached, but as a fallback, return the last draft
+        return current_draft
+        
 
-    def kickstart_novel(self) -> NovelORM | None:
+    def kickstart_novel(self) -> NovelORM:
         """
-        For a new novel with no content, generates the first volume, first arc,
-        and first chapter in one go.
+        Takes an existing novel ORM object and populates it with initial content.
+        The caller is responsible for committing the transaction.
         """
-        print(f"--- Kickstarting Novel: {self.novel.title} ---")
-        if self.novel.volumes:
-            print("Novel already has content. Aborting kickstart.")
-            return None
+        print(f"Kickstarting novel '{self.novel.title}' (ID: {self.novel.id})...")
         
-        # 1. Generate Volume
-        self.generate_new_volume()
+        # The orchestrator will modify the 'novel' object in-place by adding
+        # volumes and arcs to its relationships.
+        if not self.novel.volumes:
+            print("  - Generating initial volume...")
+            self.generate_new_volume()
         
-        # 2. Generate Arc
-        self.generate_new_arc()
+        # This check assumes generate_new_volume was successful
+        if self.novel.volumes and not self.novel.volumes[0].arcs:
+            print("  - Generating initial arc...")
+            self.generate_new_arc()
 
-        # 3. Generate Chapter (This part can be added back later)
-        # For now, we return the novel after creating volume and arc
-        print(f"--- Novel Kickstart Successful for: {self.novel.title} ---")
-            
+        # The 'novel' object is now dirty with new volumes and arcs.
+        # The calling function will handle the commit.
+        print(f"Kickstart for novel '{self.novel.title}' complete. Changes are ready to be committed.")
         return self.novel
+
 
     def generate_new_chapter_for_arc(self, arc: ArcORM, config_override: Optional[ChapterCreateConfig] = None) -> ChapterORM | None:
         """
-        Orchestrates the generation of a new chapter for a specific arc.
+        Generates a new chapter for a given arc, applying an optional configuration override.
         """
-        # If no specific arc is provided, find the last one
-        if not arc:
-            if not self.novel.volumes or not self.novel.volumes[-1].arcs:
-                # This case should ideally be handled by the planning agent
-                print("No arc to generate chapter for. Need to generate an arc first.")
-                return None
-            arc = self.novel.volumes[-1].arcs[-1]
+        print(f"\n--- Generating New Chapter for Arc: '{arc.title}' ---")
 
-        print(f"Orchestrating new chapter generation for arc: {arc.title}...")
-        
-        # Get the last chapter to provide it as context
-        last_chapter = arc.chapters[-1] if arc.chapters else None
-        
-        # Assemble context. If there is a previous chapter, add it to the query.
-        context_query = f"What is the immediate context for the next scene in the arc '{arc.title}'?"
-        if last_chapter:
-            context_query += f"\nThe previous chapter ended with: {last_chapter.content[-500:]}" # Add last 500 chars
-
+        # 1. Assemble context
+        context_query = f"What is the immediate context for starting a new chapter in the arc '{arc.title}'?"
         context = self.context_assembler.assemble(context_query)
-        
-        # Determine summary: use override or generate new. Respects empty string as a valid override.
-        summary = config_override.summary if config_override and config_override.summary is not None else self.summary_agent.execute(arc_outline=cast(str, arc.summary), context=context)
 
-        # Determine title using total chapter count for the novel
-        total_chapter_count = len(self.get_all_chapters())
-        title = config_override.title if config_override and config_override.title else f"第{total_chapter_count + 1}章"
-
-        # Determine word count
-        novel_config = self.novel.config or {}
-        word_count_min = novel_config.get("word_count_min", 300)
-        word_count_max = novel_config.get("word_count_max", 1000)
+        # 2. Determine configuration
+        novel_config = cast(dict, self.novel.config) or {}
         if config_override:
-            word_count_min = config_override.word_count_min or word_count_min
-            word_count_max = config_override.word_count_max or word_count_max
+            # Merge override config with novel's base config
+            # Override takes precedence
+            final_config = {
+                "word_count_min": novel_config.get("word_count_min", 300),
+                "word_count_max": novel_config.get("word_count_max", 1000),
+                "language": novel_config.get("language", "Chinese"),
+                **config_override.model_dump(exclude_unset=True) # type: ignore
+            }
+        else:
+            final_config = {
+                "word_count_min": novel_config.get("word_count_min", 300),
+                "word_count_max": novel_config.get("word_count_max", 1000),
+                "language": novel_config.get("language", "Chinese"),
+                "summary": "Continue the story logically from the previous chapter.",
+                "existing_title": None,
+            }
+            
+        print(f"  - Using Final Config: {final_config}")
 
-        content = self.content_agent.execute(
-            summary=summary, 
+        # 3. Generate content using the ContentAgent
+        raw_response = self.content_agent.execute(
+            summary=final_config.get("summary", ""),
             context=context,
-            language=novel_config.get("language", "Chinese"),
-            word_count_min=word_count_min,
-            word_count_max=word_count_max,
-            existing_title=config_override.title if config_override else None
+            language=final_config.get("language", "Chinese"),
+            word_count_min=final_config.get("word_count_min", 300),
+            word_count_max=final_config.get("word_count_max", 1000),
+            existing_title=final_config.get("existing_title")
         )
-        
-        new_chapter_draft = ChapterORM(
-            title=title,
-            summary=summary,
-            content=content
-        )
-        
-        # Run through quality loop
-        try:
-            final_chapter = self._run_quality_loop(new_chapter_draft)
-        except Exception as e:
-            print(f"Error during chapter generation quality loop: {e}")
-            return None # Indicate failure
 
-        # Add to the arc and update memory
-        arc.chapters.append(final_chapter)
-        
-        print("Updating memory fabric with new chapter...")
-        self.episodic_layer.update(final_chapter)
-        self.semantic_layer.update(final_chapter)
-        self.world_state_layer.update(final_chapter)
-        self.character_layer.update(final_chapter)
-        
-        print(f"Successfully generated and persisted '{final_chapter.title}' in '{arc.title}'")
-        return final_chapter
+        # 4. Parse the response and create a draft Chapter object
+        try:
+            generated_data = json.loads(raw_response)
+            
+            chapter_draft = ChapterORM(
+                title=generated_data.get("title", "Untitled Chapter"),
+                summary=generated_data.get("summary", "No summary provided."),
+                content=generated_data.get("content", "No content generated."),
+                arc_id=arc.id
+            )
+            print(f"  - Draft for chapter '{chapter_draft.title}' generated.")
+
+            # 5. Run the draft through the quality loop
+            final_chapter = self._run_quality_loop(chapter_draft)
+
+            # 6. Add the finalized chapter to the arc
+            arc.chapters.append(final_chapter)
+            print(f"  - Chapter '{final_chapter.title}' finalized and added to arc '{arc.title}'.")
+            
+            return final_chapter
+
+        except (json.JSONDecodeError, TypeError) as e:
+            print(f"  - ERROR: Failed to decode or process LLM response for chapter generation: {e}")
+            return None
 
 
     def generate_new_chapter(self):
         """
-        Orchestrates the generation of a new chapter.
+        Finds the last arc in the novel and generates a new chapter for it.
+        This is a high-level convenience method.
         """
-        print("Orchestrating new chapter generation...")
-        
         if not self.novel.volumes or not self.novel.volumes[-1].arcs:
-            # Safeguard if called in an invalid state
-            print("ERROR: Cannot generate a chapter without a volume and an arc.")
+            print("No arcs available to add a chapter to. Please generate a volume and arc first.")
             return
 
-        current_arc = self.novel.volumes[-1].arcs[-1]
-        return self.generate_new_chapter_for_arc(arc=current_arc)
+        last_arc = self.novel.volumes[-1].arcs[-1]
+        self.generate_new_chapter_for_arc(last_arc)
 
-if __name__ == '__main__':
-    # This block is for direct script testing and now requires a database session.
-    from ..db.session import SessionLocal
-    from ..crud import novel as novel_crud, chapter as chapter_crud
-
-    db = SessionLocal()
-    try:
-        print("--- Initializing for direct script execution ---")
-        llm_service = LLMService()
-        
-        # Get or create the default novel from the database
-        print("Loading novel from database...")
-        novel_orm = novel_crud.get_or_create_novel(db, novel_id=1)
-        
-        # Initialize and run the orchestrator
-        orchestrator = Orchestrator(novel_orm, llm_service)
-        
-        print("\n--- RUNNING A CYCLE ---")
-        # The run_cycle method is not async, so we can call it directly.
-        # The generate_new_volume, generate_new_arc, and kickstart_novel methods are now async.
-        # We need to await them or handle them appropriately if they are intended to be called directly.
-        # For now, we'll call them directly, but they will be awaited internally.
-        # If the intent is to run a full cycle, the orchestrator needs to be async.
-        # For direct script execution, we'll just call the methods that are now async.
-        
-        # Example of regenerating a chapter
-        # all_chapters = orchestrator.get_all_chapters()
-        # if all_chapters:
-        #     print("\n--- REGENERATING A CHAPTER ---")
-        #     orchestrator.regenerate_chapter_content(all_chapters[0])
-        
-        # The changes are in memory; we need to commit them to see them in the DB
-        print("\n--- SAVING NOVEL STATE TO DB ---")
-        novel_crud.update_novel(db, novel=novel_orm)
-        print("Save complete.")
-
-    except ValueError as e:
-        print(f"\nFailed to initialize LLMService: {e}")
-        print("Please ensure your OPENAI_API_KEY is set correctly in a .env file in the 'backend' directory.")
-    except Exception as e:
-        print(f"An unexpected error occurred: {e}")
-    finally:
-        db.close() 
+# The following code was related to a previous implementation and is no longer used.
+# It is commented out to resolve linting errors and can be safely removed.
+#
+# if __name__ == '__main__':
+#     from ...db.session import SessionLocal
+#     from ...crud import novel as novel_crud
+#     # This is a sample of how to run the orchestrator
+#     db = SessionLocal()
+#     # Get or create a novel to work with
+#     test_novel = novel_crud.get_or_create_novel(db, novel_id=1)
+# 
+#     # Create an LLM service instance
+#     llm_service = LLMService()
+# 
+#     # Instantiate the orchestrator
+#     orchestrator = Orchestrator(novel=test_novel, llm_service=llm_service)
+# 
+#     # Run a cycle
+#     orchestrator.run_cycle()
+# 
+#     # Commit changes made by the orchestrator
+#     novel_crud.update_novel(db=db, novel=test_novel)
+# 
+#     db.close() 
