@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Chapter } from './NovelView';
 
 interface ChapterViewProps {
@@ -14,6 +14,11 @@ interface ChapterViewProps {
 export default function ChapterView({ chapter, onBack, onSave, onRegenerate, onNavigate, hasPrev, hasNext }: ChapterViewProps) {
   const [content, setContent] = useState(chapter.content);
   const [isSaving, setIsSaving] = useState(false);
+
+  // 当章节改变时更新content状态
+  useEffect(() => {
+    setContent(chapter.content);
+  }, [chapter.id, chapter.content]);
 
   const handleSave = async () => {
     setIsSaving(true);
