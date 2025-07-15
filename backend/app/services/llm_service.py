@@ -1,8 +1,13 @@
 import os
 import openai
+import requests
+import json
 from dotenv import load_dotenv
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Any
 from enum import Enum
+import logging
+
+logger = logging.getLogger(__name__)
 
 class ModelProvider(Enum):
     OPENAI = "openai"
@@ -11,6 +16,12 @@ class ModelProvider(Enum):
     META = "meta"
     MISTRAL = "mistral"
     COHERE = "cohere"
+    THUDM = "thudm"
+    MOONSHOTAI = "moonshotai"
+    SWITCHPOINT = "switchpoint"
+    MANCER = "mancer"
+    UNDI95 = "undi95"
+    GRYPHE = "gryphe"
 
 class TaskType(Enum):
     CREATIVE_WRITING = "creative_writing"
@@ -25,7 +36,8 @@ class ModelConfig:
     """模型配置类"""
     def __init__(self, model_id: str, provider: ModelProvider, name: str, 
                  description: str, strengths: List[str], max_tokens: int = 4000,
-                 temperature: float = 0.7, cost_per_1k_tokens: float = 0.01):
+                 temperature: float = 0.7, cost_per_1k_tokens: float = 0.01, 
+                 context_length: int = 4096):
         self.model_id = model_id
         self.provider = provider
         self.name = name
@@ -34,6 +46,51 @@ class ModelConfig:
         self.max_tokens = max_tokens
         self.temperature = temperature
         self.cost_per_1k_tokens = cost_per_1k_tokens
+        self.context_length = context_length
+
+class ModelConfigManager:
+    """模型配置管理器 - 处理配置的持久化"""
+    
+    def __init__(self):
+        self.config_file = os.path.join(os.path.dirname(__file__), '..', '..', 'model_config.json')
+        self.default_models = {
+            TaskType.CREATIVE_WRITING: "anthropic/claude-3-sonnet-20240229",
+            TaskType.PLOT_DEVELOPMENT: "openai/gpt-4o",
+            TaskType.CHARACTER_DEVELOPMENT: "anthropic/claude-3-haiku-20240307",
+            TaskType.DIALOGUE: "openai/gpt-4o-mini",
+            TaskType.WORLD_BUILDING: "google/gemini-pro-1.5",
+            TaskType.EDITING: "openai/gpt-4o",
+            TaskType.ANALYSIS: "anthropic/claude-3-opus-20240229"
+        }
+    
+    def load_config(self) -> Dict[TaskType, str]:
+        """从文件加载模型配置"""
+        try:
+            if os.path.exists(self.config_file):
+                with open(self.config_file, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                    # 转换字符串键为TaskType枚举
+                    return {TaskType(key): value for key, value in data.items()}
+            else:
+                logger.info("Model config file not found, using default configuration")
+                return self.default_models.copy()
+        except Exception as e:
+            logger.error(f"Failed to load model config: {e}")
+            return self.default_models.copy()
+    
+    def save_config(self, config: Dict[TaskType, str]):
+        """保存模型配置到文件"""
+        try:
+            # 转换TaskType枚举为字符串键
+            data = {key.value: value for key, value in config.items()}
+            with open(self.config_file, 'w', encoding='utf-8') as f:
+                json.dump(data, f, indent=2, ensure_ascii=False)
+            logger.info(f"Model config saved to {self.config_file}")
+        except Exception as e:
+            logger.error(f"Failed to save model config: {e}")
+
+# 全局配置管理器实例
+_config_manager = ModelConfigManager()
 
 class LLMService:
     """
@@ -56,15 +113,15 @@ class LLMService:
         # Load environment variables from the specified .env file
         load_dotenv(dotenv_path=dotenv_path)
         
-        api_key = os.getenv("OPENROUTER_API_KEY")
-        if not api_key:
+        self.api_key = os.getenv("OPENROUTER_API_KEY")
+        if not self.api_key:
             raise ValueError("OPENROUTER_API_KEY not found in environment variables. "
                              "Please set it in the backend/.env file.")
         
         # Initialize the OpenAI client to point to the OpenRouter API
         self.client = openai.OpenAI(
             base_url="https://openrouter.ai/api/v1",
-            api_key=api_key,
+            api_key=self.api_key,
             default_headers={
                 "HTTP-Referer": "http://localhost:3000", # Can be your app's URL
                 "X-Title": "AI Novel Weaver", # Can be your app's name
@@ -74,19 +131,182 @@ class LLMService:
         # 初始化可用模型配置
         self.available_models = self._initialize_model_configs()
         
-        # 默认模型配置
-        self.default_models = {
-            TaskType.CREATIVE_WRITING: "anthropic/claude-3-sonnet-20240229",
-            TaskType.PLOT_DEVELOPMENT: "openai/gpt-4o",
-            TaskType.CHARACTER_DEVELOPMENT: "anthropic/claude-3-haiku-20240307",
-            TaskType.DIALOGUE: "openai/gpt-4o-mini",
-            TaskType.WORLD_BUILDING: "google/gemini-pro-1.5",
-            TaskType.EDITING: "openai/gpt-4o",
-            TaskType.ANALYSIS: "anthropic/claude-3-opus-20240229"
-        }
+        # 从持久化配置加载当前模型设置
+        self.current_models = _config_manager.load_config()
         
-        # 当前选择的模型（可以被用户覆盖）
-        self.current_models = self.default_models.copy()
+        logger.info(f"LLMService initialized with models: {[(task.value, model) for task, model in self.current_models.items()]}")
+
+    def _get_provider_from_model_id(self, model_id: str) -> ModelProvider:
+        """根据模型ID判断提供商"""
+        if model_id.startswith("openai/"):
+            return ModelProvider.OPENAI
+        elif model_id.startswith("anthropic/"):
+            return ModelProvider.ANTHROPIC
+        elif model_id.startswith("google/"):
+            return ModelProvider.GOOGLE
+        elif model_id.startswith("meta-llama/"):
+            return ModelProvider.META
+        elif model_id.startswith("mistralai/"):
+            return ModelProvider.MISTRAL
+        elif model_id.startswith("cohere/"):
+            return ModelProvider.COHERE
+        elif model_id.startswith("thudm/"):
+            return ModelProvider.THUDM
+        elif model_id.startswith("moonshotai/"):
+            return ModelProvider.MOONSHOTAI
+        elif model_id.startswith("switchpoint/"):
+            return ModelProvider.SWITCHPOINT
+        elif model_id.startswith("mancer/"):
+            return ModelProvider.MANCER
+        elif model_id.startswith("undi95/"):
+            return ModelProvider.UNDI95
+        elif model_id.startswith("gryphe/"):
+            return ModelProvider.GRYPHE
+        else:
+            return ModelProvider.OPENAI  # 默认为OpenAI
+
+    def _generate_model_strengths(self, model_name: str, description: str) -> List[str]:
+        """根据模型名称和描述生成模型优势"""
+        strengths = []
+        
+        # 基于模型名称的优势
+        if "claude" in model_name.lower():
+            strengths.extend(["创意写作", "深度分析", "复杂推理"])
+        elif "gpt" in model_name.lower():
+            strengths.extend(["逻辑推理", "代码生成", "综合分析"])
+        elif "gemini" in model_name.lower():
+            strengths.extend(["多模态", "信息检索", "长文本处理"])
+        elif "llama" in model_name.lower():
+            strengths.extend(["开源", "多语言", "指令遵循"])
+        elif "mistral" in model_name.lower():
+            strengths.extend(["多语言", "推理", "代码生成"])
+        
+        # 基于描述的优势
+        if description:
+            desc_lower = description.lower()
+            if "creative" in desc_lower or "writing" in desc_lower:
+                strengths.append("创意写作")
+            if "fast" in desc_lower or "speed" in desc_lower:
+                strengths.append("快速响应")
+            if "cost" in desc_lower or "economic" in desc_lower:
+                strengths.append("成本效益")
+            if "reasoning" in desc_lower or "logic" in desc_lower:
+                strengths.append("逻辑推理")
+            if "code" in desc_lower or "programming" in desc_lower:
+                strengths.append("代码生成")
+            if "long" in desc_lower and "context" in desc_lower:
+                strengths.append("长文本处理")
+            if "multimodal" in desc_lower:
+                strengths.append("多模态")
+            if "analysis" in desc_lower:
+                strengths.append("深度分析")
+        
+        # 移除重复项并返回
+        return list(set(strengths)) if strengths else ["通用任务"]
+
+    def fetch_online_models(self) -> Dict[str, ModelConfig]:
+        """从OpenRouter API获取在线模型列表"""
+        try:
+            headers = {
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+                "HTTP-Referer": "http://localhost:3000",
+                "X-Title": "AI Novel Weaver"
+            }
+            
+            response = requests.get("https://openrouter.ai/api/v1/models", headers=headers, timeout=30)
+            response.raise_for_status()
+            
+            data = response.json()
+            online_models = {}
+            
+            for model_data in data.get("data", []):
+                model_id = model_data.get("id")
+                name = model_data.get("name", model_id)
+                description = model_data.get("description", "")
+                context_length = model_data.get("context_length", 4096)
+                
+                # 获取定价信息
+                pricing = model_data.get("pricing", {})
+                prompt_cost = float(pricing.get("prompt", 0))
+                completion_cost = float(pricing.get("completion", 0))
+                # 计算平均成本每1k tokens
+                avg_cost_per_1k = ((prompt_cost + completion_cost) / 2) * 1000
+                
+                # 判断提供商
+                provider = self._get_provider_from_model_id(model_id)
+                
+                # 生成模型优势
+                strengths = self._generate_model_strengths(name, description)
+                
+                # 创建模型配置
+                model_config = ModelConfig(
+                    model_id=model_id,
+                    provider=provider,
+                    name=name,
+                    description=description[:200] + "..." if len(description) > 200 else description,
+                    strengths=strengths,
+                    max_tokens=min(context_length // 2, 4000),  # 保守估计
+                    temperature=0.7,
+                    cost_per_1k_tokens=avg_cost_per_1k,
+                    context_length=context_length
+                )
+                
+                online_models[model_id] = model_config
+            
+            logger.info(f"Successfully fetched {len(online_models)} models from OpenRouter API")
+            return online_models
+            
+        except requests.RequestException as e:
+            logger.error(f"Failed to fetch online models: {str(e)}")
+            # 返回空字典，使用默认配置
+            return {}
+        except Exception as e:
+            logger.error(f"Error processing online models: {str(e)}")
+            return {}
+
+    def refresh_available_models(self) -> bool:
+        """刷新可用模型列表，优先使用在线模型"""
+        try:
+            # 首先尝试获取在线模型
+            online_models = self.fetch_online_models()
+            
+            if online_models:
+                # 如果成功获取在线模型，则使用在线模型
+                self.available_models = online_models
+                logger.info(f"Model list refreshed with {len(online_models)} online models")
+                return True
+            else:
+                # 如果获取在线模型失败，使用默认配置
+                self.available_models = self._initialize_model_configs()
+                logger.warning("Failed to fetch online models, using default configuration")
+                return False
+                
+        except Exception as e:
+            logger.error(f"Error refreshing models: {str(e)}")
+            return False
+
+    def apply_model_to_all_tasks(self, model_id: str):
+        """将指定模型应用到所有任务类型"""
+        # 首先检查模型是否在可用模型列表中
+        if model_id not in self.available_models:
+            # 如果不在，尝试从在线模型中获取
+            online_models = self.fetch_online_models()
+            if model_id in online_models:
+                # 如果在线模型中存在，将其添加到可用模型列表中
+                self.available_models[model_id] = online_models[model_id]
+                logger.info(f"Added online model {model_id} to available models")
+            else:
+                raise ValueError(f"Model {model_id} not found in available models or online models")
+        
+        # 将模型应用到所有任务类型
+        for task_type in TaskType:
+            self.current_models[task_type] = model_id
+        
+        # 持久化配置
+        _config_manager.save_config(self.current_models)
+        
+        logger.info(f"Applied model {model_id} to all tasks and saved configuration")
 
     def _initialize_model_configs(self) -> Dict[str, ModelConfig]:
         """初始化可用模型配置"""
@@ -229,6 +449,11 @@ class LLMService:
         if model_id not in self.available_models:
             raise ValueError(f"Model {model_id} not found in available models")
         self.current_models[task_type] = model_id
+        
+        # 持久化配置
+        _config_manager.save_config(self.current_models)
+        
+        logger.info(f"Set model {model_id} for task {task_type.value} and saved configuration")
 
     def get_current_model_for_task(self, task_type: TaskType) -> str:
         """获取当前任务类型使用的模型"""
@@ -327,7 +552,7 @@ class LLMService:
         logger.error(f"All {max_retries} attempts failed. Last error: {last_error}")
         return f"Error: Could not generate text after {max_retries} attempts. Last error: {last_error}"
 
-    def get_model_usage_stats(self) -> Dict[str, Dict]:
+    def get_model_usage_stats(self) -> Dict[str, Any]:
         """获取模型使用统计（简化版本，实际应用中可以从数据库获取）"""
         return {
             "current_models": {task.value: model_id for task, model_id in self.current_models.items()},

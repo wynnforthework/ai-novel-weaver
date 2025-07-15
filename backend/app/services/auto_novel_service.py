@@ -242,6 +242,7 @@ class AutoNovelGenerationService:
         
         # 时间统计
         chapter_times = []  # 记录每个章节的生成时间
+        chapter_completion_times = []  # 记录每个章节的完成时间点
         total_start_time = time.time()
         
         for volume in novel.volumes:
@@ -265,13 +266,15 @@ class AutoNovelGenerationService:
                     if estimated_remaining_minutes > 0:
                         progress_msg += f" (预计还需 {estimated_remaining_minutes} 分钟)"
                     
-                    # 准备统计信息
+                    # 准备统计信息 - 在章节开始前不包含完成时间
                     progress_stats = {
                         "current_chapter": current_chapter,
                         "total_chapters": total_chapters,
                         "estimated_remaining_minutes": estimated_remaining_minutes,
                         "avg_time_per_chapter": avg_time_per_chapter,
-                        "recent_chapter_times": chapter_times[-3:] if len(chapter_times) >= 3 else chapter_times
+                        "recent_chapter_times": chapter_times[-3:] if len(chapter_times) >= 3 else chapter_times,
+                        "chapter_completion_times": chapter_completion_times[-3:] if len(chapter_completion_times) >= 3 else chapter_completion_times,
+                        "total_elapsed_time": time.time() - total_start_time
                     }
                     
                     self._update_progress(progress_callback, 4, progress_msg, progress_stats)
@@ -348,7 +351,29 @@ class AutoNovelGenerationService:
                     chapter_time = time.time() - chapter_start_time
                     chapter_times.append(chapter_time)
                     
+                    # 记录章节完成时间点（相对于总开始时间）
+                    completion_time = time.time() - total_start_time
+                    chapter_completion_times.append({
+                        "chapter_number": current_chapter,
+                        "completion_time": completion_time,
+                        "chapter_title": chapter.title
+                    })
+                    
                     logger.info(f"章节 {current_chapter} 生成完成，耗时 {chapter_time:.2f} 秒")
+                    
+                    # 章节完成后更新进度（包含完成时间信息）
+                    progress_msg_completed = f"第{current_chapter}章《{chapter.title}》生成完成"
+                    progress_stats_completed = {
+                        "current_chapter": current_chapter,
+                        "total_chapters": total_chapters,
+                        "estimated_remaining_minutes": estimated_remaining_minutes,
+                        "avg_time_per_chapter": sum(chapter_times) / len(chapter_times) if chapter_times else 0,
+                        "recent_chapter_times": chapter_times[-3:] if len(chapter_times) >= 3 else chapter_times,
+                        "chapter_completion_times": chapter_completion_times[-3:] if len(chapter_completion_times) >= 3 else chapter_completion_times,
+                        "total_elapsed_time": time.time() - total_start_time
+                    }
+                    
+                    self._update_progress(progress_callback, 4, progress_msg_completed, progress_stats_completed)
                     
                     # 短暂延迟避免API限制
                     await asyncio.sleep(0.5)
@@ -360,7 +385,8 @@ class AutoNovelGenerationService:
         return {
             "total_time": total_time,
             "average_time_per_chapter": total_time / total_chapters if total_chapters > 0 else 0,
-            "chapter_times": chapter_times
+            "chapter_times": chapter_times,
+            "chapter_completion_times": chapter_completion_times
         }
     
     async def _generate_txt_export(self, db: Session, novel: Novel) -> str:
@@ -470,4 +496,6 @@ class AutoNovelGenerationService:
         """更新进度"""
         if callback:
             callback(step, message, stats)
-        logger.info(f"步骤 {step}: {message}") 
+        logger.info(f"步骤 {step}: {message}")
+        if stats:
+            logger.info(f"Progress stats: {stats}") 

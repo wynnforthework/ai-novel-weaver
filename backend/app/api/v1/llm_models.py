@@ -20,6 +20,7 @@ class ModelConfigResponse(BaseModel):
     max_tokens: int
     temperature: float
     cost_per_1k_tokens: float
+    context_length: int = 4096
 
 class TaskModelConfigRequest(BaseModel):
     task_type: str
@@ -38,6 +39,14 @@ class ModelUsageStatsResponse(BaseModel):
     current_models: Dict[str, str]
     available_models_count: int
     providers: List[str]
+
+class ApplyModelToAllTasksRequest(BaseModel):
+    model_id: str
+
+class RefreshModelsResponse(BaseModel):
+    success: bool
+    message: str
+    models_count: int
 
 # --- API Endpoints ---
 
@@ -58,7 +67,8 @@ def get_available_models():
                 strengths=model_config.strengths,
                 max_tokens=model_config.max_tokens,
                 temperature=model_config.temperature,
-                cost_per_1k_tokens=model_config.cost_per_1k_tokens
+                cost_per_1k_tokens=model_config.cost_per_1k_tokens,
+                context_length=model_config.context_length
             ))
         
         return response
@@ -69,24 +79,64 @@ def get_available_models():
             detail=f"Failed to get available models: {str(e)}"
         )
 
-@router.get("/models/by-provider/{provider}", response_model=List[ModelConfigResponse])
-def get_models_by_provider(provider: str):
-    """根据提供商获取模型"""
+@router.post("/models/refresh", response_model=RefreshModelsResponse)
+def refresh_online_models():
+    """刷新在线模型列表"""
     try:
-        # 验证提供商
-        try:
-            model_provider = ModelProvider(provider)
-        except ValueError:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Invalid provider: {provider}"
-            )
-        
         llm_service = LLMService()
-        models = llm_service.get_models_by_provider(model_provider)
+        success = llm_service.refresh_available_models()
+        
+        models_count = len(llm_service.get_available_models())
+        
+        return RefreshModelsResponse(
+            success=success,
+            message="Successfully refreshed online models" if success else "Failed to fetch online models, using default configuration",
+            models_count=models_count
+        )
+        
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to refresh models: {str(e)}"
+        )
+
+@router.post("/models/apply-to-all-tasks", response_model=Dict[str, str])
+def apply_model_to_all_tasks(request: ApplyModelToAllTasksRequest):
+    """将指定模型应用到所有任务类型"""
+    try:
+        llm_service = LLMService()
+        
+        # 应用模型到所有任务（LLMService会自动验证模型ID，包括在线模型）
+        llm_service.apply_model_to_all_tasks(request.model_id)
+        
+        return {
+            "message": f"Model {request.model_id} applied to all tasks successfully",
+            "model_id": request.model_id
+        }
+        
+    except HTTPException:
+        raise
+    except ValueError as e:
+        # 处理模型不存在的错误
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to apply model to all tasks: {str(e)}"
+        )
+
+@router.get("/models/online", response_model=List[ModelConfigResponse])
+def get_online_models():
+    """获取在线模型列表"""
+    try:
+        llm_service = LLMService()
+        online_models = llm_service.fetch_online_models()
         
         response = []
-        for model_config in models.values():
+        for model_config in online_models.values():
             response.append(ModelConfigResponse(
                 model_id=model_config.model_id,
                 provider=model_config.provider.value,
@@ -95,17 +145,16 @@ def get_models_by_provider(provider: str):
                 strengths=model_config.strengths,
                 max_tokens=model_config.max_tokens,
                 temperature=model_config.temperature,
-                cost_per_1k_tokens=model_config.cost_per_1k_tokens
+                cost_per_1k_tokens=model_config.cost_per_1k_tokens,
+                context_length=model_config.context_length
             ))
         
         return response
         
-    except HTTPException:
-        raise
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to get models by provider: {str(e)}"
+            detail=f"Failed to get online models: {str(e)}"
         )
 
 @router.get("/recommendations/{task_type}", response_model=ModelRecommendationResponse)
@@ -134,7 +183,8 @@ def get_model_recommendations(task_type: str):
                 strengths=model_config.strengths,
                 max_tokens=model_config.max_tokens,
                 temperature=model_config.temperature,
-                cost_per_1k_tokens=model_config.cost_per_1k_tokens
+                cost_per_1k_tokens=model_config.cost_per_1k_tokens,
+                context_length=model_config.context_length
             ))
         
         return ModelRecommendationResponse(

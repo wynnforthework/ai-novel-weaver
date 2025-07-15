@@ -2,6 +2,101 @@
 
 import { useState, useEffect } from 'react';
 
+// 时间轴组件
+interface TimelineProps {
+  completionTimes: Array<{
+    chapter_number: number;
+    completion_time: number;
+    chapter_title: string;
+  }>;
+  totalElapsedTime: number;
+}
+
+function ChapterTimeline({ completionTimes, totalElapsedTime }: TimelineProps) {
+  if (!completionTimes || completionTimes.length === 0 || totalElapsedTime <= 0) {
+    return null;
+  }
+
+  // 只显示最近3章
+  const recentCompletions = completionTimes.slice(-3);
+  
+  console.log('ChapterTimeline data:', { completionTimes, totalElapsedTime, recentCompletions });
+  
+  return (
+    <div className="text-xs text-gray-400 mt-2">
+      <div className="flex items-center mb-1">
+        <span>章节完成时间轴</span>
+        <span className="ml-2 text-gray-500">
+          (总耗时: {Math.round(totalElapsedTime)}秒)
+        </span>
+      </div>
+      
+      <div className="relative">
+        {/* 时间轴背景 */}
+        <div className="w-full h-4 bg-gray-200 rounded-full relative overflow-hidden">
+          {/* 时间刻度线 */}
+          <div className="absolute inset-0 flex">
+            {[0, 25, 50, 75, 100].map((percent) => (
+              <div
+                key={percent}
+                className="absolute top-0 w-px h-full bg-gray-300"
+                style={{ left: `${percent}%` }}
+              />
+            ))}
+          </div>
+          
+          {/* 章节完成点 */}
+          {recentCompletions.map((completion, index) => {
+            const position = totalElapsedTime > 0 ? Math.min((completion.completion_time / totalElapsedTime) * 100, 100) : 0;
+            const isLastChapter = index === recentCompletions.length - 1;
+            
+            console.log(`Chapter ${completion.chapter_number}: completion_time=${completion.completion_time}, position=${position}%`);
+            
+            return (
+              <div
+                key={`${completion.chapter_number}-${completion.completion_time}`}
+                className="absolute top-0 h-full flex items-center"
+                style={{ left: `${position}%` }}
+              >
+                {/* 章节点 */}
+                <div
+                  className={`w-3 h-3 rounded-full border-2 ${
+                    isLastChapter 
+                      ? 'bg-blue-500 border-blue-600' 
+                      : 'bg-green-500 border-green-600'
+                  } transform -translate-x-1/2 relative z-10`}
+                  title={`第${completion.chapter_number}章: ${completion.chapter_title} (${Math.round(completion.completion_time)}秒)`}
+                />
+                
+                {/* 章节标签 */}
+                <div
+                  className={`absolute top-5 transform -translate-x-1/2 text-xs whitespace-nowrap ${
+                    isLastChapter ? 'text-blue-600' : 'text-green-600'
+                  }`}
+                >
+                  第{completion.chapter_number}章
+                  <div className="text-gray-500 text-xs">
+                    {Math.round(completion.completion_time)}s
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        
+        {/* 时间刻度标签 */}
+        <div className="flex justify-between mt-8 text-xs text-gray-500">
+          <span>0s</span>
+          <span>{Math.round(totalElapsedTime * 0.25)}s</span>
+          <span>{Math.round(totalElapsedTime * 0.5)}s</span>
+          <span>{Math.round(totalElapsedTime * 0.75)}s</span>
+          <span>{Math.round(totalElapsedTime)}s</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 interface AutoNovelModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -18,6 +113,12 @@ interface GenerationProgress {
     estimated_remaining_minutes?: number;
     avg_time_per_chapter?: number;
     recent_chapter_times?: number[];
+    chapter_completion_times?: Array<{
+      chapter_number: number;
+      completion_time: number;
+      chapter_title: string;
+    }>;
+    total_elapsed_time?: number;
   };
   result?: {
     success: boolean;
@@ -31,6 +132,11 @@ interface GenerationProgress {
       total_time: number;
       average_time_per_chapter: number;
       chapter_times: number[];
+      chapter_completion_times?: Array<{
+        chapter_number: number;
+        completion_time: number;
+        chapter_title: string;
+      }>;
     };
   };
 }
@@ -362,12 +468,21 @@ export default function AutoNovelModal({ isOpen, onClose, onComplete }: AutoNove
                           平均每章 {Math.round(progress.stats.avg_time_per_chapter)} 秒
                         </span>
                       )}
+                      <div className="text-xs text-gray-500 mt-1">
+                        调试：stats = {JSON.stringify(progress.stats, null, 2)}
+                      </div>
                     </div>
                   )}
                   
-                  {progress?.stats?.recent_chapter_times && progress.stats.recent_chapter_times.length > 0 && (
-                    <div className="text-xs text-gray-400">
-                      最近章节耗时: {progress.stats.recent_chapter_times.map(t => `${Math.round(t)}s`).join(', ')}
+                  {progress?.stats?.chapter_completion_times && progress.stats.chapter_completion_times.length > 0 && progress.stats.total_elapsed_time && progress.stats.total_elapsed_time > 0 && (
+                    <div>
+                      <div className="text-xs text-gray-500 mb-1">
+                        调试：章节完成时间 {progress.stats.chapter_completion_times.length} 个，总耗时 {progress.stats.total_elapsed_time || 0}s
+                      </div>
+                      <ChapterTimeline 
+                        completionTimes={progress.stats.chapter_completion_times}
+                        totalElapsedTime={progress.stats.total_elapsed_time || 0}
+                      />
                     </div>
                   )}
                 </div>
