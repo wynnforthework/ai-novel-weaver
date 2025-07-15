@@ -59,4 +59,97 @@ Now, begin your work. Remember to return only the JSON object.
             model="openai/gpt-4o",
             max_tokens=word_count_max + 500  # Add buffer for JSON structure and summary
         )
+        return response_str
+
+    def execute_outline_only(self, summary: str, context: str, language: str, existing_title: str | None) -> str:
+        """
+        只生成章节大纲（标题和摘要），不生成正文内容。
+
+        Returns:
+            A JSON string containing 'title' and 'summary'.
+        """
+        prompt = f"""
+You are a master storyteller tasked with creating a chapter outline for a novel.
+
+**Your Instructions:**
+
+1.  **Analyze the context:** Read the provided "BROADER CONTEXT" to understand the story's flow, characters, and recent events.
+2.  **Follow the summary:** The "CHAPTER SUMMARY" is your primary guide for this chapter's plot. Adhere to it closely.
+3.  **Language:** Work in {language}.
+4.  **Generate a Title:**
+    - If an "EXISTING TITLE" is provided, use it.
+    - If "EXISTING TITLE" is empty or null, create a compelling and relevant title for this chapter.
+5.  **Generate a Summary:** Create a detailed, one-paragraph summary for the chapter. This should serve as a comprehensive outline of the chapter's events, character development, and plot progression.
+6.  **Format the Output:** You MUST respond with a single, valid JSON object. This object must have two keys:
+    - `title`: The chapter title (string).
+    - `summary`: The detailed chapter summary/outline (string).
+
+**BROADER CONTEXT:**
+---
+{context}
+---
+
+**EXISTING TITLE:**
+---
+{existing_title or "N/A"}
+---
+
+**CHAPTER SUMMARY / INSTRUCTIONS:**
+---
+{summary}
+---
+
+Now, begin your work. Remember to return only the JSON object with title and summary.
+"""
+
+        response_str = self.llm_service.generate_text(
+            prompt,
+            model="openai/gpt-4o",
+            max_tokens=800  # Smaller buffer for outline only
+        )
+        return response_str
+
+    def execute_content_only(self, summary: str, context: str, language: str, word_count_min: int, word_count_max: int, title: str) -> str:
+        """
+        基于已有的章纲生成正文内容。
+
+        Returns:
+            A JSON string containing 'content'.
+        """
+        prompt = f"""
+You are a master storyteller tasked with writing the full content for a chapter based on an existing outline.
+
+**Your Instructions:**
+
+1.  **Analyze the context:** Read the provided "BROADER CONTEXT" to understand the story's flow, characters, and recent events.
+2.  **Follow the outline:** The "CHAPTER OUTLINE" is your guide for this chapter's plot. Write the full chapter content based on this outline.
+3.  **Language and Word Count:** Write the chapter in {language}. The word count should be between {word_count_min} and {word_count_max} words.
+4.  **Chapter Title:** The title is "{title}".
+5.  **Write the Content:** Write the full chapter content based on the outline and context.
+6.  **Format the Output:** You MUST respond with a single, valid JSON object. This object must have one key:
+    - `content`: The full chapter text (string).
+
+**BROADER CONTEXT:**
+---
+{context}
+---
+
+**CHAPTER TITLE:**
+---
+{title}
+---
+
+**CHAPTER OUTLINE:**
+---
+{summary}
+---
+
+Now, begin your work. Remember to return only the JSON object with content.
+"""
+
+        response_str = self.llm_service.generate_text(
+            prompt,
+            model="openai/gpt-4o",
+            max_tokens=word_count_max + 300  # Add buffer for JSON structure
+        )
         return response_str 

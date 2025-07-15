@@ -97,6 +97,108 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
     }
   };
 
+  const handleCreateChapterOutline = async (arcId: number) => {
+    try {
+      const response = await fetch(`http://localhost:8000/api/v1/chapters/arcs/${arcId}/chapters/outline`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: '',
+          summary: '',
+          word_count_min: 300,
+          word_count_max: 1000
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to create chapter outline');
+      }
+      onNovelUpdate();
+    } catch (error) {
+      console.error(error);
+      alert('创建章纲失败。');
+    }
+  };
+
+  const handleCreateChapterContent = async (chapterId: number) => {
+    try {
+      const response = await fetch(`http://localhost:8000/api/v1/chapters/${chapterId}/content`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          word_count_min: 300,
+          word_count_max: 1000
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to create chapter content');
+      }
+      onNovelUpdate();
+    } catch (error) {
+      console.error(error);
+      alert('创建正文失败。');
+    }
+  };
+
+  // 判断章节状态
+  const getChapterStatus = (chapter: Chapter) => {
+    if (!chapter.summary || chapter.summary.trim() === '') {
+      return 'no_outline'; // 没有章纲
+    } else if (!chapter.content || chapter.content.trim() === '') {
+      return 'outline_only'; // 只有章纲，没有正文
+    } else {
+      return 'complete'; // 有章纲和正文
+    }
+  };
+
+  // 获取下一步操作按钮
+  const getNextActionButton = () => {
+    if (allChapters.length === 0) {
+      return null; // 没有章节时显示kickstart按钮
+    }
+
+    const lastChapter = allChapters[allChapters.length - 1];
+    const lastChapterStatus = getChapterStatus(lastChapter);
+    
+    if (lastChapterStatus === 'no_outline') {
+      return (
+        <button
+          onClick={() => handleCreateChapterOutline(lastChapter.arcId)}
+          className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-md disabled:bg-gray-400"
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? '正在创建...' : '创建章纲'}
+        </button>
+      );
+    } else if (lastChapterStatus === 'outline_only') {
+      return (
+        <button
+          onClick={() => handleCreateChapterContent(lastChapter.id)}
+          className="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-md disabled:bg-gray-400"
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? '正在创建...' : '创建正文'}
+        </button>
+      );
+    } else if (lastChapterStatus === 'complete' && lastArcId) {
+      return (
+        <button
+          onClick={() => handleCreateChapterOutline(lastArcId)}
+          className="bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2 px-4 rounded-md disabled:bg-gray-400"
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? '正在创建...' : '创建下一章'}
+        </button>
+      );
+    }
+    return null;
+  };
+
   const handleDeleteChapter = async (chapterId: number) => {
     if (window.confirm('您确定要删除这个章节吗？')) {
       try {
@@ -146,15 +248,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
       <div className="max-w-4xl mx-auto">
         <div className="flex justify-between items-center mb-2">
           <h1 className="text-3xl font-bold">{novel.title}</h1>
-          {lastArcId && (
-            <button
-              onClick={() => onCreateChapter(lastArcId)}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-md disabled:bg-gray-400"
-              disabled={isSubmitting}
-            >
-              {isSubmitting ? '正在创建...' : '+ 新建章节'}
-            </button>
-          )}
+          {getNextActionButton()}
         </div>
         <p className="text-gray-600 mb-8">{novel.high_level_concept}</p>
 
@@ -179,10 +273,26 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
                     ) : (
                       <>
                         <button onClick={() => onSelectChapter(chapter.id)} className="text-left flex-grow">
-                            <span className="font-semibold text-lg text-gray-800 hover:text-blue-600 hover:underline">{`第 ${index + 1} 章: ${chapter.title}`}</span>
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-lg text-gray-800 hover:text-blue-600 hover:underline">{`第 ${index + 1} 章: ${chapter.title}`}</span>
+                              {getChapterStatus(chapter) === 'outline_only' && (
+                                <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded">仅章纲</span>
+                              )}
+                              {getChapterStatus(chapter) === 'complete' && (
+                                <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">已完成</span>
+                              )}
+                            </div>
                             <p className="text-sm text-gray-500 mt-1">{chapter.summary || '暂无摘要'}</p>
                         </button>
                         <div className="flex items-center space-x-3 ml-4">
+                          {getChapterStatus(chapter) === 'outline_only' && (
+                            <button 
+                              onClick={() => handleCreateChapterContent(chapter.id)}
+                              className="text-sm text-green-600 hover:underline"
+                            >
+                              写正文
+                            </button>
+                          )}
                           <button onClick={() => handleEditClick(chapter)} className="text-sm text-blue-600 hover:underline">编辑</button>
                           <button 
                             onClick={() => handleDeleteChapter(chapter.id)}

@@ -198,3 +198,92 @@ def bulk_create_chapters(db: Session, arc_id: int, config: ChapterBulkCreateConf
             break
             
     return created_chapters 
+
+def create_chapter_outline(db: Session, arc_id: int, config: ChapterCreateConfig) -> Chapter:
+    """
+    创建章节大纲（只有标题和摘要，没有正文）
+    """
+    arc = arc_crud.get_arc(db, arc_id)
+    if not arc:
+        raise ValueError(f"Arc with id {arc_id} not found.")
+
+    llm_service = LLMService()
+    content_agent = ContentAgent(llm_service)
+
+    context = _get_context_for_new_chapter(db, arc)
+    novel_config = arc.volume.novel.config or {}
+
+    # 只生成章纲，不生成正文
+    raw_response = content_agent.execute_outline_only(
+        summary=config.summary or "Continue the story logically.",
+        context=context,
+        language=novel_config.get("language", "Chinese"),
+        existing_title=config.title
+    )
+
+    try:
+        generated_data = json.loads(raw_response)
+        
+        final_title = config.title or generated_data.get('title')
+        if not final_title:
+            total_chapters = sum(len(a.chapters) for v in arc.volume.novel.volumes for a in v.arcs)
+            final_title = f"第 {total_chapters + 1} 章"
+
+        final_summary = config.summary or generated_data.get('summary', 'AI generated summary.')
+
+        # 创建只有大纲的章节，正文为空
+        new_chapter = ChapterORM(
+            title=final_title,
+            summary=final_summary,
+            content="",  # 正文为空
+            arc_id=arc_id
+        )
+        arc.chapters.append(new_chapter)
+        
+        db.commit()
+        db.refresh(new_chapter)
+        return new_chapter
+
+    except (json.JSONDecodeError, KeyError) as e:
+        print(f"Error processing LLM response in create_chapter_outline: {e}")
+        raise ValueError("Failed to create chapter outline due to invalid AI response.")
+
+
+def create_chapter_content(db: Session, chapter_id: int, config: ChapterCreateConfig) -> Optional[ChapterORM]:
+    """
+    为已有章纲的章节创建正文内容
+    """
+    chapter = chapter_crud.get_chapter(db, chapter_id)
+    if not chapter:
+        raise ValueError(f"Chapter with id {chapter_id} not found.")
+
+    llm_service = LLMService()
+    content_agent = ContentAgent(llm_service)
+    
+    context = _get_context_for_new_chapter(db, chapter.arc)
+    novel_config = chapter.arc.volume.novel.config or {}
+
+    # 使用已有的章纲生成正文
+    raw_response = content_agent.execute_content_only(
+        summary=chapter.summary,
+        context=context,
+        language=novel_config.get("language", "Chinese"),
+        word_count_min=config.word_count_min or novel_config.get("word_count_min", 300),
+        word_count_max=config.word_count_max or novel_config.get("word_count_max", 1000),
+        title=chapter.title
+    )
+
+    try:
+        generated_data = json.loads(raw_response)
+        final_content = generated_data.get('content', 'Error: AI did not return content.')
+
+        # 更新章节的正文内容
+        chapter.content = final_content
+        
+        db.commit()
+        db.refresh(chapter)
+        return chapter
+
+    except (json.JSONDecodeError, KeyError) as e:
+        print(f"Error processing LLM response in create_chapter_content: {e}")
+        raise ValueError("Failed to create chapter content due to invalid AI response.") 

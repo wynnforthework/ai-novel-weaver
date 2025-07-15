@@ -26,6 +26,32 @@ def create_new_chapter_for_arc(arc_id: int, config: ChapterCreateConfig, db: Ses
         )
     return new_chapter
 
+@router.post("/arcs/{arc_id}/chapters/outline", response_model=Chapter, status_code=status.HTTP_201_CREATED)
+def create_chapter_outline(arc_id: int, config: ChapterCreateConfig, db: Session = Depends(get_db)):
+    """
+    创建章节大纲（只有标题和摘要，没有正文）
+    """
+    new_chapter = chapter_service.create_chapter_outline(db=db, arc_id=arc_id, config=config)
+    if not new_chapter:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Arc with id {arc_id} not found or failed to generate chapter outline."
+        )
+    return new_chapter
+
+@router.post("/{chapter_id}/content", response_model=Chapter)
+def create_chapter_content(chapter_id: int, config: ChapterCreateConfig, db: Session = Depends(get_db)):
+    """
+    为已有章纲的章节创建正文内容
+    """
+    updated_chapter = chapter_service.create_chapter_content(db=db, chapter_id=chapter_id, config=config)
+    if not updated_chapter:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Chapter with id {chapter_id} not found or failed to generate content."
+        )
+    return updated_chapter
+
 @router.post("/arcs/{arc_id}/bulk-create-chapters", response_model=List[Chapter])
 def create_chapters_in_bulk(arc_id: int, config: ChapterBulkCreateConfig, db: Session = Depends(get_db)):
     try:

@@ -481,9 +481,11 @@ function HomeComponent() {
     const currentIndex = allChapters.findIndex(c => c.id === viewingChapterId);
     
     if (direction === 'prev' && currentIndex > 0) {
-        setViewingChapterId(allChapters[currentIndex - 1].id);
+        const prevChapterId = allChapters[currentIndex - 1].id;
+        router.push(`/?view=editor&novelId=${activeNovel.id}&chapterId=${prevChapterId}`);
     } else if (direction === 'next' && currentIndex < allChapters.length - 1) {
-        setViewingChapterId(allChapters[currentIndex + 1].id);
+        const nextChapterId = allChapters[currentIndex + 1].id;
+        router.push(`/?view=editor&novelId=${activeNovel.id}&chapterId=${nextChapterId}`);
     }
   };
 
@@ -583,8 +585,14 @@ function HomeComponent() {
         if (isAnalyzing || !activeNovel) return <main className="flex-1 p-8 flex justify-center items-center"><p className="text-gray-500">{isAnalyzing ? '正在分析小说...' : '返回作品列表...'}</p></main>;
         if (analysis) return <BlueprintView analysis={analysis} novelTitle={activeNovel.title || ''} onBack={() => router.push('/?view=works')} />;
         if (viewingChapterId) {
-          const chapter = activeNovel.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters).find(c => c.id === viewingChapterId);
-          if (chapter) return <ChapterView chapter={chapter} onBack={() => router.push(`/?view=editor&novelId=${activeNovel.id}`)} onSave={handleSaveChapterContent} onRegenerate={handleOpenRegenerateChapterModal} onNavigate={handleNavigation} hasPrev={false} hasNext={false} />;
+          const allChapters = activeNovel.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters);
+          const chapter = allChapters.find(c => c.id === viewingChapterId);
+          if (chapter) {
+            const currentIndex = allChapters.findIndex(c => c.id === viewingChapterId);
+            const hasPrev = currentIndex > 0;
+            const hasNext = currentIndex < allChapters.length - 1;
+            return <ChapterView chapter={chapter} onBack={() => router.push(`/?view=editor&novelId=${activeNovel.id}`)} onSave={handleSaveChapterContent} onRegenerate={handleOpenRegenerateChapterModal} onNavigate={handleNavigation} hasPrev={hasPrev} hasNext={hasNext} />;
+          }
         }
         return <NovelView 
           novel={activeNovel} 
