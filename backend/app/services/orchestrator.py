@@ -349,8 +349,8 @@ class Orchestrator:
             summary=final_config.get("summary", ""),
             context=context,
             language=final_config.get("language", "Chinese"),
-            word_count_min=final_config.get("word_count_min", 300),
-            word_count_max=final_config.get("word_count_max", 1000),
+            word_count_min=final_config.get("word_count_min", 2000),
+            word_count_max=final_config.get("word_count_max", 4000),
             existing_title=final_config.get("existing_title")
         )
 
