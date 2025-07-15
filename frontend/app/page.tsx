@@ -9,6 +9,7 @@ import ChapterView from './components/ChapterView';
 import ChapterConfigModal, { ChapterConfig, ChapterBulkCreateConfig } from './components/ChapterConfigModal';
 import InspirationModal from './components/InspirationModal';
 import BlueprintView, { BlueprintAnalysis } from './components/BlueprintView';
+import QualityScoreView from './components/QualityScoreView';
 import MyWorksView from './components/MyWorksView';
 import InspirationLibraryView, { Inspiration } from './components/InspirationLibraryView';
 import HomeView from './components/HomeView';
@@ -109,6 +110,7 @@ function HomeComponent() {
     const novelId = searchParams.get('novelId');
     const chapterId = searchParams.get('chapterId');
     const blueprint = searchParams.get('blueprint');
+    const quality = searchParams.get('quality');
 
     if (view) {
       setMainView(view);
@@ -122,7 +124,24 @@ function HomeComponent() {
       if (novel) {
         setActiveNovel(novel);
         if (blueprint) {
-          handleAnalyzeBlueprint(novel.id);
+          // 保留旧的蓝图分析功能
+          setAnalysis(null);
+          setIsAnalyzing(true);
+          fetch(`http://localhost:8000/api/v1/novels/${novelId}/analyze-blueprint`, {
+            method: 'POST',
+          })
+          .then(response => response.json())
+          .then(data => {
+            if (data.error) throw new Error(data.error);
+            setAnalysis(data);
+          })
+          .catch(error => {
+            const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
+            setAnalysis({ error: errorMessage } as BlueprintAnalysis);
+          })
+          .finally(() => {
+            setIsAnalyzing(false);
+          });
         } else {
           // 如果没有blueprint参数，清除分析状态
           setAnalysis(null);
@@ -179,29 +198,14 @@ function HomeComponent() {
   };
   
   const handleAnalyzeBlueprint = async (novelId: number) => {
-    // Only update URL, the effect will handle the rest
-    router.push(`/?view=editor&novelId=${novelId}&blueprint=true`);
+    // 直接导航到质量评分页面
+    router.push(`/?view=editor&novelId=${novelId}&quality=true`);
     
     const novel = novels.find(n => n.id === novelId);
     if (!novel) return;
 
     setActiveNovel(novel);
-    setAnalysis(null);
-    setIsAnalyzing(true);
     setMainView('editor');
-    try {
-      const response = await fetch(`http://localhost:8000/api/v1/novels/${novelId}/analyze-blueprint`, {
-        method: 'POST',
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || 'Failed to analyze novel.');
-      setAnalysis(data);
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
-      setAnalysis({ error: errorMessage } as BlueprintAnalysis);
-    } finally {
-      setIsAnalyzing(false);
-    }
   };
 
   const handleChatSubmit = async (prompt: string) => {
@@ -583,6 +587,17 @@ function HomeComponent() {
     
     if (mainView === 'editor') {
         if (isAnalyzing || !activeNovel) return <main className="flex-1 p-8 flex justify-center items-center"><p className="text-gray-500">{isAnalyzing ? '正在分析小说...' : '返回作品列表...'}</p></main>;
+        
+        // 检查是否显示质量评分页面
+        const quality = searchParams.get('quality');
+        if (quality) {
+          return <QualityScoreView 
+            novelId={activeNovel.id} 
+            novelTitle={activeNovel.title || ''} 
+            onBack={() => router.push('/?view=works')} 
+          />;
+        }
+        
         if (analysis) return <BlueprintView analysis={analysis} novelTitle={activeNovel.title || ''} onBack={() => router.push('/?view=works')} />;
         if (viewingChapterId) {
           const allChapters = activeNovel.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters);
