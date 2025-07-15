@@ -566,7 +566,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
           {allChapters.length > 0 ? (
             <ul className="space-y-2">
                 {allChapters.map((chapter, index) => (
-                  <li key={chapter.id} className="flex justify-between items-center p-3 rounded-md bg-white shadow-sm hover:shadow-md transition-shadow">
+                  <li key={chapter.id} className="flex p-3 rounded-md bg-white shadow-sm hover:shadow-md transition-shadow">
                     {editingChapter?.id === chapter.id ? (
                       <>
                         <input
@@ -575,30 +575,34 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
                           onChange={(e) => setEditingChapter({...editingChapter, title: e.target.value})}
                           className="text-lg text-gray-800 border-b border-blue-500 focus:outline-none flex-grow"
                         />
-                        <div className="flex space-x-2 ml-4">
+                        <div className="flex space-x-2 ml-4 flex-shrink-0">
                           <button onClick={handleSaveEdit} className="text-sm text-green-600 hover:underline">保存</button>
                           <button onClick={handleCancelEdit} className="text-sm text-gray-600 hover:underline">取消</button>
                         </div>
                       </>
                     ) : (
                       <>
-                        <button onClick={() => onSelectChapter(chapter.id)} className="text-left flex-grow">
-                            <div className="flex items-center gap-2">
+                        <button onClick={() => onSelectChapter(chapter.id)} className="text-left flex-grow min-w-0">
+                            <div className="flex items-center gap-2 mb-1">
                               <span className="font-semibold text-lg text-gray-800 hover:text-blue-600 hover:underline">{`第 ${index + 1} 章: ${chapter.title}`}</span>
                               {getChapterStatus(chapter) === 'outline_only' && (
-                                <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded">仅章纲</span>
+                                <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded flex-shrink-0">仅章纲</span>
                               )}
                               {getChapterStatus(chapter) === 'complete' && (
-                                <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded">已完成</span>
+                                <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded flex-shrink-0">已完成</span>
                               )}
                             </div>
-                            <p className="text-sm text-gray-500 mt-1">{chapter.summary || '暂无摘要'}</p>
+                            <p className="text-sm text-gray-500 break-words overflow-hidden" style={{
+                              display: '-webkit-box',
+                              WebkitLineClamp: 2,
+                              WebkitBoxOrient: 'vertical'
+                            }}>{chapter.summary || '暂无摘要'}</p>
                         </button>
-                        <div className="flex items-center space-x-3 ml-4">
+                        <div className="flex items-start space-x-3 ml-4 flex-shrink-0 pt-1">
                           {getChapterStatus(chapter) === 'outline_only' && (
                             <button 
                               onClick={() => handleCreateChapterContent(chapter.id)}
-                              className="text-sm text-green-600 hover:underline disabled:text-gray-400"
+                              className="text-sm text-green-600 hover:underline disabled:text-gray-400 whitespace-nowrap"
                               disabled={creatingContentForChapter === chapter.id || isAutoGenerating}
                             >
                               {creatingContentForChapter === chapter.id ? '正在创建...' : '写正文'}
@@ -606,14 +610,14 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
                           )}
                           <button 
                             onClick={() => handleEditClick(chapter)} 
-                            className="text-sm text-blue-600 hover:underline disabled:text-gray-400"
+                            className="text-sm text-blue-600 hover:underline disabled:text-gray-400 whitespace-nowrap"
                             disabled={isAutoGenerating}
                           >
                             编辑
                           </button>
                           <button 
                             onClick={() => handleDeleteChapter(chapter.id)}
-                            className="text-sm text-red-600 hover:underline disabled:text-gray-400"
+                            className="text-sm text-red-600 hover:underline disabled:text-gray-400 whitespace-nowrap"
                             disabled={isAutoGenerating}
                           >
                             删除
