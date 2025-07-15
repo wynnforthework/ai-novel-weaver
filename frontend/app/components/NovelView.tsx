@@ -45,6 +45,12 @@ interface NovelViewProps {
 
 export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCreateChapter, isSubmitting }: NovelViewProps) {
   const [editingChapter, setEditingChapter] = React.useState<{id: number, title: string, summary: string} | null>(null);
+  
+  // 独立的加载状态
+  const [isCreatingOutline, setIsCreatingOutline] = React.useState(false);
+  const [isCreatingContent, setIsCreatingContent] = React.useState(false);
+  const [creatingContentForChapter, setCreatingContentForChapter] = React.useState<number | null>(null);
+  const [isKickstarting, setIsKickstarting] = React.useState(false);
 
   const handleEditClick = (chapter: Chapter) => {
     setEditingChapter({id: chapter.id, title: chapter.title, summary: chapter.summary});
@@ -98,6 +104,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
   };
 
   const handleCreateChapterOutline = async (arcId: number) => {
+    setIsCreatingOutline(true);
     try {
       const response = await fetch(`http://localhost:8000/api/v1/chapters/arcs/${arcId}/chapters/outline`, {
         method: 'POST',
@@ -119,10 +126,14 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
     } catch (error) {
       console.error(error);
       alert('创建章纲失败。');
+    } finally {
+      setIsCreatingOutline(false);
     }
   };
 
   const handleCreateChapterContent = async (chapterId: number) => {
+    setIsCreatingContent(true);
+    setCreatingContentForChapter(chapterId);
     try {
       const response = await fetch(`http://localhost:8000/api/v1/chapters/${chapterId}/content`, {
         method: 'POST',
@@ -142,6 +153,9 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
     } catch (error) {
       console.error(error);
       alert('创建正文失败。');
+    } finally {
+      setIsCreatingContent(false);
+      setCreatingContentForChapter(null);
     }
   };
 
@@ -165,19 +179,19 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
           <button
             onClick={() => handleCreateChapterOutline(lastArcId)}
             className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-md disabled:bg-gray-400"
-            disabled={isSubmitting}
+            disabled={isCreatingOutline}
           >
-            {isSubmitting ? '正在创建...' : '创建第一章'}
+            {isCreatingOutline ? '正在创建章纲...' : '创建第一章'}
           </button>
         );
       } else {
         return (
           <button
             onClick={handleKickstartNovel}
-            disabled={isSubmitting}
+            disabled={isKickstarting}
             className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-transform transform hover:scale-105 disabled:bg-gray-400 disabled:scale-100"
           >
-            {isSubmitting ? '正在创作中...' : '🚀 开始创作'}
+            {isKickstarting ? '正在创作中...' : '🚀 开始创作'}
           </button>
         );
       }
@@ -191,9 +205,9 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
         <button
           onClick={() => handleCreateChapterOutline(lastChapter.arcId)}
           className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-md disabled:bg-gray-400"
-          disabled={isSubmitting}
+          disabled={isCreatingOutline}
         >
-          {isSubmitting ? '正在创建...' : '创建章纲'}
+          {isCreatingOutline ? '正在创建章纲...' : '创建章纲'}
         </button>
       );
     } else if (lastChapterStatus === 'outline_only') {
@@ -201,9 +215,9 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
         <button
           onClick={() => handleCreateChapterContent(lastChapter.id)}
           className="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-md disabled:bg-gray-400"
-          disabled={isSubmitting}
+          disabled={isCreatingContent}
         >
-          {isSubmitting ? '正在创建...' : '创建正文'}
+          {isCreatingContent ? '正在创建正文...' : '创建正文'}
         </button>
       );
     } else if (lastChapterStatus === 'complete' && lastArcId) {
@@ -211,9 +225,9 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
         <button
           onClick={() => handleCreateChapterOutline(lastArcId)}
           className="bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2 px-4 rounded-md disabled:bg-gray-400"
-          disabled={isSubmitting}
+          disabled={isCreatingOutline}
         >
-          {isSubmitting ? '正在创建...' : '创建下一章'}
+          {isCreatingOutline ? '正在创建章纲...' : '创建下一章'}
         </button>
       );
     }
@@ -239,6 +253,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
   };
 
   const handleKickstartNovel = async () => {
+    setIsKickstarting(true);
     try {
         const response = await fetch(`http://localhost:8000/api/v1/novels/${novel.id}/kickstart`, {
             method: 'POST',
@@ -252,6 +267,8 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
     } catch (error) {
         console.error(error);
         alert(`创作启动失败: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+        setIsKickstarting(false);
     }
   }
 
@@ -309,9 +326,10 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
                           {getChapterStatus(chapter) === 'outline_only' && (
                             <button 
                               onClick={() => handleCreateChapterContent(chapter.id)}
-                              className="text-sm text-green-600 hover:underline"
+                              className="text-sm text-green-600 hover:underline disabled:text-gray-400"
+                              disabled={creatingContentForChapter === chapter.id}
                             >
-                              写正文
+                              {creatingContentForChapter === chapter.id ? '正在创建...' : '写正文'}
                             </button>
                           )}
                           <button onClick={() => handleEditClick(chapter)} className="text-sm text-blue-600 hover:underline">编辑</button>
