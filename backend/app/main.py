@@ -11,7 +11,7 @@ novel_model.Base.metadata.create_all(bind=engine)
 inspiration_model.Base.metadata.create_all(bind=engine)
 
 
-from .api.v1 import novels, chapters, workspace, assistant, database, pipeline
+from .api.v1 import novels, chapters, workspace, assistant, database, pipeline, novel_structure
 
 app = FastAPI(
     title="AI Novel Weaver API",
@@ -37,6 +37,7 @@ api_router.include_router(workspace.router, prefix="/workspace", tags=["Workspac
 api_router.include_router(assistant.router, prefix="/assistant", tags=["Assistant"])
 api_router.include_router(database.router, prefix="/database", tags=["Database"])
 api_router.include_router(pipeline.router, prefix="/pipeline", tags=["Pipeline"])
+api_router.include_router(novel_structure.router, prefix="/structure", tags=["Novel Structure"])
 
 app.include_router(api_router, prefix="/api/v1")
 

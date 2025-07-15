@@ -1,6 +1,7 @@
 import React from 'react';
 import AutoGenerationModal, { AutoGenerationConfig } from './AutoGenerationModal';
 import PipelineStatus from './PipelineStatus';
+import StructureCheckModal from './StructureCheckModal';
 
 // Corresponds to backend/app/schemas/novel.py
 export interface Chapter {
@@ -62,6 +63,10 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
   const [currentAutoAction, setCurrentAutoAction] = React.useState<string>('');
   const [autoGenerationTimeoutId, setAutoGenerationTimeoutId] = React.useState<NodeJS.Timeout | null>(null);
   
+  // 结构检查相关状态
+  const [isStructureCheckModalOpen, setIsStructureCheckModalOpen] = React.useState(false);
+  const [pendingAction, setPendingAction] = React.useState<(() => void) | null>(null);
+  
   // 使用 ref 来跟踪自动生成状态，避免异步问题
   const isAutoGeneratingRef = React.useRef(false);
 
@@ -101,75 +106,116 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
 
 
   const handleCreateChapter = async (arcId: number) => {
-    try {
-      const response = await fetch(`http://localhost:8000/api/v1/chapters/arcs/${arcId}/chapters`, {
-        method: 'POST',
-      });
+    const executeAction = async () => {
+      try {
+        const response = await fetch(`http://localhost:8000/api/v1/chapters/arcs/${arcId}/chapters`, {
+          method: 'POST',
+        });
 
-      if (!response.ok) {
-        throw new Error('Failed to create chapter');
+        if (!response.ok) {
+          throw new Error('Failed to create chapter');
+        }
+        onNovelUpdate();
+      } catch (error) {
+        console.error(error);
+        alert('创建章节失败。');
       }
-      onNovelUpdate();
-    } catch (error) {
-      console.error(error);
-      alert('创建章节失败。');
+    };
+
+    // 先检查结构完整性
+    await checkStructureBeforeAction('创建章节', executeAction);
+  };
+
+  // 检查结构完整性的通用函数
+  const checkStructureBeforeAction = async (actionName: string, actionCallback: () => void) => {
+    try {
+      const response = await fetch(`/api/v1/structure/novels/${novel.id}/auto-generation-readiness`);
+      if (!response.ok) {
+        throw new Error('Failed to check structure readiness');
+      }
+      const data = await response.json();
+      
+      if (data.ready) {
+        // 结构完整，直接执行操作
+        actionCallback();
+      } else {
+        // 结构不完整，保存待执行的操作并显示结构检查模态框
+        setPendingAction(() => actionCallback);
+        setIsStructureCheckModalOpen(true);
+      }
+    } catch (err) {
+      console.error('结构检查失败:', err);
+      // 如果结构检查失败，询问用户是否继续
+      if (window.confirm(`无法检查小说结构完整性。是否继续${actionName}？`)) {
+        actionCallback();
+      }
     }
   };
 
   const handleCreateChapterOutline = async (arcId: number) => {
-    setIsCreatingOutline(true);
-    try {
-      const response = await fetch(`http://localhost:8000/api/v1/chapters/arcs/${arcId}/chapters/outline`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          title: '',
-          summary: '',
-          word_count_min: 300,
-          word_count_max: 1000
-        }),
-      });
+    const executeAction = async () => {
+      setIsCreatingOutline(true);
+      try {
+        const response = await fetch(`http://localhost:8000/api/v1/chapters/arcs/${arcId}/chapters/outline`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            title: '',
+            summary: '',
+            word_count_min: 300,
+            word_count_max: 1000
+          }),
+        });
 
-      if (!response.ok) {
-        throw new Error('Failed to create chapter outline');
+        if (!response.ok) {
+          throw new Error('Failed to create chapter outline');
+        }
+        onNovelUpdate();
+      } catch (error) {
+        console.error(error);
+        alert('创建章纲失败。');
+      } finally {
+        setIsCreatingOutline(false);
       }
-      onNovelUpdate();
-    } catch (error) {
-      console.error(error);
-      alert('创建章纲失败。');
-    } finally {
-      setIsCreatingOutline(false);
-    }
+    };
+
+    // 先检查结构完整性
+    await checkStructureBeforeAction('创建章纲', executeAction);
   };
 
   const handleCreateChapterContent = async (chapterId: number) => {
-    setIsCreatingContent(true);
-    setCreatingContentForChapter(chapterId);
-    try {
-      const response = await fetch(`http://localhost:8000/api/v1/chapters/${chapterId}/content`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          word_count_min: 300,
-          word_count_max: 1000
-        }),
-      });
+    const executeAction = async () => {
+      setIsCreatingContent(true);
+      setCreatingContentForChapter(chapterId);
+      try {
+        const response = await fetch(`http://localhost:8000/api/v1/chapters/${chapterId}/content`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            word_count_min: 300,
+            word_count_max: 1000
+          }),
+        });
 
-      if (!response.ok) {
-        throw new Error('Failed to create chapter content');
+        if (!response.ok) {
+          throw new Error('Failed to create chapter content');
+        }
+        onNovelUpdate();
+      } catch (error) {
+        console.error(error);
+        alert('创建正文失败。');
+      } finally {
+        setIsCreatingContent(false);
+        setCreatingContentForChapter(null);
       }
-      onNovelUpdate();
-    } catch (error) {
-      console.error(error);
-      alert('创建正文失败。');
-    } finally {
-      setIsCreatingContent(false);
-      setCreatingContentForChapter(null);
-    }
+    };
+
+    // 先检查结构完整性
+    await checkStructureBeforeAction('创建正文', executeAction);
   };
 
   // 判断章节状态
@@ -461,7 +507,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
           <div className="flex items-center gap-3">
             {!isAutoGenerating && getNextActionButton()}
             <button
-              onClick={() => setIsAutoGenerationModalOpen(true)}
+              onClick={() => setIsStructureCheckModalOpen(true)}
               disabled={isAutoGenerating || isSubmitting}
               className="bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2 px-4 rounded-md disabled:bg-gray-400"
             >
@@ -587,6 +633,28 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
         </div>
       </div>
       
+      {/* 结构检查模态框 */}
+      <StructureCheckModal
+        novelId={novel.id}
+        novelTitle={novel.title}
+        isOpen={isStructureCheckModalOpen}
+        onClose={() => {
+          setIsStructureCheckModalOpen(false);
+          setPendingAction(null);
+        }}
+        onProceedToAutoGeneration={() => {
+          setIsAutoGenerationModalOpen(true);
+          setPendingAction(null);
+        }}
+        onProceedToPendingAction={() => {
+          if (pendingAction) {
+            pendingAction();
+            setPendingAction(null);
+          }
+          setIsStructureCheckModalOpen(false);
+        }}
+      />
+
       {/* 自动生成模态框 */}
       <AutoGenerationModal
         isOpen={isAutoGenerationModalOpen}
