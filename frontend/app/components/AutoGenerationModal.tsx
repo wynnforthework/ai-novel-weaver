@@ -25,6 +25,7 @@ export default function AutoGenerationModal({ isOpen, onClose, onStart, isRunnin
   });
 
   const handleSubmit = () => {
+    console.log('[自动生成模态框] 提交配置:', config);
     onStart(config);
     onClose();
   };

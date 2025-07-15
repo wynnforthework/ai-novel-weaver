@@ -60,6 +60,9 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
   const [generatedChaptersCount, setGeneratedChaptersCount] = React.useState(0);
   const [currentAutoAction, setCurrentAutoAction] = React.useState<string>('');
   const [autoGenerationTimeoutId, setAutoGenerationTimeoutId] = React.useState<NodeJS.Timeout | null>(null);
+  
+  // 使用 ref 来跟踪自动生成状态，避免异步问题
+  const isAutoGeneratingRef = React.useRef(false);
 
   const handleEditClick = (chapter: Chapter) => {
     setEditingChapter({id: chapter.id, title: chapter.title, summary: chapter.summary});
@@ -283,33 +286,45 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
 
   // 自动生成相关函数
   const startAutoGeneration = (config: AutoGenerationConfig) => {
+    console.log('[自动生成] 开始自动生成，配置:', config);
     setAutoGenerationConfig(config);
     setIsAutoGenerating(true);
+    isAutoGeneratingRef.current = true;
     setGeneratedChaptersCount(0);
     setCurrentAutoAction('准备开始自动生成...');
     
     // 开始第一次生成
     setTimeout(() => {
+      console.log('[自动生成] 开始执行第一次自动操作');
       performNextAutoAction(config, 0);
     }, 500);
   };
 
   const stopAutoGeneration = () => {
+    console.log('[自动生成] 停止自动生成');
     if (autoGenerationTimeoutId) {
       clearTimeout(autoGenerationTimeoutId);
       setAutoGenerationTimeoutId(null);
     }
     setIsAutoGenerating(false);
+    isAutoGeneratingRef.current = false;
     setAutoGenerationConfig(null);
     setCurrentAutoAction('');
     setGeneratedChaptersCount(0);
   };
 
   const performNextAutoAction = async (config: AutoGenerationConfig, currentCount: number) => {
-    if (!isAutoGenerating) return;
+    console.log(`[自动生成] performNextAutoAction 被调用，isAutoGenerating: ${isAutoGenerating}, ref: ${isAutoGeneratingRef.current}`);
+    if (!isAutoGeneratingRef.current) {
+      console.log(`[自动生成] isAutoGeneratingRef.current 为 false，退出`);
+      return;
+    }
+
+    console.log(`[自动生成] 开始执行，当前计数: ${currentCount}, 目标: ${config.targetCount}`);
 
     // 检查是否达到目标数量
     if (config.mode === 'count' && currentCount >= (config.targetCount || 0)) {
+      console.log(`[自动生成] 已达到目标数量，停止生成`);
       setCurrentAutoAction('已完成所有章节生成');
       setTimeout(() => {
         stopAutoGeneration();
@@ -321,17 +336,26 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
       // 刷新小说数据
       onNovelUpdate();
       
-      // 等待数据更新
-      await new Promise(resolve => setTimeout(resolve, 500));
+      // 等待数据更新 - 增加等待时间确保数据更新完成
+      await new Promise(resolve => setTimeout(resolve, 1000));
       
-      // 重新获取章节数据
-      const allChapters = novel.volumes.flatMap(volume => 
-        volume.arcs.flatMap(arc => 
-          arc.chapters.map(chapter => ({ ...chapter, arcId: arc.id }))
+      // 重新获取小说数据
+      const response = await fetch(`http://localhost:8000/api/v1/novels/debug/simple`);
+      const novels = await response.json();
+      const updatedNovel = novels.find((n: any) => n.id === novel.id);
+      
+      if (!updatedNovel) {
+        throw new Error('无法获取更新后的小说数据');
+      }
+      
+      // 使用最新的数据
+      const allChapters = updatedNovel.volumes.flatMap((volume: any) => 
+        volume.arcs.flatMap((arc: any) => 
+          arc.chapters.map((chapter: any) => ({ ...chapter, arcId: arc.id }))
         )
       );
       
-      const lastArcId = novel.volumes[novel.volumes.length - 1]?.arcs[novel.volumes[novel.volumes.length - 1]?.arcs.length - 1]?.id;
+      const lastArcId = updatedNovel.volumes[updatedNovel.volumes.length - 1]?.arcs[updatedNovel.volumes[updatedNovel.volumes.length - 1]?.arcs.length - 1]?.id;
       
       if (allChapters.length === 0) {
         // 没有章节，需要先kickstart
@@ -352,19 +376,24 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
       const lastChapter = allChapters[allChapters.length - 1];
       const lastChapterStatus = getChapterStatus(lastChapter);
       
+      console.log(`[自动生成] 当前章节数: ${allChapters.length}, 最后章节状态: ${lastChapterStatus}`);
+      
       if (lastChapterStatus === 'no_outline') {
         // 创建章纲
+        console.log(`[自动生成] 为第${allChapters.length}章创建章纲`);
         setCurrentAutoAction(`正在创建第${allChapters.length}章章纲...`);
         await handleCreateChapterOutline(lastChapter.arcId);
         scheduleNextAction(config, currentCount);
       } else if (lastChapterStatus === 'outline_only') {
         if (config.autoCreateContent) {
-          // 创建正文
+          // 创建正文，完成后计数+1
+          console.log(`[自动生成] 为第${allChapters.length}章创建正文，完成后计数+1`);
           setCurrentAutoAction(`正在创建第${allChapters.length}章正文...`);
           await handleCreateChapterContent(lastChapter.id);
-          scheduleNextAction(config, currentCount);
+          scheduleNextAction(config, currentCount + 1);
         } else {
-          // 不自动创建正文，直接创建下一章章纲
+          // 不自动创建正文，章纲完成就算一章完成，计数+1，然后创建下一章章纲
+          console.log(`[自动生成] 不创建正文，章纲完成计数+1，创建第${allChapters.length + 1}章章纲`);
           if (lastArcId) {
             setCurrentAutoAction(`正在创建第${allChapters.length + 1}章章纲...`);
             await handleCreateChapterOutline(lastArcId);
@@ -373,10 +402,11 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
         }
       } else if (lastChapterStatus === 'complete') {
         // 章节完整，创建下一章章纲
+        console.log(`[自动生成] 第${allChapters.length}章已完成，创建第${allChapters.length + 1}章章纲`);
         if (lastArcId) {
           setCurrentAutoAction(`正在创建第${allChapters.length + 1}章章纲...`);
           await handleCreateChapterOutline(lastArcId);
-          scheduleNextAction(config, currentCount + 1);
+          scheduleNextAction(config, currentCount);
         }
       }
     } catch (error) {
@@ -389,8 +419,12 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
   };
 
   const scheduleNextAction = (config: AutoGenerationConfig, newCount: number) => {
-    if (!isAutoGenerating) return;
+    if (!isAutoGeneratingRef.current) {
+      console.log(`[自动生成] scheduleNextAction: isAutoGeneratingRef.current 为 false，退出`);
+      return;
+    }
     
+    console.log(`[自动生成] 更新计数为: ${newCount}, 延迟: ${config.delayBetweenChapters}ms`);
     setGeneratedChaptersCount(newCount);
     
     const timeoutId = setTimeout(() => {
