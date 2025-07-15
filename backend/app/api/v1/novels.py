@@ -8,7 +8,8 @@ from ...crud import novel as novel_crud
 from ...db.session import SessionLocal
 from ...services import novel_service
 from ...services.llm_service import LLMService
-from ...core.agents.analysis import NovelAnalysisAgent
+from ...agents.orchestrator import PipelineOrchestrator
+from ...agents.base import AgentContext
 from fastapi.concurrency import run_in_threadpool
 
 router = APIRouter()
@@ -109,8 +110,15 @@ async def analyze_novel_blueprint(novel_id: int, db: Session = Depends(get_db)):
     try:
         def analysis_task():
             llm_service = LLMService()
-            agent = NovelAnalysisAgent(llm_service)
-            return agent.execute(novel=db_novel)
+            orchestrator = PipelineOrchestrator(novel_id, llm_service)
+            context = AgentContext(
+                novel_id=novel_id,
+                current_volume=None,
+                current_arc=None,
+                current_chapter=None,
+                additional_context={}
+            )
+            return orchestrator.generate_chapter_with_quality_loop(context)
 
         analysis = await run_in_threadpool(analysis_task)
 

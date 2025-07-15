@@ -1,5 +1,6 @@
 import React from 'react';
 import AutoGenerationModal, { AutoGenerationConfig } from './AutoGenerationModal';
+import PipelineStatus from './PipelineStatus';
 
 // Corresponds to backend/app/schemas/novel.py
 export interface Chapter {
@@ -503,6 +504,17 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
             </div>
           </div>
         )}
+
+        {/* AI Agent Pipeline Status */}
+        <div className="mb-6">
+          <PipelineStatus 
+            novelId={novel.id}
+            onStatusChange={(status) => {
+              // 可以在这里处理状态变化，比如更新UI或通知用户
+              console.log('Pipeline status changed:', status);
+            }}
+          />
+        </div>
 
         <div className="space-y-2">
           {allChapters.length > 0 ? (

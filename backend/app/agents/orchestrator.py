@@ -393,7 +393,7 @@ class PipelineOrchestrator:
             if isinstance(result, Exception):
                 all_results[agent_name] = {"success": False, "error": str(result)}
                 overall_success = False
-            elif hasattr(result, 'success') and hasattr(result, 'feedback'):
+            elif result is not None and hasattr(result, 'success') and hasattr(result, 'feedback'):
                 all_results[agent_name] = {
                     "success": result.success,
                     "feedback": result.feedback
@@ -471,11 +471,38 @@ class PipelineOrchestrator:
     
     def get_pipeline_status(self) -> Dict[str, Any]:
         """获取流水线状态"""
+        # 计算进度
+        total_stages = len(self.pipeline_steps)
+        completed_stages = len([h for h in self.execution_history if h.get("success")])
+        progress = completed_stages / total_stages if total_stages > 0 else 0.0
+        
+        # 获取已完成和剩余的阶段
+        completed_stage_names = [h.get("stage") for h in self.execution_history if h.get("success")]
+        all_stage_names = [step.stage.value for step in self.pipeline_steps]
+        remaining_stages = [stage for stage in all_stage_names if stage not in completed_stage_names]
+        
+        # 确定当前状态
+        current_status = "idle"
+        if self.current_stage:
+            current_status = "running"
+        elif len(self.execution_history) > 0:
+            last_execution = self.execution_history[-1]
+            if last_execution.get("success"):
+                current_status = "completed" if progress >= 1.0 else "idle"
+            else:
+                current_status = "failed"
+        
         return {
             "novel_id": self.novel_id,
+            "status": current_status,
             "current_stage": self.current_stage.value if self.current_stage else None,
+            "progress": progress,
+            "stages_completed": completed_stage_names,
+            "stages_remaining": remaining_stages,
+            "error_message": None,
+            "execution_history": self.execution_history[-10:],  # 最近10条记录
+            "started_at": self.execution_history[0].get("executed_at") if self.execution_history else None,
             "registered_agents": list(self.agents.keys()),
             "quality_gates": list(self.quality_gates.keys()),
-            "execution_history": self.execution_history[-10:],  # 最近10条记录
             "pipeline_steps": [step.stage.value for step in self.pipeline_steps]
         } 
