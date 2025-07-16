@@ -3,7 +3,7 @@ import { useState } from 'react';
 import ModelSwitchingPanel from './ModelSwitchingPanel';
 
 interface HeaderProps {
-  onNavigate: (view: 'home' | 'works' | 'inspirations') => void;
+  onNavigate: (view: 'home' | 'works') => void;
 }
 
 const CpuChipIcon = () => (
@@ -23,7 +23,6 @@ export default function Header({ onNavigate }: HeaderProps) {
           <nav className="flex items-center space-x-6 text-sm font-medium text-gray-600">
             <button onClick={() => onNavigate('home')} className="hover:text-blue-600">首页</button>
             <button onClick={() => onNavigate('works')} className="hover:text-blue-600">我的作品</button>
-            <button onClick={() => onNavigate('inspirations')} className="hover:text-blue-600">灵感库</button>
           </nav>
         </div>
         

@@ -7,16 +7,14 @@ import NewNovelModal from './components/NewNovelModal';
 import NovelView, { Novel } from './components/NovelView';
 import ChapterView from './components/ChapterView';
 import ChapterConfigModal, { ChapterConfig, ChapterBulkCreateConfig } from './components/ChapterConfigModal';
-import InspirationModal from './components/InspirationModal';
 import BlueprintView, { BlueprintAnalysis } from './components/BlueprintView';
 import QualityScoreView from './components/QualityScoreView';
 import MyWorksView from './components/MyWorksView';
-import InspirationLibraryView, { Inspiration } from './components/InspirationLibraryView';
 import HomeView from './components/HomeView';
 import LoadingModal from './components/LoadingModal';
 import AutoNovelModal from './components/AutoNovelModal';
 
-type MainView = 'home' | 'works' | 'inspirations' | 'editor';
+type MainView = 'home' | 'works' | 'editor';
 
 interface ChatMessage {
   user: string;
@@ -93,9 +91,6 @@ function HomeComponent() {
   const [initialModalConfig, setInitialModalConfig] = useState<Partial<ChapterConfig>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [isInspirationModalOpen, setIsInspirationModalOpen] = useState(false);
-  const [inspirations, setInspirations] = useState<Inspiration[]>([]);
-
   const [analysis, setAnalysis] = useState<BlueprintAnalysis | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
@@ -166,18 +161,6 @@ function HomeComponent() {
   }, [searchParams, novels]);
 
 
-  const fetchInspirations = () => {
-    fetch("http://localhost:8000/api/v1/workspace/inspirations")
-      .then((res) => res.json())
-      .then((data: Inspiration[]) => {
-        setInspirations(data.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
-      })
-      .catch((err) => {
-        console.error("Failed to fetch inspirations:", err);
-        setInspirations([]);
-      });
-  };
-
   const fetchNovels = () => {
     setIsLoadingNovels(true);
     // 临时使用简单的API端点
@@ -195,7 +178,7 @@ function HomeComponent() {
       });
   };
 
-  const handleNavigate = (view: 'home' | 'works' | 'inspirations') => {
+  const handleNavigate = (view: 'home' | 'works') => {
     const newPath = view === 'home' ? '/' : `/?view=${view}`;
     router.push(newPath);
     // State will be updated by the useEffect listening to searchParams
@@ -297,40 +280,10 @@ function HomeComponent() {
     }
   };
 
-  const handleInspirationSubmit = async (idea: string) => {
-    setIsSubmitting(true);
-    try {
-      const response = await fetch('http://localhost:8000/api/v1/workspace/generate-inspiration', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idea }),
-      });
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.detail || 'Failed to generate inspiration.');
-      }
-      const newInspiration = await response.json();
-      setInspirations([newInspiration, ...inspirations]);
-      setIsInspirationModalOpen(false);
-      // Navigate to the inspirations view
-      router.push('/?view=inspirations');
-
-    } catch (error) {
-      console.error(error);
-      alert(error instanceof Error ? error.message : 'An unknown error occurred.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const handleAutoNovelComplete = (novelId: number) => {
     // Navigate to the completed novel
     router.push(`/?view=editor&novelId=${novelId}`);
     fetchNovels(); // Refresh the novels list
-  };
-
-  const handleOpenInspirationModal = () => {
-    setIsInspirationModalOpen(true);
   };
 
   const handleOpenCreateChapterModal = (arcId: number) => {
@@ -588,13 +541,6 @@ function HomeComponent() {
         />
       );
     }
-
-    if (mainView === 'inspirations') {
-        return <InspirationLibraryView 
-          inspirations={inspirations} 
-          onGenerateInspiration={() => setIsInspirationModalOpen(true)} 
-        />;
-    }
     
     if (mainView === 'editor') {
         if (isAnalyzing || !activeNovel) return <main className="flex-1 p-8 flex justify-center items-center"><p className="text-gray-500">{isAnalyzing ? '正在分析小说...' : '返回作品列表...'}</p></main>;
@@ -643,12 +589,6 @@ function HomeComponent() {
         onSubmit={handleConfigModalSubmit}
         initialConfig={initialModalConfig}
         isRegenerating={modalContext.type === 'regenerate'}
-        isSubmitting={isSubmitting}
-      />
-      <InspirationModal
-        isOpen={isInspirationModalOpen}
-        onClose={() => setIsInspirationModalOpen(false)}
-        onSubmit={handleInspirationSubmit}
         isSubmitting={isSubmitting}
       />
       <LoadingModal 
