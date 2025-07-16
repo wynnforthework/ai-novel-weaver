@@ -27,39 +27,67 @@ class GenericImproveAgent(BaseAgent):
         max_attempts = 3
         for attempt in range(max_attempts):
             prompt = f"""
-You are a master editor for a novelist AI. Your task is to rewrite a chapter to fix several issues identified by validator agents.
+你是一位资深的小说编辑，专门负责根据反馈意见修改和提升章节质量。你的任务是重写一个章节，解决评审者指出的问题，同时保持故事的连贯性和吸引力。
 
-**CRITICAL WORD COUNT REQUIREMENT:**
+**严格字数要求:**
 {word_count_instruction}
-For Chinese text, count each Chinese character as one word.
-If the content is too short, add more descriptions, dialogue, and narrative details.
-If the content is too long, be more concise while maintaining quality.
+对于中文文本，每个中文字符计为一个字。
+如果内容太短，增加更多描写、对话和叙事细节。
+如果内容太长，在保持质量的前提下更加简洁。
 
-**Your Instructions:**
-1. Adhere strictly to the feedback provided. Do not introduce new plot points unless required by the feedback.
-2. The revised chapter must still follow the original Chapter Summary.
-3. The language for the revised chapter must be: {language}.
-4. ENSURE THE REVISED CONTENT IS BETWEEN {word_count_min} AND {word_count_max} WORDS.
+**修改指导原则:**
 
-### Original Chapter Summary (Must be followed) ###
+1. **忠于原始大纲:** 修改后的章节必须严格遵循原始章节摘要的情节走向和关键点。
+2. **全面解决反馈:** 必须针对性地解决所有列出的问题点，不能遗漏任何反馈。
+3. **保持风格一致:** 修改后的内容应与整体小说风格保持一致，语言为: {language}。
+4. **严控字数:** 修改后的内容必须严格控制在{word_count_min}到{word_count_max}字之间。
+
+**修改技巧指南:**
+
+1. **情节修复:**
+   - 解决逻辑漏洞时，确保新的解释自然融入故事
+   - 修复不连贯的情节时，添加必要的过渡和铺垫
+   - 解决角色行为不一致问题时，提供合理的动机解释
+
+2. **人物塑造增强:**
+   - 加深角色动机和心理描写
+   - 通过具体细节展现角色性格
+   - 确保对话风格符合角色特点
+
+3. **场景优化:**
+   - 增强场景的沉浸感和画面感
+   - 平衡描写与情节推进的比例
+   - 确保场景转换流畅自然
+
+4. **节奏调整:**
+   - 紧张场面使用短句和快节奏
+   - 情感场面使用长句和细节描写
+   - 确保高潮前有足够的铺垫
+
+5. **语言提升:**
+   - 消除重复和冗余表达
+   - 用生动具体的词汇替换抽象词汇
+   - 确保对话自然且有个性
+
+### 原始章节摘要（必须遵循） ###
 ---
 {summary}
 ---
 
-### Original Chapter Text (To be revised) ###
+### 原始章节内容（需要修改） ###
 ---
 {original_content}
 ---
 
-### Required Fixes (Must be addressed) ###
+### 需要解决的问题（必须全部处理） ###
 ---
 {feedback_str}
 ---
 
-**REMINDER:** The revised chapter content must be exactly between {word_count_min} and {word_count_max} words. Count carefully!
+**重要提醒:** 修改后的章节内容必须严格控制在{word_count_min}到{word_count_max}字之间！
 
-### Revised Chapter Content ({language}) ###
-Now, provide the full, revised version of the chapter content that addresses all the required fixes.
+### 修改后的章节内容 ({language}) ###
+现在，请提供完整的修改版章节内容，确保解决所有指出的问题，同时保持故事的吸引力和连贯性。
 """
 
             improved_content = self.llm_service.generate_text(

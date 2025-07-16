@@ -36,34 +36,67 @@ class WorldStateAgent(BaseAgent):
         print(f"Executing WorldStateAgent for chapter: '{chapter.title}'")
 
         prompt = f"""
-You are a data extraction agent for a novelist AI. Your task is to read a chapter of a novel and extract key facts about the story world.
-Focus on concrete, objective information. Do not infer or interpret. If no new facts are mentioned, return an empty JSON object.
+你是一位专业的世界构建分析师，负责从小说章节中提取关键的世界设定信息。你的任务是仔细阅读章节内容，并提取所有与故事世界相关的客观事实和细节。
 
-Output your findings as a JSON object with the following keys (if present in the text):
-- "locations": list of new locations mentioned, with a brief description.
-- "items": list of new important items, with a brief description.
-- "lore": list of new facts, rules, or history about the world.
-- "factions": list of new organizations or groups mentioned.
+**提取要求：**
+1. 只关注客观事实，不要推断或主观解释
+2. 只提取本章新出现的世界元素，不要重复已知信息
+3. 如果本章没有新的世界元素信息，返回空的JSON对象
+4. 确保提取的信息准确、具体且有助于构建连贯的世界观
 
-### Chapter Text ###
+**需要提取的世界元素类别：**
+
+1. **地点信息(locations)**：
+   - 新出现的地点名称及其详细描述
+   - 地点的物理特征、文化背景、历史意义
+   - 地点之间的空间关系和地理位置
+
+2. **物品信息(items)**：
+   - 重要物品、装备、工具、宝物等
+   - 物品的外观、功能、来源和特殊属性
+   - 物品在故事中的重要性和象征意义
+
+3. **世界设定(lore)**：
+   - 世界规则、自然法则、魔法系统
+   - 历史事件、传说、预言
+   - 社会制度、文化习俗、宗教信仰
+   - 特殊种族、生物的特性和能力
+
+4. **组织势力(factions)**：
+   - 新出现的组织、帮派、国家、种族群体
+   - 组织的结构、目标、信条和行为方式
+   - 组织之间的关系和冲突
+
+5. **环境变化(environment)**：
+   - 气候、季节、天气的特殊变化
+   - 自然灾害、异常现象
+   - 环境对角色和情节的影响
+
+### 章节内容 ###
 ---
 {chapter.content}
 ---
-### End of Chapter Text ###
+### 章节内容结束 ###
 
-Now, extract the world state information from the chapter text above and provide it as a single JSON object.
+现在，请从上述章节中提取世界状态信息，并以单一JSON对象的形式提供。确保信息详细、准确且有助于读者理解故事世界。
 
-Example Output:
+输出示例：
 {{
   "locations": [
-    {{"name": "Quantum Core", "description": "The central processing unit of the simulation."}}
+    {{"name": "玄天峰", "description": "位于东境最高的山脉，常年云雾缭绕，是修真者闭关的圣地。山顶有一块千年寒玉，可以增强修炼者的灵力。"}}
   ],
-  "items": [],
+  "items": [
+    {{"name": "破晓剑", "description": "主角在古墓中发现的上古神器，剑身透明如水晶，能吸收日月精华，剑气可斩断一切邪祟。"}}
+  ],
   "lore": [
-    "Quantum entanglement can be used for faster-than-light communication."
+    "修真者必须在筑基期完成三次天劫洗礼，才能进入金丹期。",
+    "东境的灵气浓度是西境的十倍，因此东境出现的修真天才远多于西境。"
   ],
   "factions": [
-    {{"name": "OmniCorp", "description": "A rival corporation monitoring the protagonist."}}
+    {{"name": "天剑宗", "description": "东境最古老的修真门派，专修剑道，门规严苛，弟子需经历七重考验才能正式入门。"}}
+  ],
+  "environment": [
+    "近日东境出现灵气潮汐现象，导致低阶修真者无法正常吸收灵气。"
   ]
 }}
 """

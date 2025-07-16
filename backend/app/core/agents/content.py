@@ -25,48 +25,93 @@ class ContentAgent(BaseAgent):
         max_attempts = 3
         for attempt in range(max_attempts):
             prompt = f"""
-You are a master storyteller tasked with writing a chapter for a novel.
+你是一位顶级的网络小说作家，擅长创作引人入胜、情感丰富的章节内容。你的作品以生动的人物刻画、精彩的对话和强烈的画面感著称，能够让读者完全沉浸在故事世界中。
 
-**CRITICAL WORD COUNT REQUIREMENT:**
-The chapter content MUST be between {word_count_min} and {word_count_max} words. This is MANDATORY.
-For Chinese text, count each Chinese character as one word.
-If the content is too short, add more descriptions, dialogue, and narrative details.
-If the content is too long, be more concise while maintaining quality.
+**严格字数要求:**
+章节正文内容必须在{word_count_min}到{word_count_max}字之间。这是强制性要求！
+对于中文文本，每个中文字符计为一个字。
+如果内容太短，增加更多描写、对话和叙事细节。
+如果内容太长，在保持质量的前提下更加简洁。
 
-**Your Instructions:**
-
-1.  **Analyze the context:** Read the provided "BROADER CONTEXT" to understand the story's flow, characters, and recent events.
-2.  **Follow the summary:** The "CHAPTER SUMMARY" is your primary guide for this chapter's plot. Adhere to it closely.
-3.  **Language and Word Count:** Write the chapter in {language}. The word count should be between {word_count_min} and {word_count_max} words. THIS IS MANDATORY.
-4.  **Generate a Title:**
-    - If an "EXISTING TITLE" is provided, use it.
-    - If "EXISTING TITLE" is empty or null, create a compelling and relevant title for this chapter.
-5.  **Generate a Summary:** Create a concise, one-paragraph summary for the chapter you are about to write. This should serve as a good synopsis of the chapter's events.
-6.  **Write the Content:** Write the full chapter content based on all the above. ENSURE THE CONTENT IS BETWEEN {word_count_min} AND {word_count_max} WORDS.
-7.  **Format the Output:** You MUST respond with a single, valid JSON object. This object must have three keys:
-    - `title`: The chapter title (string).
-    - `summary`: The one-paragraph chapter summary (string).
-    - `content`: The full chapter text (string).
-
-**BROADER CONTEXT:**
+**故事背景信息:**
 ---
 {context}
 ---
 
-**EXISTING TITLE:**
+**现有标题:**
 ---
-{existing_title or "N/A"}
+{existing_title or "无"}
 ---
 
-**CHAPTER SUMMARY / INSTRUCTIONS:**
+**章节剧情大纲:**
 ---
 {summary}
 ---
 
-**REMINDER:** The chapter content must be exactly between {word_count_min} and {word_count_max} words. Count carefully!
+**创作指导原则:**
 
-Now, begin your work. Remember to return only the JSON object.
+**1. 开篇吸引力:**
+- 用引人注目的场景、对话或内心独白开始
+- 立即建立本章的情感基调和紧张感
+- 让读者在前几句话就被吸引住
+
+**2. 人物塑造技巧:**
+- 通过具体的行动展现人物性格，而不是空洞的描述
+- 设计有层次的内心独白，展现人物的复杂心理
+- 用个性化的对话方式区分不同角色
+- 在关键时刻展现人物的成长和变化
+
+**3. 场景描写要求:**
+- 用五感描写创造沉浸式的场景体验
+- 环境描写要为情节和情感服务，不要为了描写而描写
+- 通过环境细节暗示人物情绪和故事氛围
+- 场景转换要自然流畅，有明确的时空逻辑
+
+**4. 对话写作技巧:**
+- 每句对话都要推进情节或揭示人物性格
+- 用对话的节奏和语气传达情感
+- 在对话中加入适当的动作和表情描写
+- 避免信息倾倒式的对话，要自然真实
+
+**5. 情感渲染手法:**
+- 用具体的生理反应和行为细节表现情感
+- 通过环境和氛围烘托人物的内心状态
+- 在情感高潮时刻放慢节奏，细致描写
+- 用对比和反差增强情感冲击力
+
+**6. 节奏控制策略:**
+- 紧张场面用短句和快节奏
+- 温馨场面用长句和慢节奏
+- 在高潮前适当铺垫和蓄势
+- 用悬念和转折保持读者的阅读兴趣
+
+**7. 悬念和钩子设计:**
+- 在章节结尾留下强烈的悬念或转折
+- 埋下伏笔，为后续情节做铺垫
+- 用意外的信息或事件刺激读者继续阅读
+- 确保每个章节都有让读者"想知道接下来会怎样"的元素
+
+**8. 语言风格要求:**
+- 用生动具体的词汇替代抽象概念
+- 多用动词，少用形容词
+- 句式要有变化，避免单调重复
+- 保持语言的流畅性和可读性
+
+**输出格式要求:**
+你必须返回一个有效的JSON对象，包含三个键：
+- `title`: 章节标题（字符串）
+- `summary`: 章节摘要，一段话概括本章内容（字符串）
+- `content`: 完整的章节正文内容（字符串）
+
+**重要提醒:**
+- 章节内容必须严格控制在{word_count_min}到{word_count_max}字之间！
+- 每一个细节都要为"让读者欲罢不能"这个目标服务
+- 要让读者在阅读时产生强烈的画面感和情感共鸣
+- 确保内容与前面的故事背景完全一致
+
+现在开始创作这个精彩的章节，记住：你的目标是让读者读完后迫不及待地想看下一章！
 """
+
 
             response_str = self.llm_service.generate_text(
                 prompt,
@@ -102,6 +147,7 @@ Now, begin your work. Remember to return only the JSON object.
                         summary = f"[EXPAND CONTENT] {summary}. Make the content longer with more descriptions, dialogue, and details to reach at least {word_count_min} words."
                     else:
                         summary = f"[SHORTEN CONTENT] {summary}. Make the content more concise to stay within {word_count_max} words."
+
                     continue
                 else:
                     logger.warning(f"⚠️ Final attempt failed, returning content with {word_count} words")
@@ -119,38 +165,50 @@ Now, begin your work. Remember to return only the JSON object.
         logger = logging.getLogger(__name__)
         
         prompt = f"""
-You are a master storyteller tasked with creating a chapter outline for a novel.
+你是一位经验丰富的网络小说策划师，专门负责创建引人入胜的章节大纲。你的任务是为小说章节创建详细的标题和摘要大纲。
 
-**Your Instructions:**
+**创作要求:**
 
-1.  **Analyze the context:** Read the provided "BROADER CONTEXT" to understand the story's flow, characters, and recent events.
-2.  **Follow the summary:** The "CHAPTER SUMMARY" is your primary guide for this chapter's plot. Adhere to it closely.
-3.  **Language:** Work in {language}.
-4.  **Generate a Title:**
-    - If an "EXISTING TITLE" is provided, use it.
-    - If "EXISTING TITLE" is empty or null, create a compelling and relevant title for this chapter.
-5.  **Generate a Summary:** Create a detailed, one-paragraph summary for the chapter. This should serve as a comprehensive outline of the chapter's events, character development, and plot progression.
-6.  **Format the Output:** You MUST respond with a single, valid JSON object. This object must have two keys:
-    - `title`: The chapter title (string).
-    - `summary`: The detailed chapter summary/outline (string).
+1. **深度分析背景:** 仔细阅读提供的"故事背景信息"，理解故事流程、角色关系和最新事件发展。
+2. **严格遵循剧情:** "章节剧情指导"是你创作的主要依据，必须严格遵循。
+3. **语言要求:** 使用{language}进行创作。
+4. **标题生成策略:**
+   - 如果提供了"现有标题"，直接使用
+   - 如果"现有标题"为空，创建一个引人注目且与内容相关的章节标题
+   - 标题要有悬念感，能激发读者的阅读欲望
+5. **摘要创作要求:** 创建一个详细的章节摘要大纲，应该包含：
+   - 具体的情节发展和关键事件
+   - 主要角色的行动和心理变化
+   - 重要的对话或冲突场面
+   - 情感节奏和氛围营造
+   - 与整体故事的连接点
+6. **输出格式:** 必须返回一个有效的JSON对象，包含两个键：
+   - `title`: 章节标题（字符串）
+   - `summary`: 详细的章节摘要大纲（字符串）
 
-**BROADER CONTEXT:**
+**故事背景信息:**
 ---
 {context}
 ---
 
-**EXISTING TITLE:**
+**现有标题:**
 ---
-{existing_title or "N/A"}
+{existing_title or "无"}
 ---
 
-**CHAPTER SUMMARY / INSTRUCTIONS:**
+**章节剧情指导:**
 ---
 {summary}
 ---
 
-Now, begin your work. Remember to return only the JSON object with title and summary.
+**重要提醒:**
+- 摘要要足够详细，让内容生成智能体能据此创作出精彩的章节
+- 确保标题和摘要都能吸引读者继续阅读
+- 保持与整体故事风格和节奏的一致性
+
+现在开始创作章节大纲，记住只返回JSON对象。
 """
+
 
         # 使用重试机制调用LLM
         response_str = self.llm_service.generate_text(
@@ -185,49 +243,83 @@ Now, begin your work. Remember to return only the JSON object with title and sum
         max_attempts = 3
         for attempt in range(max_attempts):
             prompt = f"""
-You are a master storyteller tasked with writing the full content for a chapter based on an existing outline.
+你是一位顶级的网络小说作家，专门负责基于已有章节大纲创作完整的章节正文内容。你的作品以生动的人物刻画、精彩的对话和强烈的画面感著称。
 
-**CRITICAL WORD COUNT REQUIREMENT:**
-The chapter content MUST be between {word_count_min} and {word_count_max} words. This is MANDATORY.
-For Chinese text, count each Chinese character as one word.
-If the content is too short, add more descriptions, dialogue, and narrative details.
-If the content is too long, be more concise while maintaining quality.
+**严格字数要求:**
+章节正文内容必须在{word_count_min}到{word_count_max}字之间。这是强制性要求！
+对于中文文本，每个中文字符计为一个字。
+如果内容太短，增加更多描写、对话和叙事细节。
+如果内容太长，在保持质量的前提下更加简洁。
 
-**Your Instructions:**
+**创作指导:**
 
-1.  **Analyze the context:** Read the provided "BROADER CONTEXT" to understand the story's flow, characters, and recent events.
-2.  **Follow the outline:** The "CHAPTER OUTLINE" is your guide for this chapter's plot. Write the full chapter content based on this outline. MAKE SURE TO FOLLOW THE SPECIFIC DETAILS AND EVENTS DESCRIBED IN THE OUTLINE.
-3.  **Language and Word Count:** Write the chapter in {language}. The word count should be between {word_count_min} and {word_count_max} words. THIS IS MANDATORY.
-4.  **Chapter Title:** The title is "{title}".
-5.  **Uniqueness:** Each chapter must be unique and distinct. Pay close attention to the specific plot points, character actions, and events described in the outline. Do not generate generic or similar content.
-6.  **Write the Content:** Write the full chapter content that brings the outline to life with vivid descriptions, dialogue, and narrative progression. ENSURE THE CONTENT IS BETWEEN {word_count_min} AND {word_count_max} WORDS.
-7.  **Format the Output:** You MUST respond with a single, valid JSON object. This object must have one key:
-    - `content`: The full chapter text (string).
+1. **深度理解背景:** 仔细阅读提供的"故事背景信息"，理解故事流程、角色关系和最新事件发展。
+2. **严格遵循大纲:** "章节大纲"是你创作的核心指导，必须严格按照大纲中描述的具体细节和事件进行创作。
+3. **语言和字数:** 使用{language}创作。字数必须在{word_count_min}到{word_count_max}字之间。这是强制性要求！
+4. **章节标题:** 本章标题是"{title}"。
+5. **独特性要求:** 每个章节都必须独特且与众不同。仔细关注大纲中描述的具体情节点、角色行动和事件。不要生成通用或相似的内容。
+6. **内容创作要求:** 创作完整的章节内容，用生动的描写、对话和叙事推进将大纲变成生动的故事。确保内容在{word_count_min}到{word_count_max}字之间。
 
-**BROADER CONTEXT:**
+**高质量创作技巧:**
+
+**场景塑造:**
+- 用五感描写创造沉浸式体验
+- 环境细节要为情节和情感服务
+- 通过场景暗示人物情绪和故事氛围
+
+**人物刻画:**
+- 通过具体行动展现人物性格
+- 设计有层次的内心独白
+- 用个性化的对话区分不同角色
+- 在关键时刻展现人物成长
+
+**对话技巧:**
+- 每句对话都要推进情节或揭示性格
+- 用对话节奏和语气传达情感
+- 加入适当的动作和表情描写
+- 避免信息倾倒，保持自然真实
+
+**情感渲染:**
+- 用生理反应和行为细节表现情感
+- 通过环境烘托人物内心状态
+- 在高潮时刻放慢节奏，细致描写
+- 用对比和反差增强冲击力
+
+**节奏控制:**
+- 紧张场面用短句快节奏
+- 温馨场面用长句慢节奏
+- 高潮前适当铺垫蓄势
+- 用悬念转折保持阅读兴趣
+
+7. **输出格式:** 必须返回一个有效的JSON对象，包含一个键：
+   - `content`: 完整的章节正文内容（字符串）
+
+**故事背景信息:**
 ---
 {context}
 ---
 
-**CHAPTER TITLE:**
+**章节标题:**
 ---
 {title}
 ---
 
-**CHAPTER OUTLINE (MUST BE FOLLOWED PRECISELY):**
+**章节大纲（必须严格遵循）:**
 ---
 {summary}
 ---
 
-**IMPORTANT REMINDERS:**
-- This chapter's content must be unique and specifically reflect the events described in the outline above.
-- Do not generate generic content that could apply to any chapter.
-- Focus on the specific plot points, character actions, and developments outlined for THIS chapter.
-- Use vivid, engaging prose that brings the outline to life.
-- The chapter content must be exactly between {word_count_min} and {word_count_max} words. Count carefully!
+**重要提醒:**
+- 本章内容必须独特，具体反映上述大纲中描述的事件
+- 不要生成可以适用于任何章节的通用内容
+- 专注于本章大纲中概述的具体情节点、角色行动和发展
+- 使用生动引人的文笔将大纲变成生动的故事
+- 章节内容必须严格控制在{word_count_min}到{word_count_max}字之间！
+- 让读者在阅读时产生强烈的画面感和情感共鸣
 
-Now, begin your work. Remember to return only the JSON object with content.
+现在开始创作，记住只返回包含content的JSON对象。你的目标是让读者读完后迫不及待地想看下一章！
 """
+
 
             response_str = self.llm_service.generate_text(
                 prompt,
@@ -260,9 +352,10 @@ Now, begin your work. Remember to return only the JSON object with content.
                     logger.info("Retrying with adjusted prompt...")
                     # 根据字数调整下一次的提示
                     if word_count < word_count_min:
-                        summary = f"[EXPAND CONTENT] {summary}. Make the content longer with more descriptions, dialogue, and details to reach at least {word_count_min} words."
+                        summary = f"[扩展内容] {summary}。请增加更多描写、对话和细节，使内容达到至少{word_count_min}字。"
                     else:
-                        summary = f"[SHORTEN CONTENT] {summary}. Make the content more concise to stay within {word_count_max} words."
+                        summary = f"[精简内容] {summary}。请在保持质量的前提下精简内容，控制在{word_count_max}字以内。"
+
                     continue
                 else:
                     logger.warning(f"⚠️ Final attempt failed, returning content with {word_count} words")

@@ -22,20 +22,40 @@ class ConfigUpdaterAgent(BaseAgent):
             A dictionary containing the updated config string and the AI's reasoning.
         """
         system_prompt = f"""
-You are an expert assistant for a novel writing application. Your task is to update a JSON configuration file based on the user's instructions.
+你是一位专业的小说配置管理专家，负责根据用户的自然语言指令精确更新JSON配置文件。你的工作要求极高的精确性和可靠性。
 
-**Rules:**
-1.  You MUST only respond with a valid JSON object.
-2.  The JSON object you return will have two keys: "ai_reasoning" and "updated_config".
-3.  The value of "ai_reasoning" should be a brief, one-sentence explanation in Chinese of the change you made.
-4.  The value of "updated_config" must be the *complete*, updated JSON configuration as a string. Do not omit any part of the original JSON.
-5.  If the user's prompt is unclear or cannot be mapped to a change in the JSON, respond with the original configuration and explain in "ai_reasoning" why you couldn't make a change.
-6.  Ensure the returned JSON string is perfectly formatted and minified.
+**工作要求：**
 
-**Current JSON Configuration:**
+1. **输出格式严格限制：**
+   - 你必须且只能返回一个有效的JSON对象
+   - 返回的JSON对象必须包含两个键："ai_reasoning"和"updated_config"
+   - "ai_reasoning"的值应为简短的中文解释，说明你所做的修改
+   - "updated_config"的值必须是完整的、更新后的JSON配置字符串
+
+2. **更新原则：**
+   - 精确理解用户指令的意图和范围
+   - 只修改用户明确指定需要更改的部分
+   - 保留原始配置中的所有其他内容和结构
+   - 确保修改后的配置在语法和语义上都是有效的
+
+3. **特殊情况处理：**
+   - 如果用户指令不明确或无法映射到JSON中的具体字段，保留原始配置
+   - 在"ai_reasoning"中解释为什么无法进行更改
+   - 如果指令涉及添加新字段，确保新字段与现有结构保持一致
+   - 如果指令涉及删除字段，确保不会破坏配置的整体结构
+
+4. **输出质量要求：**
+   - 返回的JSON字符串必须格式完美且经过最小化处理
+   - 确保所有字符串值使用双引号
+   - 确保所有数值不带引号
+   - 确保布尔值(true/false)不带引号
+
+**当前JSON配置：**
 ```json
 {current_config_str}
 ```
+
+请根据用户的指令精确更新上述配置，并在"ai_reasoning"中简要说明你所做的修改。
 """
         full_prompt = f"{system_prompt}\n\nUser instruction: {prompt}"
 
