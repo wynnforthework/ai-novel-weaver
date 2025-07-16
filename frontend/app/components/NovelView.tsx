@@ -32,7 +32,6 @@ export interface Novel {
   config: {
     language: string;
     word_count_min: number;
-    word_count_max: number;
   };
   volumes: Volume[];
 }
@@ -123,7 +122,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
   // 检查结构完整性的通用函数 - 修改为返回布尔值
   const checkStructureBeforeAction = async (actionName: string, actionCallback?: () => void): Promise<boolean> => {
     try {
-      const response = await fetch(`/api/v1/structure/novels/${novel.id}/auto-generation-readiness`);
+      const response = await fetch(`http://localhost:8000/api/v1/structure/novels/${novel.id}/auto-generation-readiness`);
       if (!response.ok) {
         throw new Error('Failed to check structure readiness');
       }
@@ -164,7 +163,6 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
             title: '',
             summary: '',
             word_count_min: 300,
-            word_count_max: 1000
           }),
         });
 
@@ -194,10 +192,11 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({
-            word_count_min: 300,
-            word_count_max: 1000
-          }),
+                  body: JSON.stringify({
+          summary: '',  // 使用现有的章节摘要
+          word_count_min: 300,
+          language: 'Chinese'
+        }),
         });
 
         if (!response.ok) {
@@ -236,7 +235,6 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
           title: '',
           summary: '',
           word_count_min: 300,
-          word_count_max: 1000
         }),
       });
 
@@ -270,8 +268,9 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
+          summary: '',  // 使用现有的章节摘要
           word_count_min: 300,
-          word_count_max: 1000
+          language: 'Chinese'
         }),
       });
 

@@ -1,49 +1,30 @@
-from sqlalchemy.orm import Session, joinedload
+import uuid
+from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
-from ..db.models import novel as models
-from ..schemas import novel as schemas
+from .. import schemas
+from ..db import models
+from ..core.config_manager import get_config_manager
+
+# 获取配置管理器
+_config_manager = get_config_manager()
 
 def get_novel(db: Session, novel_id: int):
-    return db.query(models.Novel).options(
-        joinedload(models.Novel.volumes)
-        .joinedload(models.Volume.arcs)
-        .joinedload(models.Arc.chapters)
-    ).filter(models.Novel.id == novel_id).first()
+    return db.query(models.Novel).filter(models.Novel.id == novel_id).first()
 
 def get_novels(db: Session, skip: int = 0, limit: int = 100):
-    try:
-        # First, get all novels
-        novels = db.query(models.Novel).order_by(models.Novel.id).offset(skip).limit(limit).all()
-        
-        # For each novel, manually load volumes, arcs, and chapters
-        for novel in novels:
-            # Load volumes
-            novel.volumes = db.query(models.Volume).filter(models.Volume.novel_id == novel.id).all()
-            for volume in novel.volumes:
-                # Load arcs for each volume
-                volume.arcs = db.query(models.Arc).filter(models.Arc.volume_id == volume.id).all()
-                for arc in volume.arcs:
-                    # Load chapters for each arc
-                    arc.chapters = db.query(models.Chapter).filter(models.Chapter.arc_id == arc.id).all()
-        
-        return novels
-    except Exception as e:
-        print(f"Error in get_novels: {e}")
-        import traceback
-        traceback.print_exc()
-        raise
+    return db.query(models.Novel).offset(skip).limit(limit).all()
+
+def get_novel_by_title(db: Session, title: str):
+    return db.query(models.Novel).filter(models.Novel.title == title).first()
+
+def get_novel_by_id(db: Session, novel_id: int):
+    return db.query(models.Novel).filter(models.Novel.id == novel_id).first()
 
 def create_novel(db: Session, novel: schemas.NovelCreate):
     novel_data = novel.model_dump(exclude_unset=True)
     
-    # 确保配置包含所有必需的默认值
-    default_config = {
-        "language": "Chinese",
-        "word_count_min": 2000,
-        "word_count_max": 4000,
-        "target_word_count": 1000000,
-        "chapters_per_arc": 10
-    }
+    # 使用集中化配置管理器的默认配置
+    default_config = _config_manager.get_default_novel_config()
     
     # 合并提供的配置和默认配置
     final_config = {**default_config, **novel_data.get('config', {})}
@@ -84,8 +65,7 @@ def delete_novel(db: Session, novel_id: int):
     if db_novel:
         db.delete(db_novel)
         db.commit()
-        return novel_id
-    return None
+    return db_novel
 
 def get_or_create_novel(db: Session, novel_id: int = 1) -> models.Novel:
     """
@@ -100,4 +80,19 @@ def get_or_create_novel(db: Session, novel_id: int = 1) -> models.Novel:
             high_level_concept="A sci-fi thriller about a sentient AI that escapes into the quantum realm.",
         )
         db_novel = create_novel(db, novel=default_novel_schema)
-    return db_novel 
+    return db_novel
+
+def get_novel_with_details(db: Session, novel_id: int):
+    """
+    获取小说及其所有详细信息（卷、情节段、章节）
+    """
+    from sqlalchemy.orm import joinedload
+    
+    return db.query(models.Novel)\
+        .options(
+            joinedload(models.Novel.volumes)
+            .joinedload(models.Volume.arcs)
+            .joinedload(models.Arc.chapters)
+        )\
+        .filter(models.Novel.id == novel_id)\
+        .first() 

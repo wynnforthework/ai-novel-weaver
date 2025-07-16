@@ -1,9 +1,9 @@
 {
-  "creative_writing": "google/gemini-2.5-pro-exp-03-25",
-  "plot_development": "google/gemini-2.5-pro-exp-03-25",
-  "character_development": "google/gemini-2.5-pro-exp-03-25",
-  "dialogue": "google/gemini-2.5-pro-exp-03-25",
-  "world_building": "google/gemini-2.5-pro-exp-03-25",
-  "editing": "google/gemini-2.5-pro-exp-03-25",
-  "analysis": "google/gemini-2.5-pro-exp-03-25"
+  "creative_writing": "google/gemini-2.0-flash-exp:free",
+  "plot_development": "google/gemini-2.0-flash-exp:free",
+  "character_development": "google/gemini-2.0-flash-exp:free",
+  "dialogue": "google/gemini-2.0-flash-exp:free",
+  "world_building": "google/gemini-2.0-flash-exp:free",
+  "editing": "google/gemini-2.0-flash-exp:free",
+  "analysis": "google/gemini-2.0-flash-exp:free"
 }

@@ -32,7 +32,6 @@ interface Novel {
   config: {
     language: string;
     word_count_min: number;
-    word_count_max: number;
     target_word_count?: number;
     chapters_per_arc?: number;
     main_plot?: string;
@@ -152,18 +151,6 @@ function ConfigEditModal({ isOpen, onClose, config, onSave }: ConfigEditModalPro
                 type="number"
                 value={editedConfig.word_count_min}
                 onChange={(e) => setEditedConfig({...editedConfig, word_count_min: parseInt(e.target.value)})}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                每章最多字数
-              </label>
-              <input
-                type="number"
-                value={editedConfig.word_count_max}
-                onChange={(e) => setEditedConfig({...editedConfig, word_count_max: parseInt(e.target.value)})}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
@@ -429,7 +416,6 @@ export default function QualityScoreView({ novelId, novelTitle, onBack }: Qualit
         body: JSON.stringify({
           target_word_count: config.target_word_count,
           word_count_min: config.word_count_min,
-          word_count_max: config.word_count_max,
           language: config.language,
           chapters_per_arc: config.chapters_per_arc,
         }),
@@ -658,7 +644,7 @@ export default function QualityScoreView({ novelId, novelTitle, onBack }: Qualit
                   <h3 className="font-medium text-gray-900 mb-2">创作配置</h3>
                   <div className="space-y-1 text-sm">
                     <p><span className="text-gray-500">目标字数:</span> {structureOverview.config.target_word_count?.toLocaleString() || '未设置'}</p>
-                    <p><span className="text-gray-500">每章字数:</span> {structureOverview.config.word_count_min} - {structureOverview.config.word_count_max}</p>
+                    <p><span className="text-gray-500">每章字数:</span> {structureOverview.config.word_count_min}</p>
                     <p><span className="text-gray-500">每段章节数:</span> {structureOverview.config.chapters_per_arc || 5}</p>
                     <p><span className="text-gray-500">语言:</span> {structureOverview.config.language}</p>
                   </div>

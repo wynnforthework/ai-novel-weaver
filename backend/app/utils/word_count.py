@@ -99,4 +99,11 @@ def format_word_count_feedback(word_count: int, min_words: int, max_words: int) 
     elif word_count > max_words:
         return f"内容太长，当前有 {word_count} 字，需要控制在 {max_words} 字以内。请精简内容，保持核心情节。"
     else:
-        return f"字数符合要求（{word_count} 字）" 
+        return f"字数符合要求（{word_count} 字）"
+
+# Alias for backward compatibility
+def count_words(text: str) -> int:
+    """
+    统计文本字数（兼容性函数）
+    """
+    return count_chinese_words(text) 

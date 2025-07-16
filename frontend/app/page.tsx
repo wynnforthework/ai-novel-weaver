@@ -1,34 +1,49 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Header from './components/Header';
-import NewNovelModal from './components/NewNovelModal';
-import NovelView, { Novel } from './components/NovelView';
-import ChapterView from './components/ChapterView';
-import ChapterConfigModal, { ChapterConfig, ChapterBulkCreateConfig } from './components/ChapterConfigModal';
-import InspirationModal from './components/InspirationModal';
-import BlueprintView, { BlueprintAnalysis } from './components/BlueprintView';
-import QualityScoreView from './components/QualityScoreView';
-import MyWorksView from './components/MyWorksView';
-import InspirationLibraryView, { Inspiration } from './components/InspirationLibraryView';
 import HomeView from './components/HomeView';
-import LoadingModal from './components/LoadingModal';
+import MyWorksView from './components/MyWorksView';
+import NovelView from './components/NovelView';
+import InspirationLibraryView from './components/InspirationLibraryView';
+import BlueprintView from './components/BlueprintView';
+import QualityScoreView from './components/QualityScoreView';
+import PipelineStatus from './components/PipelineStatus';
+import ChapterView from './components/ChapterView';
+import { Novel, Volume, Arc, Chapter } from './components/NovelView';
 import AutoNovelModal from './components/AutoNovelModal';
 
-type MainView = 'home' | 'works' | 'inspirations' | 'editor';
-
-interface ChatMessage {
+type ChatMessage = {
   user: string;
   ai: string;
-}
+};
+
+type MainView = 'home' | 'works' | 'novel' | 'library' | 'chapter' | 'blueprint' | 'editor' | 'pipeline';
+
+type ChapterConfig = {
+  title?: string;
+  summary?: string;
+  word_count_min?: number;
+};
+
+type Inspiration = {
+  id: number;
+  title: string;
+  content: string;
+};
+
+type BlueprintAnalysis = {
+  // Add properties as needed
+  [key: string]: any;
+};
 
 const defaultConfig = {
   "novel_config": {
     "basic_settings": {
       "title": "示例小说标题",
       "total_word_count": 1200000,
-      "chapter_word_count": 1500,
+      "chapter_word_count": 3000,  // 使用配置管理器中的默认值
       "writing_style": "奇幻冒险",
       "narrative_perspective": "第一人称",
       "central_theme": "探索未知的旅程"
@@ -109,150 +124,105 @@ function HomeComponent() {
   const [isAutoNovelModalOpen, setIsAutoNovelModalOpen] = useState(false);
 
   useEffect(() => {
-    // This effect synchronizes the component state from the URL search params
     const view = searchParams.get('view') as MainView;
     const novelId = searchParams.get('novelId');
     const chapterId = searchParams.get('chapterId');
-    const blueprint = searchParams.get('blueprint');
     const quality = searchParams.get('quality');
+    const pipeline = searchParams.get('pipeline');
 
     if (view) {
       setMainView(view);
-    } else {
-      setMainView('home');
     }
-    
+
     if (novelId) {
-      // Find and set the active novel. Fetch if novels aren't loaded yet.
-      const novel = novels.find(n => n.id === parseInt(novelId));
-      if (novel) {
-        setActiveNovel(novel);
-        if (blueprint) {
-          // 保留旧的蓝图分析功能
-          setAnalysis(null);
-          setIsAnalyzing(true);
-          fetch(`http://localhost:8000/api/v1/novels/${novelId}/analyze-blueprint`, {
-            method: 'POST',
-          })
-          .then(response => response.json())
-          .then(data => {
-            if (data.error) throw new Error(data.error);
-            setAnalysis(data);
-          })
-          .catch(error => {
-            const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
-            setAnalysis({ error: errorMessage } as BlueprintAnalysis);
-          })
-          .finally(() => {
-            setIsAnalyzing(false);
-          });
-        } else {
-          // 如果没有blueprint参数，清除分析状态
-          setAnalysis(null);
-        }
-      } else if (novels.length === 0) {
-        fetchNovels(); // novels will be set, and this effect will re-run
-      }
-    } else {
-      setActiveNovel(null);
+      const id = parseInt(novelId);
+      setActiveNovel(novels.find(n => n.id === id) || null);
     }
 
     if (chapterId) {
       setViewingChapterId(parseInt(chapterId));
-    } else {
-      setViewingChapterId(null);
     }
-
   }, [searchParams, novels]);
 
+  useEffect(() => {
+    fetchNovels();
+  }, []);
 
-  const fetchInspirations = () => {
-    fetch("http://localhost:8000/api/v1/workspace/inspirations")
-      .then((res) => res.json())
-      .then((data: Inspiration[]) => {
-        setInspirations(data.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
-      })
-      .catch((err) => {
-        console.error("Failed to fetch inspirations:", err);
-        setInspirations([]);
-      });
-  };
-
-  const fetchNovels = () => {
+  const fetchNovels = async () => {
     setIsLoadingNovels(true);
-    // 临时使用简单的API端点
-    fetch("http://localhost:8000/api/v1/novels/debug/simple")
-      .then((res) => res.json())
-      .then((data: Novel[]) => {
-        setNovels(data);
-      })
-      .catch((err) => {
-        console.error("Failed to fetch novels:", err);
-        setNovels([]);
-      })
-      .finally(() => {
-        setIsLoadingNovels(false);
-      });
-  };
-
-  const handleNavigate = (view: 'home' | 'works' | 'inspirations') => {
-    const newPath = view === 'home' ? '/' : `/?view=${view}`;
-    router.push(newPath);
-    // State will be updated by the useEffect listening to searchParams
-  };
-  
-  const handleAnalyzeBlueprint = async (novelId: number) => {
-    // 直接导航到小说蓝图页面
-    router.push(`/?view=editor&novelId=${novelId}&quality=true`);
-    
-    const novel = novels.find(n => n.id === novelId);
-    if (!novel) return;
-
-    setActiveNovel(novel);
-    setMainView('editor');
-  };
-
-  const handleChatSubmit = async (prompt: string) => {
-    if (!novelConfig) {
-      alert("小说配置丢失，无法提交。");
-      return;
-    }
-    setIsSubmitting(true);
-    // Add user prompt to chat history immediately for better UX
-    setChatHistory(prev => [...prev, { user: prompt, ai: "正在思考..." }]);
-
     try {
-        const response = await fetch('http://localhost:8000/api/v1/workspace/update-config-with-ai', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            // Pass the raw novelConfig object directly
-            body: JSON.stringify({ prompt: prompt, config: novelConfig }),
-        });
-        
+      const response = await fetch('http://localhost:8000/api/v1/novels/');
+      if (response.ok) {
         const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.detail || 'AI配置更新失败');
-        }
-
-        // The AI's response (the new config) becomes the new "AI message" in history.
-        // We find the "Thinking..." message and replace it.
-        setChatHistory(prev => prev.map(chat => 
-            chat.ai === "正在思考..." ? { ...chat, ai: "配置已更新。" } : chat
-        ));
-        
-        // The API now returns the updated config object directly.
-        setNovelConfig(data);
-
+        setNovels(data);
+      }
     } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
-        alert(errorMessage);
-        // Update the "Thinking..." message with the error
-        setChatHistory(prev => prev.map(chat => 
-            chat.ai === "正在思考..." ? { ...chat, ai: `错误: ${errorMessage}` } : chat
-        ));
+      console.error('Error fetching novels:', error);
     } finally {
-        setIsSubmitting(false);
+      setIsLoadingNovels(false);
+    }
+  };
+
+  const handleCreateNovel = async (title: string, concept: string) => {
+    setIsSubmitting(true);
+    try {
+      const response = await fetch('http://localhost:8000/api/v1/novels/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, high_level_concept: concept }),
+      });
+
+      if (response.ok) {
+        const newNovel = await response.json();
+        setNovels([...novels, newNovel]);
+        setIsModalOpen(false);
+        setActiveNovel(newNovel);
+        setMainView('novel');
+        router.push(`/?view=novel&novelId=${newNovel.id}`);
+      }
+    } catch (error) {
+      console.error('Error creating novel:', error);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCreateChapter = async (title: string, summary: string, wordCountMin: number, wordCountMax: number) => {
+    if (!activeNovel) return;
+
+    setIsSubmitting(true);
+    try {
+      const payload = {
+        title,
+        summary,
+        word_count_min: wordCountMin,
+      };
+
+      let response;
+      if (modalContext.type === 'create') {
+        response = await fetch(`http://localhost:8000/api/v1/chapters/arc/${modalContext.arcId}/chapters/`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      } else {
+        response = await fetch(`http://localhost:8000/api/v1/chapters/${modalContext.chapterId}/regenerate/`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      }
+
+      if (response.ok) {
+        await fetchNovels();
+        setIsConfigModalOpen(false);
+        setModalContext({ type: 'create' });
+        setInitialModalConfig({});
+      }
+    } catch (error) {
+      console.error('Error creating/regenerating chapter:', error);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -263,10 +233,16 @@ function HomeComponent() {
       const title = config?.novel_config?.basic_settings?.title || "未命名的小说";
       const high_level_concept = config?.novel_config?.basic_settings?.central_theme || "暂无简介";
 
+      // 从配置中提取chapter_word_count并设置为word_count_min
+      const chapterWordCount = config?.novel_config?.basic_settings?.chapter_word_count || 3000;
+
       const newNovelData = {
         title,
         high_level_concept,
-        config: config, // Send the whole config object
+        config: {
+          ...config,
+          word_count_min: chapterWordCount,  // 使用配置中的ChapterWordCount作为最小值
+        },
       };
 
       const createResponse = await fetch('http://localhost:8000/api/v1/novels/', {
@@ -297,377 +273,230 @@ function HomeComponent() {
     }
   };
 
-  const handleInspirationSubmit = async (idea: string) => {
-    setIsSubmitting(true);
-    try {
-      const response = await fetch('http://localhost:8000/api/v1/workspace/generate-inspiration', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idea }),
-      });
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.detail || 'Failed to generate inspiration.');
-      }
-      const newInspiration = await response.json();
-      setInspirations([newInspiration, ...inspirations]);
-      setIsInspirationModalOpen(false);
-      // Navigate to the inspirations view
-      router.push('/?view=inspirations');
+  const handleDeleteNovel = async (novelId: number) => {
+    if (window.confirm('确定要删除这部小说吗？')) {
+      try {
+        const response = await fetch(`http://localhost:8000/api/v1/novels/${novelId}`, {
+          method: 'DELETE',
+        });
 
-    } catch (error) {
-      console.error(error);
-      alert(error instanceof Error ? error.message : 'An unknown error occurred.');
-    } finally {
-      setIsSubmitting(false);
+        if (response.ok) {
+          setNovels(novels.filter(n => n.id !== novelId));
+          if (activeNovel?.id === novelId) {
+            setActiveNovel(null);
+            setMainView('home');
+            router.push('/');
+          }
+        }
+      } catch (error) {
+        console.error('Error deleting novel:', error);
+      }
     }
   };
 
-  const handleAutoNovelComplete = (novelId: number) => {
-    // Navigate to the completed novel
-    router.push(`/?view=editor&novelId=${novelId}`);
-    fetchNovels(); // Refresh the novels list
+  const handleOpenCreateChapterModal = (arcId: number, config: Partial<ChapterConfig> = {}) => {
+    setModalContext({ type: 'create', arcId });
+    setInitialModalConfig(config);
+    setIsConfigModalOpen(true);
+  };
+
+  const handleOpenRegenerateChapterModal = (chapterId: number, config: Partial<ChapterConfig> = {}) => {
+    setModalContext({ type: 'regenerate', chapterId });
+    setInitialModalConfig(config);
+    setIsConfigModalOpen(true);
   };
 
   const handleOpenInspirationModal = () => {
     setIsInspirationModalOpen(true);
+    fetchInspirations();
   };
 
-  const handleOpenCreateChapterModal = (arcId: number) => {
-    if (!activeNovel) return;
-    const totalChapters = activeNovel.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters).length;
-    const defaultTitle = `第${totalChapters + 1}章`;
-
-    setModalContext({ type: 'create', arcId });
-    setInitialModalConfig({ title: defaultTitle, summary: '' });
-    setIsConfigModalOpen(true);
-  };
-
-  const handleOpenRegenerateChapterModal = () => {
-    if (!activeNovel || !viewingChapterId) return;
-    const chapter = activeNovel.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters).find(c => c.id === viewingChapterId);
-    if (chapter) {
-        setModalContext({ type: 'regenerate', chapterId: viewingChapterId });
-        setInitialModalConfig({ title: chapter.title, summary: chapter.summary });
-        setIsConfigModalOpen(true);
-    }
-  };
-
-  const handleConfigModalSubmit = async (config: ChapterBulkCreateConfig) => {
-    // Close the modal immediately
-    setIsConfigModalOpen(false);
-
-    let url: string;
-    let errorMsg: string;
-
-    if (modalContext.type === 'regenerate') {
-      url = `http://localhost:8000/api/v1/chapters/${modalContext.chapterId}/regenerate`;
-      errorMsg = "重新生成章节失败";
-    } else if (config.count > 1) {
-      url = `http://localhost:8000/api/v1/chapters/arcs/${modalContext.arcId}/bulk-create-chapters`;
-      errorMsg = "批量创建章节失败";
-    } else {
-      url = `http://localhost:8000/api/v1/chapters/arcs/${modalContext.arcId}/chapters`;
-      errorMsg = "创建章节失败";
-    }
-    
+  const fetchInspirations = async () => {
     try {
-      await handleApiCall(url, 'POST', config, errorMsg);
-      // The modal is already closed, just refresh the data
-      refreshActiveNovel();
-    } catch (error) {
-      // Error is already handled by handleApiCall
-    }
-  };
-  
-  const handleApiCall = async (url: string, method: string, body: any, errorMsg: string) => {
-    setIsSubmitting(true);
-    try {
-        const response = await fetch(url, {
-            method,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-        });
-        if (!response.ok) {
-            const data = await response.json();
-            throw new Error(data.detail || errorMsg);
-        }
-        if (method !== 'DELETE') {
-            return await response.json();
-        }
-    } catch (error) {
-        console.error(error);
-        alert(error instanceof Error ? error.message : errorMsg);
-        throw error;
-    } finally {
-        setIsSubmitting(false);
-    }
-  };
-
-  const handleDeleteChapter = async (chapterId: number) => {
-    if (window.confirm("你确定要删除这一章吗？这个操作无法撤销。")) {
-        try {
-            await handleApiCall(
-                `http://localhost:8000/api/v1/chapters/${chapterId}`,
-                'DELETE',
-                {},
-                "删除章节失败"
-            );
-            refreshActiveNovel(); // Refresh to show the updated chapter list
-        } catch (error) {
-            // Error is already alerted in handleApiCall
-        }
-    }
-  };
-
-  const handleDeleteNovel = async (novelId: number) => {
-    if (window.confirm("你确定要删除这部小说吗？所有章节和内容都将被永久删除，这个操作无法撤销。")) {
-      try {
-        await handleApiCall(
-          `http://localhost:8000/api/v1/novels/${novelId}`,
-          'DELETE',
-          {},
-          "删除小说失败"
-        );
-        fetchNovels(); // Refresh the list after deletion
-      } catch (error) {
-        // Error is already handled by handleApiCall
+      const response = await fetch('http://localhost:8000/api/v1/inspirations/');
+      if (response.ok) {
+        const data = await response.json();
+        setInspirations(data);
       }
+    } catch (error) {
+      console.error('Error fetching inspirations:', error);
     }
   };
 
-  const handleExportNovel = (novelId: number) => {
-    const novelToExport = novels.find(n => n.id === novelId);
-    if (!novelToExport) {
-      alert("未找到要导出的的小说！");
-      return;
-    }
-
-    let fullText = `小说标题: ${novelToExport.title}\n\n`;
-    fullText += `简介: ${novelToExport.high_level_concept}\n\n`;
-    fullText += "========================================\n\n";
-
-    novelToExport.volumes.forEach(volume => {
-      volume.arcs.forEach(arc => {
-        arc.chapters.forEach(chapter => {
-          fullText += `章节标题: ${chapter.title}\n\n`;
-          fullText += `正文:\n${chapter.content}\n\n`;
-          fullText += "----------------------------------------\n\n";
-        });
+  const handleSaveInspiration = async (title: string, content: string) => {
+    try {
+      const response = await fetch('http://localhost:8000/api/v1/inspirations/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, content }),
       });
-    });
 
-    const blob = new Blob([fullText], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${novelToExport.title}.txt`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
-  const handleUpdateChapterTitle = async (chapterId: number, newTitle: string) => {
-    const chapter = activeNovel?.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters).find(c => c.id === chapterId);
-    if (!chapter) return;
-    
-    await handleApiCall(
-      `http://localhost:8000/api/v1/chapters/${chapterId}`,
-      'PUT',
-      { ...chapter, title: newTitle },
-      "更新标题失败"
-    );
-    refreshActiveNovel();
-  };
-
-  const findChapter = (chapterId: number) => {
-    if (!activeNovel) return null;
-    return activeNovel.volumes
-        .flatMap(v => v.arcs)
-        .flatMap(a => a.chapters)
-        .find(c => c.id === chapterId);
-  };
-
-  const handleNavigation = (direction: 'prev' | 'next') => {
-    if (!activeNovel || !viewingChapterId) return;
-    const allChapters = activeNovel.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters);
-    const currentIndex = allChapters.findIndex(c => c.id === viewingChapterId);
-    
-    if (direction === 'prev' && currentIndex > 0) {
-        const prevChapterId = allChapters[currentIndex - 1].id;
-        router.push(`/?view=editor&novelId=${activeNovel.id}&chapterId=${prevChapterId}`);
-    } else if (direction === 'next' && currentIndex < allChapters.length - 1) {
-        const nextChapterId = allChapters[currentIndex + 1].id;
-        router.push(`/?view=editor&novelId=${activeNovel.id}&chapterId=${nextChapterId}`);
-    }
-  };
-
-  const handleSelectNovel = (novel: Novel) => {
-    // 确保清除任何blueprint参数，直接进入小说编辑器
-    setAnalysis(null); // 清除蓝图分析状态
-    router.push(`/?view=editor&novelId=${novel.id}`);
-    // State will be updated by the useEffect
-  };
-
-  const handleSelectChapter = (chapterId: number) => {
-    const novelId = activeNovel?.id;
-    if (novelId) {
-      router.push(`/?view=editor&novelId=${novelId}&chapterId=${chapterId}`);
-    }
-  };
-
-  const handleSaveChapterContent = async (chapterId: number, newContent: string) => {
-    const chapterToSave = findChapter(chapterId);
-    if (!chapterToSave) {
-        alert("无法找到要保存的章节。");
-        return;
-    }
-    try {
-        await handleApiCall(
-            `http://localhost:8000/api/v1/chapters/${chapterId}`,
-            'PUT',
-            { title: chapterToSave.title, summary: chapterToSave.summary, content: newContent },
-            "保存失败"
-        );
-        alert("保存成功！");
-        refreshActiveNovel();
-    } catch (error) {
-      // Error handled in API call
-    }
-  };
-  
-  const refreshActiveNovel = () => {
-    if (activeNovel) {
-      fetchNovels();
-    }
-  };
-  
-  useEffect(() => {
-    fetchNovels();
-  }, []);
-
-  useEffect(() => {
-    // When the main novels list is updated, find the latest version of the
-    // active novel and update the activeNovel state to avoid staleness.
-    if (activeNovel) {
-      const updatedActiveNovel = novels.find(n => n.id === activeNovel.id);
-      if (updatedActiveNovel) {
-        // Simple stringify comparison to avoid infinite loops from object reference changes
-        if (JSON.stringify(activeNovel) !== JSON.stringify(updatedActiveNovel)) {
-           setActiveNovel(updatedActiveNovel);
-        }
-      } else {
-        // The active novel might have been deleted
-        setActiveNovel(null);
+      if (response.ok) {
+        fetchInspirations();
       }
+    } catch (error) {
+      console.error('Error saving inspiration:', error);
     }
-  }, [novels, activeNovel]);
+  };
+
+  const handleDeleteInspiration = async (id: number) => {
+    try {
+      const response = await fetch(`http://localhost:8000/api/v1/inspirations/${id}`, {
+        method: 'DELETE',
+      });
+
+      if (response.ok) {
+        fetchInspirations();
+      }
+    } catch (error) {
+      console.error('Error deleting inspiration:', error);
+    }
+  };
+
+  const handleAnalyzeBlueprint = async (novelId: number) => {
+    setIsAnalyzing(true);
+    try {
+      const response = await fetch(`http://localhost:8000/api/v1/novels/${novelId}/analyze`);
+      if (response.ok) {
+        const data = await response.json();
+        setAnalysis(data);
+      }
+    } catch (error) {
+      console.error('Error analyzing blueprint:', error);
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
 
   const renderMainContent = () => {
-    if (mainView === 'home') {
-      return <HomeView 
-        onChatSubmit={handleChatSubmit} 
-        chatHistory={chatHistory}
-        novelConfig={novelConfig}
-        onNovelConfigChange={setNovelConfig}
-        isSubmitting={isSubmitting}
-        onCreateNovel={handleCreateNovelFromConfig}
-        onOpenAutoNovelModal={() => setIsAutoNovelModalOpen(true)}
-      />;
-    }
-    if (mainView === 'works') {
-      return (
-        <MyWorksView 
-          novels={novels}
-          isLoading={isLoadingNovels}
-          onSelectNovel={handleSelectNovel}
-          onDeleteNovel={handleDeleteNovel}
-          onExportNovel={handleExportNovel}
+    switch (mainView) {
+      case 'home':
+        return (
+          <HomeView 
+            onChatSubmit={async (prompt: string) => {
+              // Handle chat submission
+              console.log('Chat submitted:', prompt);
+            }}
+            isSubmitting={false}
+            novelConfig={novelConfig}
+            onNovelConfigChange={setNovelConfig}
+            chatHistory={chatHistory}
+            onCreateNovel={handleCreateNovelFromConfig}
+            onOpenAutoNovelModal={() => setIsAutoNovelModalOpen(true)}
+          />
+        );
+      case 'works':
+        return <MyWorksView 
+          novels={novels} 
+          onSelectNovel={(novel) => {
+            setActiveNovel(novel);
+            setMainView('novel');
+            router.push(`/?view=novel&novelId=${novel.id}`);
+          }} 
+          onDeleteNovel={handleDeleteNovel} 
+          onExportNovel={(novelId) => {
+            // TODO: Implement export functionality
+            console.log('Export novel:', novelId);
+          }}
           onAnalyzeBlueprint={handleAnalyzeBlueprint}
-        />
-      );
-    }
-
-    if (mainView === 'inspirations') {
+          isLoading={isLoadingNovels} 
+        />;
+      case 'novel':
+        return activeNovel ? (
+          <NovelView 
+            novel={activeNovel}
+            onNovelUpdate={fetchNovels}
+            onSelectChapter={(chapterId) => {
+              setViewingChapterId(chapterId);
+              setMainView('chapter');
+              router.push(`/?view=chapter&chapterId=${chapterId}`);
+            }}
+            onCreateChapter={handleOpenCreateChapterModal}
+            isSubmitting={isSubmitting}
+          />
+        ) : null;
+      case 'library':
         return <InspirationLibraryView 
-          inspirations={inspirations} 
-          onGenerateInspiration={() => setIsInspirationModalOpen(true)} 
+          inspirations={inspirations}
+          onSaveInspiration={handleSaveInspiration}
+          onDeleteInspiration={handleDeleteInspiration}
         />;
-    }
-    
-    if (mainView === 'editor') {
-        if (isAnalyzing || !activeNovel) return <main className="flex-1 p-8 flex justify-center items-center"><p className="text-gray-500">{isAnalyzing ? '正在分析小说...' : '返回作品列表...'}</p></main>;
-        
-        // 检查是否显示小说蓝图页面
-        const quality = searchParams.get('quality');
-        if (quality) {
-          return <QualityScoreView 
-            novelId={activeNovel.id} 
-            novelTitle={activeNovel.title || ''} 
-            onBack={() => router.push('/?view=works')} 
-          />;
-        }
-        
-        if (analysis) return <BlueprintView analysis={analysis} novelTitle={activeNovel.title || ''} onBack={() => router.push('/?view=works')} />;
-        if (viewingChapterId) {
-          const allChapters = activeNovel.volumes.flatMap(v => v.arcs).flatMap(a => a.chapters);
-          const chapter = allChapters.find(c => c.id === viewingChapterId);
-          if (chapter) {
-            const currentIndex = allChapters.findIndex(c => c.id === viewingChapterId);
-            const hasPrev = currentIndex > 0;
-            const hasNext = currentIndex < allChapters.length - 1;
-            return <ChapterView chapter={chapter} onBack={() => router.push(`/?view=editor&novelId=${activeNovel.id}`)} onSave={handleSaveChapterContent} onRegenerate={handleOpenRegenerateChapterModal} onNavigate={handleNavigation} hasPrev={hasPrev} hasNext={hasNext} />;
-          }
-        }
-        return <NovelView 
-          novel={activeNovel} 
-          onNovelUpdate={fetchNovels} 
-          onSelectChapter={handleSelectChapter} 
-          onCreateChapter={handleOpenCreateChapterModal} 
-          isSubmitting={isSubmitting} 
-        />;
+      case 'chapter':
+        return viewingChapterId && activeNovel ? (
+          <ChapterView 
+            chapterId={viewingChapterId}
+            novelId={activeNovel.id}
+            onRegenerateChapter={handleOpenRegenerateChapterModal}
+            onSelectChapter={(chapterId) => {
+              setViewingChapterId(chapterId);
+              router.push(`/?view=chapter&chapterId=${chapterId}`);
+            }}
+          />
+        ) : null;
+      case 'blueprint':
+        return activeNovel ? (
+          <BlueprintView 
+            novel={activeNovel}
+            onAnalyzeBlueprint={handleAnalyzeBlueprint}
+            analysis={analysis}
+            isAnalyzing={isAnalyzing}
+          />
+        ) : null;
+      case 'editor':
+        return activeNovel ? (
+          <QualityScoreView 
+            novel={activeNovel}
+            onViewNovel={(novel) => {
+              setActiveNovel(novel);
+              setMainView('novel');
+              router.push(`/?view=novel&novelId=${novel.id}`);
+            }}
+          />
+        ) : null;
+      case 'pipeline':
+        return activeNovel ? (
+          <PipelineStatus 
+            novel={activeNovel}
+            onViewNovel={(novel) => {
+              setActiveNovel(novel);
+              setMainView('novel');
+              router.push(`/?view=novel&novelId=${novel.id}`);
+            }}
+          />
+        ) : null;
+      default:
+        return null;
     }
   };
 
   return (
-    <div className="flex flex-col h-screen bg-white font-sans">
-      <Header onNavigate={handleNavigate} />
-      <div className="flex flex-1 overflow-hidden">
+    <div className="bg-gray-50">
+      <Header 
+        onViewChange={setMainView} 
+        currentView={mainView}
+        activeNovel={activeNovel}
+        onCreateNovel={handleCreateNovel}
+        onOpenInspirationModal={handleOpenInspirationModal}
+        onAutoNovelClick={() => setIsAutoNovelModalOpen(true)}
+      />
+      
+      <main className="p-8">
         {renderMainContent()}
-      </div>
-      <NewNovelModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onNovelCreated={fetchNovels} />
-      <ChapterConfigModal 
-        isOpen={isConfigModalOpen}
-        onClose={() => setIsConfigModalOpen(false)}
-        onSubmit={handleConfigModalSubmit}
-        initialConfig={initialModalConfig}
-        isRegenerating={modalContext.type === 'regenerate'}
-        isSubmitting={isSubmitting}
-      />
-      <InspirationModal
-        isOpen={isInspirationModalOpen}
-        onClose={() => setIsInspirationModalOpen(false)}
-        onSubmit={handleInspirationSubmit}
-        isSubmitting={isSubmitting}
-      />
-      <LoadingModal 
-        isOpen={isCreatingNovel}
-        message="正在创建小说并初始化内容，请稍候..."
-      />
+      </main>
+
       <AutoNovelModal
         isOpen={isAutoNovelModalOpen}
         onClose={() => setIsAutoNovelModalOpen(false)}
-        onComplete={handleAutoNovelComplete}
+        onComplete={(novelId: number) => {
+          // Handle auto novel completion
+          console.log('Auto novel completed:', novelId);
+          setIsAutoNovelModalOpen(false);
+          // 刷新小说列表
+          fetchNovels();
+        }}
       />
     </div>
   );
 }
 
-export default function Home() {
-  return (
-    <Suspense fallback={<div>Loading...</div>}>
-      <HomeComponent />
-    </Suspense>
-  );
-}
+export default HomeComponent;

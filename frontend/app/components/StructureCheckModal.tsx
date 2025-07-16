@@ -94,7 +94,7 @@ export default function StructureCheckModal({
 
   const checkAutoGenerationReadiness = async () => {
     try {
-      const response = await fetch(`/api/v1/structure/novels/${novelId}/auto-generation-readiness`);
+      const response = await fetch(`http://localhost:8000/api/v1/structure/novels/${novelId}/auto-generation-readiness`);
       if (!response.ok) {
         throw new Error('Failed to check readiness');
       }

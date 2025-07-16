@@ -149,9 +149,7 @@ async def generate_novel_background(
         result = await auto_novel_service.generate_complete_novel(
             db=db,
             idea=idea,
-            target_chapters=target_chapters,
-            auto_create_content=auto_create_content,
-            progress_callback=progress_callback
+            target_chapters=target_chapters
         )
         
         # 更新最终结果

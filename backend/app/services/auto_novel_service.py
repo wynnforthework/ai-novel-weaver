@@ -1,26 +1,27 @@
 """
 自动小说生成服务
-实现从想法到完整小说的全自动化流程
 """
-from typing import Dict, List, Optional, Any, Callable
 import json
-import logging
-import asyncio
-from datetime import datetime
 import time
-
+from typing import Dict, Any, List, Optional
 from sqlalchemy.orm import Session
-from ..db.models.novel import Novel
+from ..core.agents.config_architect import ConfigArchitectAgent
+
+from ..core.agents.content import ContentAgent
 from ..services.llm_service import LLMService
-from ..services.novel_structure_service import NovelStructureService
-from ..services.chapter_service import create_chapter_outline, create_chapter_content
-from ..services.novel_service import kickstart_novel
+from ..services.novel_service import NovelService
+from ..services.chapter_service import ChapterService
+from ..db.models.novel import Novel
 from ..crud.novel import create_novel
 from ..schemas.novel import NovelCreate, ChapterCreateConfig
-from ..core.agents.config_architect import ConfigArchitectAgent
 from ..utils.json_utils import extract_json_from_string
+from ..core.config_manager import get_config_manager
+import logging
 
 logger = logging.getLogger(__name__)
+
+# 获取配置管理器
+_config_manager = get_config_manager()
 
 class AutoNovelGenerationService:
     """自动小说生成服务"""
@@ -28,84 +29,113 @@ class AutoNovelGenerationService:
     def __init__(self, llm_service: LLMService):
         self.llm_service = llm_service
         self.config_architect = ConfigArchitectAgent(llm_service)
-        self.structure_service = NovelStructureService(llm_service)
+        self.content_agent = ContentAgent(llm_service)
+        self.novel_service = NovelService(llm_service)
+        self.chapter_service = ChapterService(llm_service)
+        
+        # 用于跟踪生成进度
+        self.generation_progress = {
+            "status": "idle",
+            "current_step": "",
+            "progress": 0,
+            "total_steps": 0,
+            "error": None,
+            "chapters_generated": 0,
+            "total_chapters": 0,
+            "start_time": None,
+            "chapter_completion_times": [],
+            "estimated_completion": None
+        }
     
-    async def generate_complete_novel(
-        self, 
-        db: Session, 
-        idea: str,
-        target_chapters: int = 50,
-        auto_create_content: bool = True,
-        progress_callback: Optional[Callable] = None
-    ) -> Dict[str, Any]:
-        """
-        完整的自动小说生成流程
+    def get_progress(self) -> Dict[str, Any]:
+        """获取当前生成进度"""
+        return self.generation_progress.copy()
+    
+    def _update_progress(self, step: str, progress: int, total_steps: int, chapters_generated: int = 0, total_chapters: int = 0):
+        """更新生成进度"""
+        self.generation_progress.update({
+            "current_step": step,
+            "progress": progress,
+            "total_steps": total_steps,
+            "chapters_generated": chapters_generated,
+            "total_chapters": total_chapters
+        })
         
-        Args:
-            db: 数据库会话
-            idea: 用户的想法
-            target_chapters: 目标章节数
-            auto_create_content: 是否自动创建正文
-            progress_callback: 进度回调函数
+        # 计算预计完成时间
+        if self.generation_progress["start_time"] and chapters_generated > 0:
+            elapsed_time = time.time() - self.generation_progress["start_time"]
+            avg_time_per_chapter = elapsed_time / chapters_generated
+            remaining_chapters = total_chapters - chapters_generated
+            estimated_remaining = remaining_chapters * avg_time_per_chapter
+            self.generation_progress["estimated_completion"] = time.time() + estimated_remaining
+    
+    def _add_chapter_completion_time(self, chapter_number: int, chapter_title: str):
+        """添加章节完成时间记录"""
+        current_time = time.time()
+        completion_time = current_time - self.generation_progress["start_time"] if self.generation_progress["start_time"] else 0
         
-        Returns:
-            包含生成结果的字典
-        """
+        self.generation_progress["chapter_completion_times"].append({
+            "chapter": chapter_number,
+            "title": chapter_title,
+            "completion_time": completion_time,
+            "timestamp": current_time
+        })
+        
+        # 只保留最近的10个记录
+        if len(self.generation_progress["chapter_completion_times"]) > 10:
+            self.generation_progress["chapter_completion_times"] = self.generation_progress["chapter_completion_times"][-10:]
+    
+    async def generate_complete_novel(self, db: Session, idea: str, target_chapters: int = 10) -> Dict[str, Any]:
+        """基于想法生成完整小说"""
         try:
-            logger.info(f"开始自动生成小说，想法: {idea}")
+            self.generation_progress["status"] = "generating"
+            self.generation_progress["start_time"] = time.time()
+            self.generation_progress["chapter_completion_times"] = []
             
-            # 步骤1: 生成小说配置
-            self._update_progress(progress_callback, 1, "正在根据想法生成小说配置...")
+            # 1. 生成小说配置
+            self._update_progress("正在生成小说配置", 1, 5, 0, target_chapters)
             config = await self._generate_novel_config(idea)
             
-            # 步骤2: 创建小说
-            self._update_progress(progress_callback, 2, "正在创建小说...")
+            # 2. 创建小说
+            self._update_progress("正在创建小说", 2, 5, 0, target_chapters)
             novel = await self._create_novel_from_config(db, config)
             
-            # 步骤3: 生成结构
-            self._update_progress(progress_callback, 3, "正在生成小说结构...")
-            await self._generate_novel_structure(db, novel, target_chapters)
+            # 3. 生成章节
+            self._update_progress("正在生成章节", 3, 5, 0, target_chapters)
+            await self._generate_chapters(db, novel, target_chapters)
             
-            # 步骤4: 生成所有章节
-            self._update_progress(progress_callback, 4, "正在生成所有章节...")
-            chapter_stats = await self._generate_all_chapters(db, novel, auto_create_content, progress_callback)
-            
-            # 步骤5: 生成导出文件
-            self._update_progress(progress_callback, 5, "正在生成TXT文件...")
-            txt_content = await self._generate_txt_export(db, novel)
-            
-            logger.info(f"小说 '{novel.title}' 生成完成")
+            # 4. 完成
+            self._update_progress("生成完成", 5, 5, target_chapters, target_chapters)
+            self.generation_progress["status"] = "completed"
             
             return {
                 "success": True,
                 "novel_id": novel.id,
-                "novel_title": novel.title,
-                "total_chapters": self._count_chapters(novel),
-                "txt_content": txt_content,
-                "message": "小说生成完成",
-                "chapter_stats": chapter_stats  # 添加时间统计信息
+                "title": novel.title,
+                "chapters_generated": target_chapters,
+                "total_time": time.time() - self.generation_progress["start_time"]
             }
             
         except Exception as e:
-            logger.error(f"自动生成小说失败: {str(e)}", exc_info=True)
-            db.rollback()
+            logger.error(f"生成完整小说失败: {str(e)}")
+            self.generation_progress["status"] = "error"
+            self.generation_progress["error"] = str(e)
             return {
                 "success": False,
-                "error": str(e),
-                "message": "小说生成失败"
+                "error": str(e)
             }
     
     async def _generate_novel_config(self, idea: str) -> Dict[str, Any]:
         """基于想法生成小说配置"""
         logger.info("开始生成小说配置")
         
-        # 使用默认配置作为基础
+        # 使用集中化配置管理器的配置
         default_config = {
             "novel_config": {
                 "basic_settings": {
                     "title": "未命名小说",
-                    "total_word_count": 1000000,
-                    "chapter_word_count": 3000,
+                    "total_word_count": _config_manager.get_target_word_count(),
+                    "chapter_word_count": _config_manager.get_auto_novel_chapter_word_count(),
                     "writing_style": "现代小说",
                     "narrative_perspective": "第三人称",
                     "central_theme": "未知主题"
@@ -180,322 +210,108 @@ class AutoNovelGenerationService:
             return default_config
     
     async def _create_novel_from_config(self, db: Session, config: Dict[str, Any]) -> Novel:
-        """根据配置创建小说"""
+        """从配置创建小说"""
         logger.info("开始创建小说")
         
-        # 从配置中提取基本信息
-        basic_settings = config.get("novel_config", {}).get("basic_settings", {})
-        title = basic_settings.get("title", "未命名小说")
-        central_theme = basic_settings.get("central_theme", "未知主题")
-        
-        # 创建小说数据
-        novel_data = NovelCreate(
-            title=title,
-            high_level_concept=central_theme,
-            config=config
-        )
+        novel_config = config.get("novel_config", {})
+        basic_settings = novel_config.get("basic_settings", {})
         
         # 创建小说
-        novel = create_novel(db, novel_data)
-        
-        # 启动小说（生成初始卷和情节段）
-        updated_novel = kickstart_novel(db, novel)
-        
-        db.commit()
-        db.refresh(updated_novel)
-        
-        logger.info(f"小说 '{title}' 创建成功")
-        return updated_novel
-    
-    async def _generate_novel_structure(self, db: Session, novel: Novel, target_chapters: int):
-        """生成小说结构"""
-        logger.info(f"开始生成小说结构，目标章节数: {target_chapters}")
-        
-        # 使用目标章节数直接生成结构
-        result = await self.structure_service.auto_generate_structure_by_chapters(
-            db, 
-            novel.id, 
-            target_chapters,
-            force_regenerate=True
+        novel_data = NovelCreate(
+            title=basic_settings.get("title", "未命名小说"),
+            high_level_concept=basic_settings.get("central_theme", "未知主题"),
+            config={
+                "language": _config_manager.get_language(),
+                "word_count_min": _config_manager.get_chapter_word_count_min(),
+                "target_word_count": _config_manager.get_target_word_count(),
+                "chapters_per_arc": _config_manager.get_chapters_per_arc(),
+                "chapter_word_count": _config_manager.get_auto_novel_chapter_word_count(),
+                "novel_config": novel_config  # 保存完整的配置
+            }
         )
         
-        if "error" in result:
-            raise Exception(f"结构生成失败: {result['error']}")
+        novel = create_novel(db, novel_data)
+        db.commit()
         
-        logger.info(f"小说结构生成完成，实际章节数: {result.get('actual_chapters', target_chapters)}")
+        logger.info(f"小说创建成功: {novel.title}")
+        return novel
     
-    async def _generate_all_chapters(
-        self, 
-        db: Session, 
-        novel: Novel, 
-        auto_create_content: bool,
-        progress_callback: Optional[Callable] = None
-    ):
-        """生成所有章节"""
-        logger.info("开始生成所有章节")
+    async def _generate_chapters(self, db: Session, novel: Novel, target_chapters: int):
+        """生成章节"""
+        logger.info(f"开始生成 {target_chapters} 个章节")
         
-        # 重新获取小说数据
-        db.refresh(novel)
+        # 创建第一个卷和情节段
+        volume = await self.novel_service.create_volume(db, novel.id, "第一卷", "故事开始")
+        arc = await self.novel_service.create_arc(db, volume.id, "第一段", "故事开始")
         
-        total_chapters = self._count_chapters(novel)
-        current_chapter = 0
+        # 生成章节
+        for i in range(target_chapters):
+            chapter_number = i + 1
+            self._update_progress(f"正在生成第{chapter_number}章", 3, 5, i, target_chapters)
+            
+            config = ChapterCreateConfig(
+                summary=f"第{chapter_number}章的内容",
+                word_count_min=_config_manager.get_auto_novel_chapter_word_count(),
+                existing_title=f"第{chapter_number}章",
+                language=_config_manager.get_language()
+            )
+            
+            chapter = self.chapter_service.create_chapter(db, arc, config)
+            
+            # 记录章节完成时间
+            self._add_chapter_completion_time(chapter_number, chapter.title)
+            
+            logger.info(f"生成完成第{chapter_number}章: {chapter.title}")
         
-        # 时间统计
-        chapter_times = []  # 记录每个章节的生成时间
-        chapter_completion_times = []  # 记录每个章节的完成时间点
-        total_start_time = time.time()
-        
-        for volume in novel.volumes:
-            for arc in volume.arcs:
-                for chapter in arc.chapters:
-                    current_chapter += 1
-                    chapter_start_time = time.time()
-                    
-                    # 计算预估剩余时间
-                    avg_time_per_chapter = 0
-                    if len(chapter_times) > 0:
-                        # 使用最近3章的平均时间
-                        recent_times = chapter_times[-3:]
-                        avg_time_per_chapter = sum(recent_times) / len(recent_times)
-                    
-                    remaining_chapters = total_chapters - current_chapter + 1
-                    estimated_remaining_minutes = int((remaining_chapters * avg_time_per_chapter) / 60) if avg_time_per_chapter > 0 else 0
-                    
-                    # 更新进度
-                    progress_msg = f"正在生成第{current_chapter}/{total_chapters}章: {chapter.title}"
-                    if estimated_remaining_minutes > 0:
-                        progress_msg += f" (预计还需 {estimated_remaining_minutes} 分钟)"
-                    
-                    # 准备统计信息 - 在章节开始前不包含完成时间
-                    progress_stats = {
-                        "current_chapter": current_chapter,
-                        "total_chapters": total_chapters,
-                        "estimated_remaining_minutes": estimated_remaining_minutes,
-                        "avg_time_per_chapter": avg_time_per_chapter,
-                        "recent_chapter_times": chapter_times[-3:] if len(chapter_times) >= 3 else chapter_times,
-                        "chapter_completion_times": chapter_completion_times[-3:] if len(chapter_completion_times) >= 3 else chapter_completion_times,
-                        "total_elapsed_time": time.time() - total_start_time
-                    }
-                    
-                    self._update_progress(progress_callback, 4, progress_msg, progress_stats)
-                    
-                    # 生成章纲（如果没有）
-                    if not chapter.summary or len(chapter.summary.strip()) < 10:
-                        logger.info(f"为章节 {chapter.id} 生成章纲")
-                        
-                        # 直接更新现有章节的摘要，而不是创建新章节
-                        from ..core.agents.content import ContentAgent
-                        content_agent = ContentAgent(self.llm_service)
-                        novel_config = arc.volume.novel.config or {}
-                        
-                        # 获取章节上下文
-                        context = self._get_chapter_context(db, chapter)
-                        
-                        # 生成章纲
-                        raw_response = content_agent.execute_outline_only(
-                            summary=f"为第{current_chapter}章生成独特的章节大纲，确保与前面章节不同",
-                            context=context,
-                            language=novel_config.get("language", "Chinese"),
-                            existing_title=f"第{current_chapter}章"
-                        )
-                        
-                        # 使用安全的JSON解析
-                        from ..utils.json_utils import safe_extract_json_with_fallback
-                        fallback_data = {
-                            'title': f"第{current_chapter}章",
-                            'summary': f"第{current_chapter}章的故事发展"
-                        }
-                        generated_data = safe_extract_json_with_fallback(raw_response, fallback_data)
-                        
-                        # 更新章节标题和摘要
-                        chapter.title = generated_data.get('title', fallback_data['title'])
-                        chapter.summary = generated_data.get('summary', fallback_data['summary'])
-                        db.commit()
-                        db.refresh(chapter)
-                    
-                    # 生成正文（如果需要）
-                    if auto_create_content and (not chapter.content or len(chapter.content.strip()) < 10):
-                        logger.info(f"为章节 {chapter.id} 生成正文")
-                        
-                        # 直接更新现有章节的内容
-                        from ..core.agents.content import ContentAgent
-                        content_agent = ContentAgent(self.llm_service)
-                        novel_config = arc.volume.novel.config or {}
-                        
-                        # 获取章节上下文
-                        context = self._get_chapter_context(db, chapter)
-                        
-                        # 生成正文
-                        raw_response = content_agent.execute_content_only(
-                            summary=chapter.summary,
-                            context=context,
-                            language=novel_config.get("language", "Chinese"),
-                            word_count_min=2000,
-                            word_count_max=4000,
-                            title=chapter.title
-                        )
-                        
-                        # 使用安全的JSON解析
-                        from ..utils.json_utils import safe_extract_json_with_fallback
-                        fallback_data = {
-                            'content': f"第{current_chapter}章的具体内容"
-                        }
-                        generated_data = safe_extract_json_with_fallback(raw_response, fallback_data)
-                        
-                        # 更新章节内容
-                        chapter.content = generated_data.get('content', fallback_data['content'])
-                        db.commit()
-                        db.refresh(chapter)
-                    
-                    # 记录章节生成时间
-                    chapter_time = time.time() - chapter_start_time
-                    chapter_times.append(chapter_time)
-                    
-                    # 记录章节完成时间点（相对于总开始时间）
-                    completion_time = time.time() - total_start_time
-                    chapter_completion_times.append({
-                        "chapter_number": current_chapter,
-                        "completion_time": completion_time,
-                        "chapter_title": chapter.title
-                    })
-                    
-                    logger.info(f"章节 {current_chapter} 生成完成，耗时 {chapter_time:.2f} 秒")
-                    
-                    # 章节完成后更新进度（包含完成时间信息）
-                    progress_msg_completed = f"第{current_chapter}章《{chapter.title}》生成完成"
-                    progress_stats_completed = {
-                        "current_chapter": current_chapter,
-                        "total_chapters": total_chapters,
-                        "estimated_remaining_minutes": estimated_remaining_minutes,
-                        "avg_time_per_chapter": sum(chapter_times) / len(chapter_times) if chapter_times else 0,
-                        "recent_chapter_times": chapter_times[-3:] if len(chapter_times) >= 3 else chapter_times,
-                        "chapter_completion_times": chapter_completion_times[-3:] if len(chapter_completion_times) >= 3 else chapter_completion_times,
-                        "total_elapsed_time": time.time() - total_start_time
-                    }
-                    
-                    self._update_progress(progress_callback, 4, progress_msg_completed, progress_stats_completed)
-                    
-                    # 短暂延迟避免API限制
-                    await asyncio.sleep(0.5)
-        
-        total_time = time.time() - total_start_time
-        logger.info(f"所有章节生成完成，总耗时 {total_time:.2f} 秒，平均每章 {total_time/total_chapters:.2f} 秒")
-        
-        # 返回时间统计信息
-        return {
-            "total_time": total_time,
-            "average_time_per_chapter": total_time / total_chapters if total_chapters > 0 else 0,
-            "chapter_times": chapter_times,
-            "chapter_completion_times": chapter_completion_times
-        }
+        logger.info(f"所有章节生成完成")
+    
+    def stop_generation(self):
+        """停止生成"""
+        self.generation_progress["status"] = "stopped"
+        logger.info("自动小说生成已停止")
     
     async def _generate_txt_export(self, db: Session, novel: Novel) -> str:
-        """生成TXT导出内容"""
-        logger.info("开始生成TXT导出")
-        
-        # 重新获取最新数据
-        db.refresh(novel)
-        
-        # 构建完整文本
-        txt_content = f"小说标题: {novel.title}\n\n"
-        txt_content += f"简介: {novel.high_level_concept}\n\n"
-        txt_content += "=" * 50 + "\n\n"
-        
-        chapter_count = 0
-        for volume in novel.volumes:
-            txt_content += f"【{volume.title}】\n\n"
+        """生成小说TXT导出内容"""
+        try:
+            # 获取小说的所有章节
+            from ...crud.novel import get_novel_with_details
+            novel_with_details = get_novel_with_details(db, novel.id)
             
-            for arc in volume.arcs:
-                for chapter in arc.chapters:
-                    chapter_count += 1
-                    txt_content += f"第{chapter_count}章: {chapter.title}\n\n"
-                    
-                    if chapter.content and chapter.content.strip():
-                        txt_content += f"{chapter.content}\n\n"
-                    else:
-                        txt_content += f"[章节内容待生成]\n\n"
-                    
-                    txt_content += "-" * 40 + "\n\n"
-        
-        logger.info("TXT导出生成完成")
-        return txt_content
-    
-    def _count_chapters(self, novel: Novel) -> int:
-        """计算章节总数"""
-        return sum(
-            len(arc.chapters)
-            for volume in novel.volumes
-            for arc in volume.arcs
-        )
-    
-    def _get_chapter_context(self, db: Session, chapter) -> str:
-        """获取章节的上下文信息"""
-        arc = chapter.arc
-        novel = arc.volume.novel
-        
-        # 获取所有章节
-        all_chapters = [
-            ch for volume in novel.volumes
-            for arc_item in volume.arcs
-            for ch in arc_item.chapters
-        ]
-        
-        # 按ID排序确保顺序
-        all_chapters.sort(key=lambda x: x.id)
-        
-        # 找到当前章节的位置
-        current_index = -1
-        for i, ch in enumerate(all_chapters):
-            if ch.id == chapter.id:
-                current_index = i
-                break
-        
-        context_parts = []
-        
-        # 1. 小说基本信息
-        context_parts.append(f"小说标题: {novel.title}")
-        context_parts.append(f"核心概念: {novel.high_level_concept}")
-        
-        # 2. 当前卷和情节段信息
-        context_parts.append(f"当前卷: {arc.volume.title}")
-        context_parts.append(f"当前情节段: {arc.title}")
-        if arc.summary:
-            context_parts.append(f"情节段摘要: {arc.summary}")
-        
-        # 3. 前面章节的信息
-        if current_index > 0:
-            context_parts.append("\n=== 前面章节回顾 ===")
-            # 获取前面2-3个章节
-            start_idx = max(0, current_index - 3)
-            recent_chapters = all_chapters[start_idx:current_index]
+            if not novel_with_details:
+                return f"# {novel.title}\n\n小说内容获取失败"
             
-            for i, ch in enumerate(recent_chapters):
-                # 使用章节在全书中的实际位置
-                chapter_number = start_idx + i + 1
-                context_parts.append(f"第{chapter_number}章《{ch.title}》:")
-                if ch.summary:
-                    context_parts.append(f"  摘要: {ch.summary}")
-                if ch.content:
-                    # 获取章节内容的结尾部分
-                    content_end = ch.content[-200:] if len(ch.content) > 200 else ch.content
-                    context_parts.append(f"  结尾: {content_end}")
-        
-        # 4. 当前章节的位置信息
-        context_parts.append(f"\n=== 当前章节信息 ===")
-        context_parts.append(f"这是第{current_index + 1}章：《{chapter.title}》")
-        context_parts.append(f"在情节段《{arc.title}》中")
-        
-        # 5. 确保章节内容的唯一性
-        context_parts.append(f"\n=== 创作要求 ===")
-        context_parts.append(f"请确保本章节的内容独特且不重复前面章节的情节")
-        context_parts.append(f"本章节应该推进故事情节，深化角色发展")
-        
-        return "\n".join(context_parts)
-    
-    def _update_progress(self, callback: Optional[callable], step: int, message: str, stats: Optional[dict] = None):
-        """更新进度"""
-        if callback:
-            callback(step, message, stats)
-        logger.info(f"步骤 {step}: {message}")
-        if stats:
-            logger.info(f"Progress stats: {stats}") 
+            txt_content = f"# {novel.title}\n\n"
+            
+            # 添加小说基本信息
+            txt_content += f"作者：AI Novel Weaver\n"
+            txt_content += f"类型：{novel.high_level_concept or '未知'}\n"
+            txt_content += f"生成时间：{novel.created_at.strftime('%Y-%m-%d %H:%M:%S')}\n\n"
+            txt_content += "=" * 50 + "\n\n"
+            
+            # 遍历所有卷、情节段和章节
+            for volume in novel_with_details.volumes:
+                txt_content += f"# {volume.title}\n\n"
+                
+                for arc in volume.arcs:
+                    txt_content += f"## {arc.title}\n\n"
+                    
+                    for chapter in arc.chapters:
+                        txt_content += f"### {chapter.title}\n\n"
+                        
+                        # 添加章节摘要
+                        if chapter.summary:
+                            txt_content += f"**摘要：**{chapter.summary}\n\n"
+                        
+                        # 添加章节内容
+                        if chapter.content:
+                            txt_content += chapter.content + "\n\n"
+                        else:
+                            txt_content += "*[章节内容待生成]*\n\n"
+                        
+                        txt_content += "-" * 30 + "\n\n"
+            
+            return txt_content
+            
+        except Exception as e:
+            logger.error(f"生成TXT导出失败: {str(e)}")
+            return f"# {novel.title}\n\n生成TXT文件时发生错误: {str(e)}" 

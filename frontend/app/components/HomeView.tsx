@@ -27,9 +27,9 @@ export default function HomeView({ onChatSubmit, isSubmitting, novelConfig, onNo
     };
 
     return (
-        <main className="flex-1 flex gap-8 p-8 bg-gray-50">
+        <main className="flex gap-8 p-8 bg-gray-50 h-screen">
             {/* Left Panel: Creation Canvas & Chat History */}
-            <div className="w-1/2 bg-white p-6 rounded-lg shadow-sm flex flex-col">
+            <div className="w-1/2 bg-white p-6 rounded-lg shadow-sm flex flex-col h-full">
                 <h2 className="text-xl font-bold mb-4">创作画布</h2>
                 <div className="text-sm text-gray-600 space-y-2 mb-6">
                     <p>请在下方的输入框中输入您想要修改的小说配置，例如“将主角名字改为阿尔萨斯”，AI将自动为您更新右侧的表单。</p>
@@ -48,7 +48,7 @@ export default function HomeView({ onChatSubmit, isSubmitting, novelConfig, onNo
                 </div>
 
                 {/* Prompt Input */}
-                <div className="flex-grow-0 flex flex-col">
+                <div className="flex-shrink-0 flex flex-col">
                     <textarea
                         value={prompt}
                         onChange={(e) => setPrompt(e.target.value)}
@@ -69,8 +69,8 @@ export default function HomeView({ onChatSubmit, isSubmitting, novelConfig, onNo
             </div>
 
             {/* Right Panel: Novel Configuration Form */}
-            <div className="w-1/2 bg-white p-6 rounded-lg shadow-sm flex flex-col overflow-hidden">
-                <div className="flex justify-between items-center mb-4">
+            <div className="w-1/2 bg-white p-6 rounded-lg shadow-sm flex flex-col h-full overflow-hidden">
+                <div className="flex justify-between items-center mb-4 flex-shrink-0">
                     <h2 className="text-xl font-bold">小说配置</h2>
                     <div className="flex space-x-2">
                         <button
