@@ -330,8 +330,8 @@ class AutoNovelGenerationService:
                             summary=chapter.summary,
                             context=context,
                             language=novel_config.get("language", "Chinese"),
-                            word_count_min=2000,
-                            word_count_max=4000,
+                            word_count_min=1000,
+                            word_count_max=10000,
                             title=chapter.title
                         )
                         

@@ -36,14 +36,9 @@ def get_novels(db: Session, skip: int = 0, limit: int = 100):
 def create_novel(db: Session, novel: schemas.NovelCreate):
     novel_data = novel.model_dump(exclude_unset=True)
     
-    # 确保配置包含所有必需的默认值
-    default_config = {
-        "language": "Chinese",
-        "word_count_min": 2000,
-        "word_count_max": 4000,
-        "target_word_count": 1000000,
-        "chapters_per_arc": 10
-    }
+    # 使用集中化配置管理器的默认配置
+    from ..core.config_manager import get_default_novel_config
+    default_config = get_default_novel_config()
     
     # 合并提供的配置和默认配置
     final_config = {**default_config, **novel_data.get('config', {})}

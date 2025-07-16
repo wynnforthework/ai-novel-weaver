@@ -1,9 +1,9 @@
 {
-  "creative_writing": "google/gemini-2.5-pro-exp-03-25",
-  "plot_development": "google/gemini-2.5-pro-exp-03-25",
-  "character_development": "google/gemini-2.5-pro-exp-03-25",
-  "dialogue": "google/gemini-2.5-pro-exp-03-25",
-  "world_building": "google/gemini-2.5-pro-exp-03-25",
-  "editing": "google/gemini-2.5-pro-exp-03-25",
-  "analysis": "google/gemini-2.5-pro-exp-03-25"
+  "creative_writing": "moonshotai/kimi-k2:free",
+  "plot_development": "moonshotai/kimi-k2:free",
+  "character_development": "moonshotai/kimi-k2:free",
+  "dialogue": "moonshotai/kimi-k2:free",
+  "world_building": "moonshotai/kimi-k2:free",
+  "editing": "moonshotai/kimi-k2:free",
+  "analysis": "moonshotai/kimi-k2:free"
 }

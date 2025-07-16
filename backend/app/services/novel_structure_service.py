@@ -697,9 +697,10 @@ class NovelStructureService:
         try:
             # 1. 更新小说配置
             config = novel.config or {}
+            from ..core.config_manager import get_chapters_per_arc
             config.update({
                 "target_chapters": target_chapters,
-                "chapters_per_arc": 5  # 每个情节段5章
+                "chapters_per_arc": get_chapters_per_arc()  # 使用集中化配置
             })
             novel.config = config
             
@@ -709,7 +710,8 @@ class NovelStructureService:
                 await self._complete_global_outline(db, novel)
             
             # 3. 根据目标章节数计算卷数和情节段数
-            chapters_per_arc = 5
+            from app.core.config_manager import get_chapters_per_arc
+            chapters_per_arc = get_chapters_per_arc()
             arcs_per_volume = 3
             chapters_per_volume = chapters_per_arc * arcs_per_volume  # 15章/卷
             
@@ -786,7 +788,7 @@ class NovelStructureService:
                 await self._complete_global_outline(db, novel)
             
             # 3. 计算需要的卷数和章节数
-            avg_words_per_chapter = (config.get("word_count_min", 2000) + config.get("word_count_max", 4000)) / 2
+            avg_words_per_chapter = (config.get("word_count_min", 1000) + config.get("word_count_max", 10000)) / 2
             estimated_chapters = max(int(target_word_count / avg_words_per_chapter), 10)
             estimated_volumes = max(int(estimated_chapters / (chapters_per_arc * 3)), 1)  # 假设每卷3个情节段
             

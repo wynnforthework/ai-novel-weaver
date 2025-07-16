@@ -403,7 +403,7 @@ function HomeComponent() {
     novelToExport.volumes.forEach(volume => {
       volume.arcs.forEach(arc => {
         arc.chapters.forEach(chapter => {
-          fullText += `章节标题: ${chapter.title}\n\n`;
+          fullText += `第${chapter.id}章: ${chapter.title}\n\n`;
           fullText += `正文:\n${chapter.content}\n\n`;
           fullText += "----------------------------------------\n\n";
         });

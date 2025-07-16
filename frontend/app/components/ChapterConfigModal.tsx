@@ -21,7 +21,7 @@ interface ChapterConfigModalProps {
 }
 
 export default function ChapterConfigModal({ isOpen, onClose, onSubmit, initialConfig, isRegenerating, isSubmitting }: ChapterConfigModalProps) {
-    const [config, setConfig] = useState<ChapterBulkCreateConfig>({ title: '', summary: '', word_count_min: 2000, word_count_max: 4000, count: 1 });
+    const [config, setConfig] = useState<ChapterBulkCreateConfig>({ title: '', summary: '', word_count_min: 1000, word_count_max: 10000, count: 1 });
 
     useEffect(() => {
         if (initialConfig) {
@@ -29,8 +29,8 @@ export default function ChapterConfigModal({ isOpen, onClose, onSubmit, initialC
                 ...prev,
                 title: initialConfig.title || '',
                 summary: initialConfig.summary || '',
-                word_count_min: initialConfig.word_count_min || 2000,
-                word_count_max: initialConfig.word_count_max || 4000,
+                word_count_min: initialConfig.word_count_min || 1000,
+                word_count_max: initialConfig.word_count_max || 10000,
             }));
         }
     }, [initialConfig]);

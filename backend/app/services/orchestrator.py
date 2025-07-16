@@ -328,15 +328,15 @@ class Orchestrator:
             # Merge override config with novel's base config
             # Override takes precedence
             final_config = {
-                "word_count_min": novel_config.get("word_count_min", 2000),
-                "word_count_max": novel_config.get("word_count_max", 4000),
+                "word_count_min": novel_config.get("word_count_min", 1000),
+                "word_count_max": novel_config.get("word_count_max", 10000),
                 "language": novel_config.get("language", "Chinese"),
                 **config_override.model_dump(exclude_unset=True) # type: ignore
             }
         else:
             final_config = {
-                "word_count_min": novel_config.get("word_count_min", 2000),
-                "word_count_max": novel_config.get("word_count_max", 4000),
+                "word_count_min": novel_config.get("word_count_min", 1000),
+                "word_count_max": novel_config.get("word_count_max", 10000),
                 "language": novel_config.get("language", "Chinese"),
                 "summary": "Continue the story logically from the previous chapter.",
                 "existing_title": None,
@@ -349,8 +349,8 @@ class Orchestrator:
             summary=final_config.get("summary", ""),
             context=context,
             language=final_config.get("language", "Chinese"),
-            word_count_min=final_config.get("word_count_min", 2000),
-            word_count_max=final_config.get("word_count_max", 4000),
+            word_count_min=final_config.get("word_count_min", 1000),
+            word_count_max=final_config.get("word_count_max", 10000),
             existing_title=final_config.get("existing_title")
         )
 

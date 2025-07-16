@@ -12,10 +12,11 @@ class Novel(Base):
     # config can store settings like word_count, language, etc.
     config = Column(JSON, default=lambda: {
         "language": "Chinese", 
-        "word_count_min": 2000, 
-        "word_count_max": 4000,
+        "word_count_min": 1000, 
+        "word_count_max": 3000,
         "target_word_count": 1000000,
-        "chapters_per_arc": 10
+        "chapters_per_arc": 10,
+        "auto_novel_chapter_word_count": 1000
     })
     volumes = relationship("Volume", back_populates="novel", cascade="all, delete-orphan")
 
