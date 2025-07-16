@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import ModelSwitchingPanel from './ModelSwitchingPanel';
 
 interface HeaderProps {
@@ -14,6 +14,19 @@ const CpuChipIcon = () => (
 
 export default function Header({ onNavigate }: HeaderProps) {
   const [isModelPanelOpen, setIsModelPanelOpen] = useState(false);
+  const [modelName, setModelName] = useState<string>('');
+
+  useEffect(() => {
+    fetch('http://localhost:8000/api/v1/llm/current-config')
+      .then(res => res.json())
+      .then(data => {
+        if (data && Array.isArray(data) && data.length > 0) {
+          // 显示第一个任务的模型名
+          setModelName(data[0].model_name);
+        }
+      })
+      .catch(() => setModelName('未知模型'));
+  }, []);
 
   return (
     <>
@@ -25,8 +38,12 @@ export default function Header({ onNavigate }: HeaderProps) {
             <button onClick={() => onNavigate('works')} className="hover:text-blue-600">我的作品</button>
           </nav>
         </div>
-        
         <div className="flex items-center space-x-4">
+          {modelName && (
+            <span className="px-2 py-1 bg-blue-50 text-blue-700 rounded text-xs font-semibold border border-blue-200" title="当前模型">
+              {modelName}
+            </span>
+          )}
           <button
             onClick={() => setIsModelPanelOpen(true)}
             className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
