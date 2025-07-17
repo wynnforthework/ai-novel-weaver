@@ -9,6 +9,8 @@ from typing import Dict, Any, Optional, List, Union, Tuple
 from datetime import datetime
 
 from .base import DataProvider
+# Import models directly from the models directory to avoid duplicate definitions
+from ...models.novel import Novel, Volume, Arc, Chapter, NovelConfig
 
 logger = logging.getLogger(__name__)
 
@@ -247,8 +249,7 @@ class CharacterRelationshipDataProvider(DataProvider):
         except Exception as e:
             logger.error(f"Error retrieving character relationship data: {e}")
             return {'error': str(e)}
-class
- TimelineDataProvider(DataProvider):
+class TimelineDataProvider(DataProvider):
     """Data provider for timeline visualization."""
     
     def __init__(self, novel_id: int):
@@ -572,8 +573,9 @@ class WorldMapDataProvider(DataProvider):
             
         except Exception as e:
             logger.error(f"Error retrieving world map data: {e}")
-            return {'error': str(e)}class Ch
-aracterArcDataProvider(DataProvider):
+            return {'error': str(e)}
+
+class CharacterArcDataProvider(DataProvider):
     """Data provider for character arc visualization."""
     
     def __init__(self, novel_id: int):

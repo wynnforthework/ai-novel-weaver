@@ -16,6 +16,9 @@ from .options import NovelStructureOptions, CharacterRelationshipOptions, Timeli
 from .data_providers import NovelStructureDataProvider, CharacterRelationshipDataProvider, TimelineDataProvider, WorldMapDataProvider, CharacterArcDataProvider, ThemeAnalysisDataProvider
 from .results import ImageVisualizationResult
 
+# Import models directly from the models directory to avoid duplicate definitions
+from ...models.novel import Novel, Volume, Arc, Chapter, NovelConfig
+
 logger = logging.getLogger(__name__)
 
 class NovelStructureVisualizer(BaseVisualizer):
@@ -793,8 +796,7 @@ class CharacterRelationshipVisualizer(BaseVisualizer):
                 shadow=True
             )
 
-cla
-ss TimelineVisualizer(BaseVisualizer):
+class TimelineVisualizer(BaseVisualizer):
     """Visualizer for story timeline."""
     
     def __init__(self, data_provider: TimelineDataProvider):
@@ -1069,8 +1071,7 @@ ss TimelineVisualizer(BaseVisualizer):
             frameon=True,
             fancybox=True
         )
-c
-lass WorldMapVisualizer(BaseVisualizer):
+class WorldMapVisualizer(BaseVisualizer):
     """Visualizer for world map."""
     
     def __init__(self, data_provider: WorldMapDataProvider):
@@ -1131,7 +1132,7 @@ lass WorldMapVisualizer(BaseVisualizer):
         
         return fig    
   
-  def save(self, path: str, options: Optional[WorldMapOptions] = None) -> ImageVisualizationResult:
+    def save(self, path: str, options: Optional[WorldMapOptions] = None) -> ImageVisualizationResult:
         """
         Save the world map visualization to a file.
         
@@ -1262,7 +1263,7 @@ lass WorldMapVisualizer(BaseVisualizer):
         # Add a border
         ax.plot([0, 1, 1, 0, 0], [0, 0, 1, 1, 0], 'k-', linewidth=1, alpha=0.5)    
    
- def _draw_locations(self, ax, locations: List[Dict]):
+    def _draw_locations(self, ax, locations: List[Dict]):
         """
         Draw locations on the map.
         
@@ -1483,8 +1484,9 @@ lass WorldMapVisualizer(BaseVisualizer):
                 fontsize=8,
                 frameon=True,
                 fancybox=True
-            )cl
-ass CharacterArcVisualizer(BaseVisualizer):
+            )
+            
+class CharacterArcVisualizer(BaseVisualizer):
     """Visualizer for character arcs."""
     
     def __init__(self, data_provider: CharacterArcDataProvider):
@@ -1696,8 +1698,9 @@ ass CharacterArcVisualizer(BaseVisualizer):
                 fontsize=8,
                 frameon=True,
                 fancybox=True
-            )    d
-ef _draw_multi_metric_arcs(self, ax, characters: List[Dict], chapters: List[Dict], metrics: List[str], options: CharacterArcOptions):
+            )    
+            
+    def _draw_multi_metric_arcs(self, ax, characters: List[Dict], chapters: List[Dict], metrics: List[str], options: CharacterArcOptions):
         """
         Draw character arcs with multiple metrics.
         
@@ -1832,8 +1835,9 @@ ef _draw_multi_metric_arcs(self, ax, characters: List[Dict], chapters: List[Dict
         genre_key = genre.lower().replace(' ', '_')
         
         # Return metrics for the genre, or default metrics if genre not found
-        return genre_metrics.get(genre_key, ['emotional_state', 'power', 'morality', 'knowledge', 'relationships'])class Th
-emeAnalysisVisualizer(BaseVisualizer):
+        return genre_metrics.get(genre_key, ['emotional_state', 'power', 'morality', 'knowledge', 'relationships'])
+        
+class ThemeAnalysisVisualizer(BaseVisualizer):
     """Visualizer for theme analysis."""
     
     def __init__(self, data_provider: ThemeAnalysisDataProvider):
@@ -2106,7 +2110,8 @@ emeAnalysisVisualizer(BaseVisualizer):
         
         # Add grid
         ax.grid(True, linestyle='--', alpha=0.7, axis='y') 
-   def add_custom_theme(self, theme_name: str, theme_description: str, keywords: List[str], importance: float = 5.0) -> bool:
+   
+    def add_custom_theme(self, theme_name: str, theme_description: str, keywords: List[str], importance: float = 5.0) -> bool:
         """
         Add a custom theme definition.
         

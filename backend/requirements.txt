@@ -10,7 +10,6 @@ sqlalchemy
 matplotlib
 numpy
 jinja2
-isualization dependencies
 networkx
 plotly
 pandas

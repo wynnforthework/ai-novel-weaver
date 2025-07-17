@@ -483,8 +483,9 @@ class NovelVisualizer:
                 raise VisualizationError(f"Unsupported export format: {format}")
         except Exception as e:
             logger.error(f"Error exporting visualization: {e}")
-            raise VisualizationError(f"Failed to export visualization: {e}")  
-  def share_visualization(self, viz_type: str) -> str:
+            raise VisualizationError(f"Failed to export visualization: {e}")
+            
+    def share_visualization(self, viz_type: str) -> str:
         """
         Generate a shareable link for a visualization.
         
