@@ -321,7 +321,7 @@ class TimelineDataProvider(DataProvider):
                     chapters.extend(arc.chapters)
                 
                 # Sort chapters by order
-                chapters = sorted(chapters, key=lambda x: x.order if hasattr(x, 'order') else 0)
+                chapters = sorted(chapters, key=lambda x: x.order if hasattr(x, 'order') and x.order is not None else 0)
                 
                 # Get events
                 events = []
@@ -344,10 +344,10 @@ class TimelineDataProvider(DataProvider):
                     'id': chapter.id,
                     'title': chapter.title,
                     'type': 'chapter',
-                    'chapter_number': chapter.chapter_number,
-                    'summary': chapter.summary if hasattr(chapter, 'summary') else None,
+                    'chapter_number': getattr(chapter, 'order', 0) or 0,
+                    'summary': getattr(chapter, 'summary', None),
                     'is_flashback': is_flashback,
-                    'time_position': chapter.chapter_number,  # Default position based on chapter number
+                    'time_position': getattr(chapter, 'order', 0) or 0,  # Default position based on chapter number
                 }
                 
                 # Add time-specific fields if available
@@ -394,8 +394,8 @@ class TimelineDataProvider(DataProvider):
                 
                 timeline_items.append(timeline_item)
             
-            # Sort timeline items by time_position
-            timeline_items = sorted(timeline_items, key=lambda x: x.get('time_position', 0))
+            # Sort timeline items by time_position, handling None values
+            timeline_items = sorted(timeline_items, key=lambda x: x.get('time_position', 0) or 0)
             
             # Create the final data structure
             result = {
@@ -403,8 +403,8 @@ class TimelineDataProvider(DataProvider):
                 'time_unit': time_unit,
                 'metadata': {
                     'item_count': len(timeline_items),
-                    'start_position': timeline_items[0]['time_position'] if timeline_items else 0,
-                    'end_position': timeline_items[-1]['time_position'] if timeline_items else 0,
+                    'start_position': timeline_items[0]['time_position'] if timeline_items and timeline_items[0]['time_position'] is not None else 0,
+                    'end_position': timeline_items[-1]['time_position'] if timeline_items and timeline_items[-1]['time_position'] is not None else 0,
                     'retrieved_at': datetime.now().isoformat()
                 }
             }
@@ -699,7 +699,7 @@ class CharacterArcDataProvider(DataProvider):
                     chapters.extend(arc.chapters)
                 
                 # Sort chapters by order
-                chapters = sorted(chapters, key=lambda x: x.order if hasattr(x, 'order') else 0)
+                chapters = sorted(chapters, key=lambda x: getattr(x, 'order', 0) or 0)
                 
                 # Get character development data
                 character_developments = []
@@ -739,7 +739,7 @@ class CharacterArcDataProvider(DataProvider):
                     # Create development point
                     dev_point = {
                         'chapter_id': chapter.id,
-                        'chapter_number': chapter.chapter_number,
+                        'chapter_number': getattr(chapter, 'order', 0) or 0,
                         'metrics': {}
                     }
                     
@@ -769,7 +769,7 @@ class CharacterArcDataProvider(DataProvider):
             # Create the final data structure
             result = {
                 'characters': characters_data,
-                'chapters': [{'id': c.id, 'number': c.chapter_number, 'title': c.title} for c in chapters],
+                'chapters': [{'id': c.id, 'number': getattr(c, 'order', 0) or 0, 'title': c.title} for c in chapters],
                 'metrics': metrics,
                 'metadata': {
                     'character_count': len(characters_data),
@@ -798,7 +798,7 @@ class CharacterArcDataProvider(DataProvider):
         """
         for metric in metrics:
             # Find min and max values for this metric
-            values = [point['metrics'].get(metric, 0) for point in development_points]
+            values = [point['metrics'].get(metric, 0) for point in development_points if point['metrics'].get(metric) is not None]
             if not values:
                 continue
                 
@@ -883,15 +883,28 @@ class ThemeAnalysisDataProvider(DataProvider):
             theme_names = kwargs.get('themes')
             normalize = kwargs.get('normalize', True)
             
-            # Get novel
-            novel = Novel.get(self.novel_id)
-            if not novel:
-                logger.error(f"Novel with ID {self.novel_id} not found")
-                return {'error': f"Novel with ID {self.novel_id} not found"}
-            
-            # Get chapters
-            chapters = Chapter.filter(novel_id=self.novel_id)
-            chapters = sorted(chapters, key=lambda x: x.chapter_number)
+            # Create a new session for theme analysis
+            theme_db = SessionLocal()
+            try:
+                # Get novel
+                novel = theme_db.query(Novel).filter(Novel.id == self.novel_id).first()
+                if not novel:
+                    logger.error(f"Novel with ID {self.novel_id} not found")
+                    return {'error': f"Novel with ID {self.novel_id} not found"}
+                
+                # Get chapters
+                volumes = novel.volumes
+                arcs = []
+                for volume in volumes:
+                    arcs.extend(volume.arcs)
+                
+                chapters = []
+                for arc in arcs:
+                    chapters.extend(arc.chapters)
+                
+                chapters = sorted(chapters, key=lambda x: x.order if hasattr(x, 'order') and x.order is not None else 0)
+            finally:
+                theme_db.close()
             
             # Get themes
             themes = []
@@ -935,7 +948,7 @@ class ThemeAnalysisDataProvider(DataProvider):
                     
                     theme_data['chapter_presence'].append({
                         'chapter_id': chapter.id,
-                        'chapter_number': chapter.chapter_number,
+                        'chapter_number': chapter.order if hasattr(chapter, 'order') else None,
                         'strength': presence
                     })
                 
@@ -948,7 +961,7 @@ class ThemeAnalysisDataProvider(DataProvider):
             # Create the final data structure
             result = {
                 'themes': themes_data,
-                'chapters': [{'id': c.id, 'number': c.chapter_number, 'title': c.title} for c in chapters],
+                'chapters': [{'id': c.id, 'number': c.order if hasattr(c, 'order') else None, 'title': c.title} for c in chapters],
                 'metadata': {
                     'theme_count': len(themes_data),
                     'chapter_count': len(chapters),
