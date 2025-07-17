@@ -41,20 +41,30 @@ class NovelStructureDataProvider(DataProvider):
         start_time = time.time()
         
         try:
-            # Use the models already imported at the top of the file
-            # No need to import again
+            # Use SQLAlchemy's session to query the database
+            from ...db.session import SessionLocal
             
-            # Get novel data
-            novel = Novel.get(self.novel_id)
-            if not novel:
-                logger.error(f"Novel with ID {self.novel_id} not found")
-                return {'error': f"Novel with ID {self.novel_id} not found"}
-            
-            # Get arcs
-            arcs = Arc.filter(novel_id=self.novel_id)
-            
-            # Get chapters
-            chapters = Chapter.filter(novel_id=self.novel_id)
+            # Create a new session
+            db = SessionLocal()
+            try:
+                # Get novel data
+                novel = db.query(Novel).filter(Novel.id == self.novel_id).first()
+                if not novel:
+                    logger.error(f"Novel with ID {self.novel_id} not found")
+                    return {'error': f"Novel with ID {self.novel_id} not found"}
+                
+                # Get volumes
+                volumes = novel.volumes
+                
+                # Get arcs from all volumes
+                arcs = []
+                for volume in volumes:
+                    arcs.extend(volume.arcs)
+                
+                # Get chapters from all arcs
+                chapters = []
+                for arc in arcs:
+                    chapters.extend(arc.chapters)
             
             # Format data
             novel_data = {

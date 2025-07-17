@@ -19,7 +19,7 @@ if config.config_file_name is not None:
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
 from backend.app.db.session import Base
-from backend.app.db.models import novel # Import all your models here
+from backend.app.models import novel # Import models from the correct location
 target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,

@@ -54,7 +54,9 @@ class Volume(Base):
     id = Column(Integer, primary_key=True, index=True)
     novel_id = Column(Integer, ForeignKey("novels.id"))
     title = Column(String)
+    summary = Column(Text, nullable=True)  # Added to match database schema
     blueprint = Column(Text)
+    order = Column(Integer, nullable=True)  # Added to match database schema
     
     # Relationships
     novel = relationship("Novel", back_populates="volumes")
@@ -69,6 +71,7 @@ class Arc(Base):
     volume_id = Column(Integer, ForeignKey("volumes.id"))
     title = Column(String)
     summary = Column(Text)
+    order = Column(Integer, nullable=True)  # Added to match database schema
     
     # Relationships
     volume = relationship("Volume", back_populates="arcs")
@@ -85,6 +88,7 @@ class Chapter(Base):
     summary = Column(Text)
     content = Column(Text)
     version = Column(Integer, default=1)
+    order = Column(Integer, nullable=True)  # Added to match database schema
     
     # Relationships
     arc = relationship("Arc", back_populates="chapters")

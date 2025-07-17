@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { ConfigForm } from './ConfigForm';
-import VisualizationDashboardWidget from './VisualizationDashboardWidget';
 
 interface ChatMessage {
     user: string;
@@ -26,7 +25,7 @@ interface HomeViewProps {
 export default function HomeView({ onChatSubmit, isSubmitting, novelConfig, onNovelConfigChange, chatHistory, onCreateNovel, onOpenAutoNovelModal, novels = [] }: HomeViewProps) {
     const [prompt, setPrompt] = useState('');
     const [recentNovels, setRecentNovels] = useState<Novel[]>([]);
-    
+
     // Fetch recent novels if not provided
     useEffect(() => {
         if (novels.length === 0) {
