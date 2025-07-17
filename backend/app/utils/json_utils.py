@@ -51,6 +51,50 @@ def extract_json_from_string(text: str) -> Optional[str]:
         except json.JSONDecodeError:
             pass
     
+    # 查找常见的LLM前缀后面的JSON对象
+    common_prefixes = [
+        r'Here is the JSON object with the generated chapter content:',
+        r'Here is the chapter I generated, following your detailed requirements:',
+        r'Here is the JSON object:',
+        r'Here is the requested JSON:',
+        r'Here\'s the JSON:',
+        r'The JSON object is:',
+        r'Generated JSON:',
+        r'JSON response:',
+        r'Here is the JSON output for the chapter:'
+    ]
+    
+    for prefix in common_prefixes:
+        # 尝试移除前缀并解析
+        if prefix in text:
+            try:
+                # 分割文本并获取后半部分
+                _, json_part = text.split(prefix, 1)
+                json_part = json_part.strip()
+                # 如果后半部分以{开头，尝试解析
+                if json_part.startswith('{'):
+                    # 找到匹配的闭合括号
+                    open_braces = 0
+                    end_pos = 0
+                    for i, char in enumerate(json_part):
+                        if char == '{':
+                            open_braces += 1
+                        elif char == '}':
+                            open_braces -= 1
+                            if open_braces == 0:
+                                end_pos = i + 1
+                                break
+                    
+                    if end_pos > 0:
+                        potential_json = json_part[:end_pos]
+                        try:
+                            json.loads(potential_json)
+                            return potential_json
+                        except json.JSONDecodeError:
+                            pass
+            except (ValueError, IndexError):
+                pass
+    
     # 查找以{开头，以}结尾的JSON对象
     json_pattern = r'\{.*\}'
     match = re.search(json_pattern, text, re.DOTALL)
@@ -118,15 +162,39 @@ def safe_extract_json_with_fallback(text: str, fallback_data: dict) -> dict:
     logger = logging.getLogger(__name__)
     
     # 检查是否是错误信息
-    if text.startswith("Error:"):
+    if text and isinstance(text, str) and text.startswith("Error:"):
         logger.warning(f"Detected error message in LLM response: {text[:100]}...")
         return fallback_data
+    
+    # 检查输入是否为空
+    if not text or not isinstance(text, str):
+        logger.warning("Empty or non-string input received")
+        return fallback_data
+
+    logger.warning(f"raw_json: {text}")
     
     # 尝试提取JSON
     json_str = extract_json_from_string(text)
     if json_str:
         try:
-            return json.loads(json_str)
+            parsed_data = json.loads(json_str)
+            logger.info("Successfully extracted and parsed JSON")
+            
+            # 验证解析出的数据是否包含必要的字段
+            if isinstance(parsed_data, dict):
+                # 检查是否有缺失的关键字段
+                missing_keys = [key for key in fallback_data.keys() if key not in parsed_data]
+                if missing_keys:
+                    logger.warning(f"Extracted JSON is missing keys: {missing_keys}")
+                    # 补充缺失的字段
+                    for key in missing_keys:
+                        parsed_data[key] = fallback_data[key]
+                    logger.info("Added missing keys from fallback data")
+                
+                return parsed_data
+            else:
+                logger.warning("Extracted JSON is not a dictionary")
+                return fallback_data
         except json.JSONDecodeError as e:
             logger.warning(f"Failed to parse extracted JSON: {e}")
     
