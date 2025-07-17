@@ -11,6 +11,8 @@ interface MyWorksViewProps {
 }
 
 export default function MyWorksView({ novels = [], isLoading, onSelectNovel, onDeleteNovel, onExportNovel, onAnalyzeBlueprint }: MyWorksViewProps) {
+    console.log(novels)
+    
     if (isLoading) {
         return <div className="text-center p-10">加载中...</div>;
     }
@@ -19,7 +21,6 @@ export default function MyWorksView({ novels = [], isLoading, onSelectNovel, onD
         <main className="flex-1 p-8 overflow-y-auto bg-gray-100">
             <div className="max-w-6xl mx-auto">
                 <h1 className="text-3xl font-bold mb-6">我的作品</h1>
-                
                 {novels.length === 0 ? (
                     <div className="text-center py-20 bg-white rounded-lg shadow">
                         <p className="text-gray-500">您还没有任何作品。</p>

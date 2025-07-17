@@ -10,11 +10,12 @@ import ChapterConfigModal, { ChapterConfig, ChapterBulkCreateConfig } from './co
 import BlueprintView, { BlueprintAnalysis } from './components/BlueprintView';
 import QualityScoreView from './components/QualityScoreView';
 import MyWorksView from './components/MyWorksView';
-import HomeView from './components/HomeViewWithDashboard';
+import HomeView from './components/HomeView';
 import LoadingModal from './components/LoadingModal';
 import AutoNovelModal from './components/AutoNovelModal';
+import DashboardView from './components/DashboardView';
 
-type MainView = 'home' | 'works' | 'editor';
+type MainView = 'home' | 'works' | 'editor' | 'dashboard';
 
 interface ChatMessage {
   user: string;
@@ -178,7 +179,7 @@ function HomeComponent() {
       });
   };
 
-  const handleNavigate = (view: 'home' | 'works') => {
+  const handleNavigate = (view: 'home' | 'works' | 'dashboard') => {
     const newPath = view === 'home' ? '/' : `/?view=${view}`;
     router.push(newPath);
     // State will be updated by the useEffect listening to searchParams
@@ -539,6 +540,14 @@ function HomeComponent() {
           onDeleteNovel={handleDeleteNovel}
           onExportNovel={handleExportNovel}
           onAnalyzeBlueprint={handleAnalyzeBlueprint}
+        />
+      );
+    }
+    if (mainView === 'dashboard') {
+      return (
+        <DashboardView 
+          novels={novels}
+          isLoading={isLoadingNovels}
         />
       );
     }
