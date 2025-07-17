@@ -1,7 +1,10 @@
 from .base import BaseAgent
-from ...services.llm_service import LLMService
+from ...services.llm_service import LLMService, TaskType
 from ...db.models.novel import Novel as NovelORM
 import json
+import logging
+
+logger = logging.getLogger(__name__)
 
 class NovelAnalysisAgent(BaseAgent):
     """
@@ -122,8 +125,24 @@ class NovelAnalysisAgent(BaseAgent):
 }}
 """
         
+        # 使用模型选择器选择最适合的模型
+        model_id, complexity, selection_reason = self.model_selector.select_best_model(
+            prompt=prompt,
+            context=full_text[:5000],  # 使用部分小说内容作为上下文
+            task_type=TaskType.ANALYSIS,
+            expected_output_length=4000,
+            creativity_required=False  # 分析任务不需要高创意性
+        )
+        
+        logger.info(f"Selected model {model_id} for novel analysis (complexity: {complexity.value})")
+        logger.info(f"Selection reason: {selection_reason['reason']}")
+        
         print("Generating novel analysis...")
-        raw_response = self.llm_service.generate_text(prompt, max_tokens=4000)
+        raw_response = self.llm_service.generate_text(
+            prompt, 
+            model=model_id,
+            max_tokens=4000
+        )
         
         try:
             # Clean up the response to ensure it's valid JSON

@@ -10,7 +10,7 @@ import ChapterConfigModal, { ChapterConfig, ChapterBulkCreateConfig } from './co
 import BlueprintView, { BlueprintAnalysis } from './components/BlueprintView';
 import QualityScoreView from './components/QualityScoreView';
 import MyWorksView from './components/MyWorksView';
-import HomeView from './components/HomeView';
+import HomeView from './components/HomeViewWithDashboard';
 import LoadingModal from './components/LoadingModal';
 import AutoNovelModal from './components/AutoNovelModal';
 

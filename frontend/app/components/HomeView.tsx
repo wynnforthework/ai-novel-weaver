@@ -1,9 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ConfigForm } from './ConfigForm';
+import VisualizationDashboardWidget from './VisualizationDashboardWidget';
 
 interface ChatMessage {
     user: string;
     ai: string;
+}
+
+interface Novel {
+    id: number;
+    title: string;
 }
 
 interface HomeViewProps {
@@ -14,10 +20,29 @@ interface HomeViewProps {
     onNovelConfigChange: (newConfig: object) => void;
     onCreateNovel: (config: object) => void;
     onOpenAutoNovelModal: () => void;
+    novels?: Novel[];
 }
 
-export default function HomeView({ onChatSubmit, isSubmitting, novelConfig, onNovelConfigChange, chatHistory, onCreateNovel, onOpenAutoNovelModal }: HomeViewProps) {
+export default function HomeView({ onChatSubmit, isSubmitting, novelConfig, onNovelConfigChange, chatHistory, onCreateNovel, onOpenAutoNovelModal, novels = [] }: HomeViewProps) {
     const [prompt, setPrompt] = useState('');
+    const [recentNovels, setRecentNovels] = useState<Novel[]>([]);
+    
+    // Fetch recent novels if not provided
+    useEffect(() => {
+        if (novels.length === 0) {
+            fetch("http://localhost:8000/api/v1/novels/debug/simple")
+                .then((res) => res.json())
+                .then((data) => {
+                    setRecentNovels(data);
+                })
+                .catch((err) => {
+                    console.error("Failed to fetch novels:", err);
+                    setRecentNovels([]);
+                });
+        } else {
+            setRecentNovels(novels);
+        }
+    }, [novels]);
 
     const handleSubmit = () => {
         if (prompt.trim()) {

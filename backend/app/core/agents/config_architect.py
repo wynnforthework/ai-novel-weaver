@@ -1,6 +1,9 @@
 from .base import BaseAgent
-from ...services.llm_service import LLMService
+from ...services.llm_service import LLMService, TaskType
 import json
+import logging
+
+logger = logging.getLogger(__name__)
 
 CONFIG_ARCHITECT_PROMPT = """
 # Role: 小说设定架构师
@@ -100,7 +103,7 @@ class ConfigArchitectAgent(BaseAgent):
     """
 
     def __init__(self, llm_service: LLMService):
-        self.llm_service = llm_service
+        super().__init__(llm_service)
 
     def execute(self, user_command: str, current_config: dict) -> str:
         """
@@ -126,9 +129,22 @@ class ConfigArchitectAgent(BaseAgent):
 你的输出必须是且仅是一个有效的JSON对象，不要包含任何其他说明、注释或代码块标记。
 """
 
+        # 使用模型选择器选择最适合的模型
+        model_id, complexity, selection_reason = self.model_selector.select_best_model(
+            prompt=prompt,
+            context=config_str,
+            task_type=TaskType.WORLD_BUILDING,
+            expected_output_length=len(config_str) * 1.5,  # 预估输出长度
+            creativity_required=True
+        )
+        
+        # 记录模型选择信息
+        print(f"Selected model {model_id} for config architecture (complexity: {complexity.value})")
+        print(f"Selection reason: {selection_reason['reason']}")
+        
         response_str = self.llm_service.generate_text(
             prompt,
-            model="openai/gpt-4o",
+            model=model_id,
             max_tokens=4096 
         )
         return response_str 

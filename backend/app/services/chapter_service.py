@@ -1,6 +1,7 @@
 import json
 import re
-from typing import List, Optional
+import logging
+from typing import List, Optional, Dict, Any
 
 from sqlalchemy.orm import Session
 from ..schemas.novel import ChapterCreateConfig, ChapterRegenerateConfig, Chapter, ChapterBulkCreateConfig
@@ -11,8 +12,13 @@ from .context_assembler import ContextAssembler
 from ..core.agents.content import ContentAgent
 from ..core.memory.episodic import EpisodicLayer
 from ..core.memory.semantic import SemanticLayer
+from ..core.memory.memory_manager import MemoryManager
+from ..core.orchestrator.agent_coordinator import AgentCoordinator
+from ..core.quality.quality_controller import QualityController
 from ..services.orchestrator import Orchestrator
 from ..utils.json_utils import safe_extract_json_with_fallback
+
+logger = logging.getLogger(__name__)
 
 
 def extract_json_from_string(s: str) -> Optional[str]:
@@ -329,3 +335,268 @@ def create_chapter_content(db: Session, chapter_id: int, config: ChapterCreateCo
     db.commit()
     db.refresh(chapter)
     return chapter 
+
+def create_chapter_with_coordinator(db: Session, arc_id: int, config: ChapterCreateConfig) -> Dict[str, Any]:
+    """
+    使用智能体协调器创建章节，包括质量控制和自动改进
+    """
+    arc = arc_crud.get_arc(db, arc_id)
+    if not arc:
+        raise ValueError(f"Arc with id {arc_id} not found.")
+    
+    novel = arc.volume.novel
+    novel_config = novel.config or {}
+    
+    # 初始化智能体协调器和质量控制器
+    llm_service = LLMService()
+    coordinator = AgentCoordinator(llm_service, novel.id)
+    quality_controller = QualityController(llm_service)
+    
+    # 创建模拟Arc对象用于协调器
+    mock_arc = type('obj', (object,), {
+        'id': arc.id,
+        'title': arc.title
+    })
+    
+    # 获取语言和字数设置
+    language = novel_config.get("language", "Chinese")
+    word_count_min = config.word_count_min or novel_config.get("word_count_min", 1000)
+    word_count_max = config.word_count_max or novel_config.get("word_count_max", 10000)
+    
+    # 步骤1: 使用协调器创建章节
+    logger.info(f"Creating chapter for arc: {arc.title} using coordinator")
+    chapter_data = coordinator.create_chapter(mock_arc, language, word_count_min, word_count_max)
+    
+    # 步骤2: 创建章节ORM对象
+    final_title = config.title or chapter_data.get("title", f"第 {len(arc.chapters) + 1} 章")
+    final_summary = config.summary or chapter_data.get("summary", "AI generated summary.")
+    final_content = chapter_data.get("content", "Error: AI did not return content.")
+    
+    new_chapter = ChapterORM(
+        title=final_title,
+        summary=final_summary,
+        content=final_content,
+        arc_id=arc_id
+    )
+    arc.chapters.append(new_chapter)
+    
+    db.commit()
+    db.refresh(new_chapter)
+    
+    # 步骤3: 分析章节，提取世界状态和角色信息
+    analysis_result = coordinator.analyze_chapter(new_chapter)
+    
+    # 步骤4: 质量评估和自动改进
+    context = _get_context_for_new_chapter(db, arc)
+    context_dict = {"context": context}
+    
+    quality_result = quality_controller.evaluate_chapter(new_chapter, context_dict)
+    
+    # 如果质量评估结果低于阈值，自动改进
+    if quality_result.get("needs_improvement", False):
+        logger.info(f"Chapter quality needs improvement, auto-improving...")
+        improvement_result = quality_controller.auto_improve_chapter(
+            new_chapter, 
+            context_dict, 
+            language, 
+            word_count_min, 
+            word_count_max
+        )
+        
+        if improvement_result.get("improved", False):
+            # 更新章节内容
+            new_chapter.content = improvement_result["content"]
+            db.commit()
+            db.refresh(new_chapter)
+    
+    return {
+        "chapter": new_chapter,
+        "analysis": analysis_result,
+        "quality_assessment": quality_result
+    }
+
+def auto_create_novel_section(db: Session, novel_id: int, concept: str, chapter_count: int = 3) -> Dict[str, Any]:
+    """
+    自动创建小说的一个部分，包括情节弧线和多个章节
+    """
+    novel = db.query(NovelORM).filter(NovelORM.id == novel_id).first()
+    if not novel:
+        raise ValueError(f"Novel with id {novel_id} not found.")
+    
+    novel_config = novel.config or {}
+    
+    # 初始化智能体协调器
+    llm_service = LLMService()
+    coordinator = AgentCoordinator(llm_service, novel_id)
+    
+    # 步骤1: 规划下一步行动
+    decision = coordinator.plan_next_step(novel)
+    
+    results = {
+        "decision": decision,
+        "volumes": [],
+        "arcs": [],
+        "chapters": []
+    }
+    
+    # 步骤2: 根据决策执行相应操作
+    if decision == "GENERATE_NEW_VOLUME":
+        # 创建新卷
+        volume_title = f"第 {len(novel.volumes) + 1} 卷"
+        new_volume = NovelORM.Volume(title=volume_title, novel_id=novel.id)
+        novel.volumes.append(new_volume)
+        db.commit()
+        db.refresh(new_volume)
+        results["volumes"].append(new_volume)
+        
+        # 为新卷创建情节弧线
+        mock_volume = type('obj', (object,), {
+            'id': new_volume.id,
+            'title': new_volume.title
+        })
+        
+        arc_outline = coordinator.create_arc_outline(mock_volume)
+        
+        # 创建情节弧线ORM对象
+        new_arc = NovelORM.Arc(
+            title=f"第 {len(new_volume.arcs) + 1} 情节弧线",
+            summary=arc_outline,
+            volume_id=new_volume.id
+        )
+        new_volume.arcs.append(new_arc)
+        db.commit()
+        db.refresh(new_arc)
+        results["arcs"].append(new_arc)
+        
+        # 为新情节弧线创建章节
+        for i in range(chapter_count):
+            chapter_config = ChapterCreateConfig()
+            chapter_result = create_chapter_with_coordinator(db, new_arc.id, chapter_config)
+            results["chapters"].append(chapter_result["chapter"])
+    
+    elif decision == "GENERATE_NEW_ARC":
+        # 获取最新卷
+        current_volume = novel.volumes[-1] if novel.volumes else None
+        if not current_volume:
+            raise ValueError("No volumes found in novel.")
+        
+        # 为当前卷创建新情节弧线
+        mock_volume = type('obj', (object,), {
+            'id': current_volume.id,
+            'title': current_volume.title
+        })
+        
+        arc_outline = coordinator.create_arc_outline(mock_volume)
+        
+        # 创建情节弧线ORM对象
+        new_arc = NovelORM.Arc(
+            title=f"第 {len(current_volume.arcs) + 1} 情节弧线",
+            summary=arc_outline,
+            volume_id=current_volume.id
+        )
+        current_volume.arcs.append(new_arc)
+        db.commit()
+        db.refresh(new_arc)
+        results["arcs"].append(new_arc)
+        
+        # 为新情节弧线创建章节
+        for i in range(chapter_count):
+            chapter_config = ChapterCreateConfig()
+            chapter_result = create_chapter_with_coordinator(db, new_arc.id, chapter_config)
+            results["chapters"].append(chapter_result["chapter"])
+    
+    else:  # GENERATE_CHAPTER
+        # 获取最新情节弧线
+        current_volume = novel.volumes[-1] if novel.volumes else None
+        if not current_volume:
+            raise ValueError("No volumes found in novel.")
+        
+        current_arc = current_volume.arcs[-1] if current_volume.arcs else None
+        if not current_arc:
+            raise ValueError("No arcs found in current volume.")
+        
+        # 为当前情节弧线创建新章节
+        for i in range(chapter_count):
+            chapter_config = ChapterCreateConfig()
+            chapter_result = create_chapter_with_coordinator(db, current_arc.id, chapter_config)
+            results["chapters"].append(chapter_result["chapter"])
+    
+    return results
+
+def analyze_novel_quality(db: Session, novel_id: int) -> Dict[str, Any]:
+    """
+    分析小说质量并提供改进建议
+    """
+    novel = db.query(NovelORM).filter(NovelORM.id == novel_id).first()
+    if not novel:
+        raise ValueError(f"Novel with id {novel_id} not found.")
+    
+    # 初始化质量控制器
+    llm_service = LLMService()
+    quality_controller = QualityController(llm_service)
+    
+    # 分析小说质量
+    analysis_result = quality_controller.evaluate_novel(novel)
+    
+    return analysis_result
+
+def create_chapter_content(db: Session, chapter_id: int, config: ChapterCreateConfig) -> Optional[ChapterORM]:
+    """
+    为已有章纲的章节创建正文内容，并进行质量控制
+    """
+    chapter = chapter_crud.get_chapter(db, chapter_id)
+    if not chapter:
+        raise ValueError(f"Chapter with id {chapter_id} not found.")
+
+    llm_service = LLMService()
+    content_agent = ContentAgent(llm_service)
+    quality_controller = QualityController(llm_service)
+    
+    context = _get_context_for_new_chapter(db, chapter.arc)
+    novel_config = chapter.arc.volume.novel.config or {}
+
+    # 使用已有的章纲生成正文
+    raw_response = content_agent.execute_content_only(
+        summary=chapter.summary,
+        context=context,
+        language=novel_config.get("language", "Chinese"),
+        word_count_min=config.word_count_min or novel_config.get("word_count_min", 1000),
+        word_count_max=config.word_count_max or novel_config.get("word_count_max", 10000),
+        title=chapter.title
+    )
+
+    # 准备fallback数据
+    fallback_content = "AI生成章节内容时遇到了问题，但故事仍将继续。请稍后重试生成内容。"
+    fallback_data = {
+        'content': fallback_content
+    }
+    
+    # 使用安全的JSON解析
+    generated_data = safe_extract_json_with_fallback(raw_response, fallback_data)
+    final_content = generated_data.get('content', fallback_content)
+
+    # 更新章节的正文内容
+    chapter.content = final_content
+    
+    # 质量评估和自动改进
+    context_dict = {"context": context}
+    quality_result = quality_controller.evaluate_chapter(chapter, context_dict)
+    
+    # 如果质量评估结果低于阈值，自动改进
+    if quality_result.get("needs_improvement", False):
+        logger.info(f"Chapter quality needs improvement, auto-improving...")
+        improvement_result = quality_controller.auto_improve_chapter(
+            chapter, 
+            context_dict, 
+            novel_config.get("language", "Chinese"), 
+            config.word_count_min or novel_config.get("word_count_min", 1000),
+            config.word_count_max or novel_config.get("word_count_max", 10000)
+        )
+        
+        if improvement_result.get("improved", False):
+            # 更新章节内容
+            chapter.content = improvement_result["content"]
+    
+    db.commit()
+    db.refresh(chapter)
+    return chapter

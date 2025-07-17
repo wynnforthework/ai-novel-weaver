@@ -1,6 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import AutoGenerationModal, { AutoGenerationConfig } from './AutoGenerationModal';
 import PipelineStatus from './PipelineStatus';
+import NovelTabs from './NovelTabs';
+import VisualizationView from './VisualizationView';
+import VisualizationQuickAccess from './VisualizationQuickAccess';
+import ContextMenu, { useContextMenu } from './ContextMenu';
+import { useVisualizationMenuItems } from './VisualizationContextMenu';
 
 // Corresponds to backend/app/schemas/novel.py
 export interface Chapter {
@@ -46,14 +51,19 @@ interface NovelViewProps {
 }
 
 export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCreateChapter, isSubmitting }: NovelViewProps) {
-  const [editingChapter, setEditingChapter] = React.useState<{id: number, title: string, summary: string} | null>(null);
-  
+  const [activeTab, setActiveTab] = useState<string>('content');
+  const [editingChapter, setEditingChapter] = React.useState<{ id: number, title: string, summary: string } | null>(null);
+  const [contextMenuChapter, setContextMenuChapter] = React.useState<Chapter | null>(null);
+
+  // Context menu state
+  const { contextMenu, showContextMenu, hideContextMenu } = useContextMenu();
+
   // 独立的加载状态
   const [isCreatingOutline, setIsCreatingOutline] = React.useState(false);
   const [isCreatingContent, setIsCreatingContent] = React.useState(false);
   const [creatingContentForChapter, setCreatingContentForChapter] = React.useState<number | null>(null);
   const [isKickstarting, setIsKickstarting] = React.useState(false);
-  
+
   // 自动生成相关状态
   const [isAutoGenerationModalOpen, setIsAutoGenerationModalOpen] = React.useState(false);
   const [isAutoGenerating, setIsAutoGenerating] = React.useState(false);
@@ -61,12 +71,12 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
   const [generatedChaptersCount, setGeneratedChaptersCount] = React.useState(0);
   const [currentAutoAction, setCurrentAutoAction] = React.useState<string>('');
   const [autoGenerationTimeoutId, setAutoGenerationTimeoutId] = React.useState<NodeJS.Timeout | null>(null);
-  
+
   // 使用 ref 来跟踪自动生成状态，避免异步问题
   const isAutoGeneratingRef = React.useRef(false);
 
   const handleEditClick = (chapter: Chapter) => {
-    setEditingChapter({id: chapter.id, title: chapter.title, summary: chapter.summary});
+    setEditingChapter({ id: chapter.id, title: chapter.title, summary: chapter.summary });
   };
 
   const handleCancelEdit = () => {
@@ -128,7 +138,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
         throw new Error('Failed to check structure readiness');
       }
       const data = await response.json();
-      
+
       if (data.ready) {
         // 结构完整，执行回调（如果提供）
         if (actionCallback) {
@@ -329,7 +339,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
 
     const lastChapter = allChapters[allChapters.length - 1];
     const lastChapterStatus = getChapterStatus(lastChapter);
-    
+
     if (lastChapterStatus === 'no_outline') {
       return (
         <button
@@ -385,20 +395,20 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
   const handleKickstartNovel = async () => {
     setIsKickstarting(true);
     try {
-        const response = await fetch(`http://localhost:8000/api/v1/novels/${novel.id}/kickstart`, {
-            method: 'POST',
-        });
+      const response = await fetch(`http://localhost:8000/api/v1/novels/${novel.id}/kickstart`, {
+        method: 'POST',
+      });
 
-        if (!response.ok) {
-            const errorData = await response.json();
-            throw new Error(errorData.detail || 'Failed to kickstart novel');
-        }
-        onNovelUpdate(); // Refresh the view
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.detail || 'Failed to kickstart novel');
+      }
+      onNovelUpdate(); // Refresh the view
     } catch (error) {
-        console.error(error);
-        alert(`创作启动失败: ${error instanceof Error ? error.message : String(error)}`);
+      console.error(error);
+      alert(`创作启动失败: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
-        setIsKickstarting(false);
+      setIsKickstarting(false);
     }
   }
 
@@ -410,7 +420,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
     isAutoGeneratingRef.current = true;
     setGeneratedChaptersCount(0);
     setCurrentAutoAction('准备开始自动生成...');
-    
+
     // 开始第一次生成
     setTimeout(() => {
       console.log('[自动生成] 开始执行第一次自动操作');
@@ -453,28 +463,28 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
     try {
       // 刷新小说数据
       onNovelUpdate();
-      
+
       // 等待数据更新 - 增加等待时间确保数据更新完成
       await new Promise(resolve => setTimeout(resolve, 1000));
-      
+
       // 重新获取小说数据
       const response = await fetch(`http://localhost:8000/api/v1/novels/debug/simple`);
       const novels = await response.json();
       const updatedNovel = novels.find((n: any) => n.id === novel.id);
-      
+
       if (!updatedNovel) {
         throw new Error('无法获取更新后的小说数据');
       }
-      
+
       // 使用最新的数据
-      const allChapters = updatedNovel.volumes.flatMap((volume: any) => 
-        volume.arcs.flatMap((arc: any) => 
+      const allChapters = updatedNovel.volumes.flatMap((volume: any) =>
+        volume.arcs.flatMap((arc: any) =>
           arc.chapters.map((chapter: any) => ({ ...chapter, arcId: arc.id }))
         )
       );
-      
+
       const lastArcId = updatedNovel.volumes[updatedNovel.volumes.length - 1]?.arcs[updatedNovel.volumes[updatedNovel.volumes.length - 1]?.arcs.length - 1]?.id;
-      
+
       if (allChapters.length === 0) {
         // 没有章节，需要先kickstart
         if (!lastArcId) {
@@ -483,7 +493,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
           scheduleNextAction(config, currentCount);
           return;
         }
-        
+
         // 创建第一章章纲
         setCurrentAutoAction('正在创建第一章章纲...');
         const success = await handleCreateChapterOutlineForAuto(lastArcId);
@@ -502,7 +512,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
       // 找到第一个只有章纲的章节，或者最后一个章节
       let targetChapter = null;
       let targetChapterIndex = -1;
-      
+
       // 首先查找第一个只有章纲没有正文的章节
       for (let i = 0; i < allChapters.length; i++) {
         const chapter = allChapters[i];
@@ -513,17 +523,17 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
           break;
         }
       }
-      
+
       // 如果没有找到只有章纲的章节，处理最后一个章节
       if (!targetChapter) {
         targetChapter = allChapters[allChapters.length - 1];
         targetChapterIndex = allChapters.length - 1;
       }
-      
+
       const targetChapterStatus = getChapterStatus(targetChapter);
-      
+
       console.log(`[自动生成] 目标章节: 第${targetChapterIndex + 1}章, 状态: ${targetChapterStatus}`);
-      
+
       if (targetChapterStatus === 'no_outline') {
         // 创建章纲
         console.log(`[自动生成] 为第${targetChapterIndex + 1}章创建章纲`);
@@ -601,14 +611,14 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
       console.log(`[自动生成] scheduleNextAction: isAutoGeneratingRef.current 为 false，退出`);
       return;
     }
-    
+
     console.log(`[自动生成] 更新计数为: ${newCount}, 延迟: ${config.delayBetweenChapters}ms`);
     setGeneratedChaptersCount(newCount);
-    
+
     const timeoutId = setTimeout(() => {
       performNextAutoAction(config, newCount);
     }, config.delayBetweenChapters);
-    
+
     setAutoGenerationTimeoutId(timeoutId);
   };
 
@@ -622,8 +632,8 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
   }, [autoGenerationTimeoutId]);
 
   // Flatten all chapters from all volumes and arcs into a single list
-  const allChapters = novel.volumes.flatMap(volume => 
-    volume.arcs.flatMap(arc => 
+  const allChapters = novel.volumes.flatMap(volume =>
+    volume.arcs.flatMap(arc =>
       arc.chapters.map(chapter => ({ ...chapter, arcId: arc.id }))
     )
   );
@@ -634,7 +644,18 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
     <main className="flex-1 p-8 overflow-y-auto">
       <div className="max-w-4xl mx-auto">
         <div className="flex justify-between items-center mb-2">
-          <h1 className="text-3xl font-bold">{novel.title}</h1>
+          <h1
+            className="text-3xl font-bold cursor-pointer"
+            onContextMenu={(e) => {
+              e.preventDefault();
+              const { novelItems } = useVisualizationMenuItems(novel, undefined, hideContextMenu);
+              showContextMenu(
+                e.clientX,
+                e.clientY,
+                novelItems
+              );
+            }}
+          >{novel.title}</h1>
           <div className="flex items-center gap-3">
             {!isAutoGenerating && getNextActionButton()}
             <button
@@ -655,7 +676,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
           </div>
         </div>
         <p className="text-gray-600 mb-4">{novel.high_level_concept}</p>
-        
+
         {/* 自动生成状态显示 */}
         {isAutoGenerating && (
           <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-md">
@@ -684,7 +705,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
 
         {/* AI Agent Pipeline Status */}
         <div className="mb-6">
-          <PipelineStatus 
+          <PipelineStatus
             novelId={novel.id}
             onStatusChange={(status) => {
               // 可以在这里处理状态变化，比如更新UI或通知用户
@@ -693,9 +714,14 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
           />
         </div>
 
-        <div className="space-y-2">
-          {allChapters.length > 0 ? (
-            <ul className="space-y-2">
+        {/* Tab Navigation */}
+        <NovelTabs activeTab={activeTab} onTabChange={setActiveTab} />
+
+        {/* Tab Content */}
+        {activeTab === 'content' ? (
+          <div className="space-y-2">
+            {allChapters.length > 0 ? (
+              <ul className="space-y-2">
                 {allChapters.map((chapter, index) => (
                   <li key={chapter.id} className="flex p-3 rounded-md bg-white shadow-sm hover:shadow-md transition-shadow">
                     {editingChapter?.id === chapter.id ? (
@@ -703,7 +729,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
                         <input
                           type="text"
                           value={editingChapter.title}
-                          onChange={(e) => setEditingChapter({...editingChapter, title: e.target.value})}
+                          onChange={(e) => setEditingChapter({ ...editingChapter, title: e.target.value })}
                           className="text-lg text-gray-800 border-b border-blue-500 focus:outline-none flex-grow"
                         />
                         <div className="flex space-x-2 ml-4 flex-shrink-0">
@@ -713,25 +739,38 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
                       </>
                     ) : (
                       <>
-                        <button onClick={() => onSelectChapter(chapter.id)} className="text-left flex-grow min-w-0">
-                            <div className="flex items-center gap-2 mb-1">
-                              <span className="font-semibold text-lg text-gray-800 hover:text-blue-600 hover:underline">{`第 ${index + 1} 章: ${chapter.title}`}</span>
-                              {getChapterStatus(chapter) === 'outline_only' && (
-                                <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded flex-shrink-0">仅章纲</span>
-                              )}
-                              {getChapterStatus(chapter) === 'complete' && (
-                                <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded flex-shrink-0">已完成</span>
-                              )}
-                            </div>
-                            <p className="text-sm text-gray-500 break-words overflow-hidden" style={{
-                              display: '-webkit-box',
-                              WebkitLineClamp: 2,
-                              WebkitBoxOrient: 'vertical'
-                            }}>{chapter.summary || '暂无摘要'}</p>
+                        <button
+                          onClick={() => onSelectChapter(chapter.id)}
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            setContextMenuChapter(chapter);
+                            const { novelItems, chapterItems } = useVisualizationMenuItems(novel, chapter, hideContextMenu);
+                            showContextMenu(
+                              e.clientX,
+                              e.clientY,
+                              [...novelItems, ...chapterItems]
+                            );
+                          }}
+                          className="text-left flex-grow min-w-0"
+                        >
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="font-semibold text-lg text-gray-800 hover:text-blue-600 hover:underline">{`第 ${index + 1} 章: ${chapter.title}`}</span>
+                            {getChapterStatus(chapter) === 'outline_only' && (
+                              <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded flex-shrink-0">仅章纲</span>
+                            )}
+                            {getChapterStatus(chapter) === 'complete' && (
+                              <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded flex-shrink-0">已完成</span>
+                            )}
+                          </div>
+                          <p className="text-sm text-gray-500 break-words overflow-hidden" style={{
+                            display: '-webkit-box',
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical'
+                          }}>{chapter.summary || '暂无摘要'}</p>
                         </button>
                         <div className="flex items-start space-x-3 ml-4 flex-shrink-0 pt-1">
                           {getChapterStatus(chapter) === 'outline_only' && (
-                            <button 
+                            <button
                               onClick={() => handleCreateChapterContent(chapter.id)}
                               className="text-sm text-green-600 hover:underline disabled:text-gray-400 whitespace-nowrap"
                               disabled={creatingContentForChapter === chapter.id || isAutoGenerating}
@@ -739,14 +778,14 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
                               {creatingContentForChapter === chapter.id ? '正在创建...' : '写正文'}
                             </button>
                           )}
-                          <button 
-                            onClick={() => handleEditClick(chapter)} 
+                          <button
+                            onClick={() => handleEditClick(chapter)}
                             className="text-sm text-blue-600 hover:underline disabled:text-gray-400 whitespace-nowrap"
                             disabled={isAutoGenerating}
                           >
                             编辑
                           </button>
-                          <button 
+                          <button
                             onClick={() => handleDeleteChapter(chapter.id)}
                             className="text-sm text-red-600 hover:underline disabled:text-gray-400 whitespace-nowrap"
                             disabled={isAutoGenerating}
@@ -759,22 +798,65 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
                   </li>
                 ))}
               </ul>
-          ) : (
-            <div className="text-center py-20 bg-gray-50 rounded-lg">
+            ) : (
+              <div className="text-center py-20 bg-gray-50 rounded-lg">
                 <h3 className="text-2xl font-semibold text-gray-800 mb-3">准备好开始了吗？</h3>
                 <p className="text-gray-500 mb-8 max-w-md mx-auto">这本小说还没有任何内容。点击右上角的按钮开始创作吧！</p>
-            </div>
-          )}
-        </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            <VisualizationQuickAccess novel={novel} />
+            <VisualizationView novel={novel} onNovelUpdate={onNovelUpdate} />
+          </>
+        )}
+        {
+          [
+            { id: 'novel_structure', name: '小说结构', icon: '📊', color: 'bg-green-100 text-green-800' },
+            { id: 'character_relationships', name: '角色关系', icon: '👥', color: 'bg-purple-100 text-purple-800' },
+            { id: 'timeline', name: '时间线', icon: '⏱️', color: 'bg-yellow-100 text-yellow-800' },
+            { id: 'world_map', name: '世界地图', icon: '🗺️', color: 'bg-indigo-100 text-indigo-800' },
+            { id: 'character_arcs', name: '角色弧线', icon: '📉', color: 'bg-red-100 text-red-800' },
+            { id: 'theme_analysis', name: '主题分析', icon: '🔍', color: 'bg-blue-100 text-blue-800' }
+          ].map(item => (
+            <button
+              key={item.id}
+              onClick={() => { 
+                const { novelItems } = useVisualizationMenuItems(novel, undefined, () => {}); 
+                const menuItem = novelItems.find(menuItem => menuItem.id === item.id); 
+                if (menuItem) menuItem.onClick(); 
+              }}
+              className="flex items-center p-3 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 transition-colors"
+            >
+              <span className={`flex items-center justify-center w-8 h-8 rounded-full ${item.color} mr-3`}>
+                {item.icon}
+              </span>
+              <span className="font-medium">{item.name}</span>
+            </button>
+          ))
+        }
+
+
+
+        {/* 自动生成模态框 */}
+        <AutoGenerationModal
+          isOpen={isAutoGenerationModalOpen}
+          onClose={() => setIsAutoGenerationModalOpen(false)}
+          onStart={startAutoGeneration}
+          isRunning={isAutoGenerating}
+        />
+
+        {/* Context Menu */}
+        {contextMenu.visible && (
+          <ContextMenu
+            items={contextMenu.items}
+            x={contextMenu.x}
+            y={contextMenu.y}
+            onClose={hideContextMenu}
+          />
+        )}
       </div>
-      
-      {/* 自动生成模态框 */}
-      <AutoGenerationModal
-        isOpen={isAutoGenerationModalOpen}
-        onClose={() => setIsAutoGenerationModalOpen(false)}
-        onStart={startAutoGeneration}
-        isRunning={isAutoGenerating}
-      />
     </main>
   );
 } 

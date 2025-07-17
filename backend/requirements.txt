@@ -6,4 +6,14 @@ python-dotenv
 sentence-transformers
 faiss-cpu
 deepmerge
-sqlalchemy 
+sqlalchemy
+matplotlib
+numpy
+jinja2
+isualization dependencies
+networkx
+plotly
+pandas
+scipy
+pillow
+reportlab

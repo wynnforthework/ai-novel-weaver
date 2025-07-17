@@ -1,9 +1,11 @@
 from .base import BaseAgent
-from ...services.llm_service import LLMService
+from ...services.llm_service import LLMService, TaskType
 from ...utils.word_count import count_chinese_words, format_word_count_feedback
 from ...utils.json_utils import safe_extract_json_with_fallback
 import json
 import logging
+
+logger = logging.getLogger(__name__)
 
 class ContentAgent(BaseAgent):
     """
@@ -12,7 +14,7 @@ class ContentAgent(BaseAgent):
     """
 
     def __init__(self, llm_service: LLMService):
-        self.llm_service = llm_service
+        super().__init__(llm_service)
 
     def execute(self, summary: str, context: str, language: str, word_count_min: int, word_count_max: int, existing_title: str | None) -> str:
         """
@@ -113,12 +115,25 @@ class ContentAgent(BaseAgent):
 """
 
 
+            # 使用模型选择器选择最适合的模型
+            model_id, complexity, selection_reason = self.model_selector.select_best_model(
+                prompt=prompt,
+                context=context,
+                task_type=TaskType.CREATIVE_WRITING,
+                expected_output_length=word_count_max,
+                creativity_required=True
+            )
+
+            logger.info(f"Selected model {model_id} for chapter content generation (complexity: {complexity.value})")
+            logger.info(f"Selection reason: {selection_reason['reason']}")
+
             response_str = self.llm_service.generate_text(
                 prompt,
-                model="openai/gpt-4o",
+                model=model_id,
                 max_tokens=max(word_count_max * 2, 4000),  # 给更多tokens空间
                 max_retries=3
             )
+
             
             # 准备fallback数据
             fallback_data = {
@@ -210,13 +225,26 @@ class ContentAgent(BaseAgent):
 """
 
 
+        # 使用模型选择器选择最适合的模型
+        model_id, complexity, selection_reason = self.model_selector.select_best_model(
+            prompt=prompt,
+            context=context,
+            task_type=TaskType.PLOT_DEVELOPMENT,
+            expected_output_length=500,
+            creativity_required=True
+        )
+
+        logger.info(f"Selected model {model_id} for chapter outline generation (complexity: {complexity.value})")
+        logger.info(f"Selection reason: {selection_reason['reason']}")
+
         # 使用重试机制调用LLM
         response_str = self.llm_service.generate_text(
             prompt,
-            model="openai/gpt-4o",
+            model=model_id,
             max_tokens=800,  # Smaller buffer for outline only
             max_retries=3
         )
+
         
         # 准备fallback数据
         fallback_data = {
@@ -321,12 +349,25 @@ class ContentAgent(BaseAgent):
 """
 
 
+            # 使用模型选择器选择最适合的模型
+            model_id, complexity, selection_reason = self.model_selector.select_best_model(
+                prompt=prompt,
+                context=context,
+                task_type=TaskType.CREATIVE_WRITING,
+                expected_output_length=word_count_max,
+                creativity_required=True
+            )
+
+            logger.info(f"Selected model {model_id} for content-only generation (complexity: {complexity.value})")
+            logger.info(f"Selection reason: {selection_reason['reason']}")
+
             response_str = self.llm_service.generate_text(
                 prompt,
-                model="openai/gpt-4o",
+                model=model_id,
                 max_tokens=max(word_count_max * 2, 4000),  # 给更多tokens空间
                 max_retries=3
             )
+
             
             # 准备fallback数据
             fallback_data = {
