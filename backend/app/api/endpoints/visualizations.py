@@ -293,6 +293,47 @@ async def get_export_file(path: str):
         if not os.path.exists(file_path):
             raise HTTPException(status_code=404, detail="File not found")
         
+        
+        # If file doesn't exist, try to find it in the app/visualizations directory
+        if not os.path.exists(file_path):
+            # Extract the filename from the path
+            filename = os.path.basename(path)
+            
+            # If path contains a timestamp directory, extract it
+            path_parts = path.split('/')
+            timestamp_dir = None
+            for part in path_parts:
+                if part.startswith('20') and len(part) == 15:  # Format: 20YYMMDD_HHMMSS
+                    timestamp_dir = part
+                    break
+            
+            # Search for the file in all novel directories
+            if timestamp_dir:
+                # Search in specific timestamp directory if provided
+                search_pattern = os.path.join(EXPORT_DIR, "novel_*", timestamp_dir, filename)
+                matching_files = glob.glob(search_pattern)
+                
+                if not matching_files:
+                    # Try app/visualizations directory
+                    app_viz_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "app", "visualizations")
+                    search_pattern = os.path.join(app_viz_dir, "novel_*", timestamp_dir, filename)
+                    matching_files = glob.glob(search_pattern)
+            else:
+                # Search in all directories
+                search_pattern = os.path.join(EXPORT_DIR, "**", filename)
+                matching_files = glob.glob(search_pattern, recursive=True)
+                
+                if not matching_files:
+                    # Try app/visualizations directory
+                    app_viz_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "app", "visualizations")
+                    search_pattern = os.path.join(app_viz_dir, "**", filename)
+                    matching_files = glob.glob(search_pattern, recursive=True)
+            
+            if matching_files:
+                file_path = matching_files[0]
+            else:
+                raise HTTPException(status_code=404, detail="File not found")
+        
         # Get the MIME type
         mime_type, _ = mimetypes.guess_type(file_path)
         if mime_type is None:
@@ -322,6 +363,48 @@ async def get_shared_file(path: str):
         if not os.path.exists(file_path):
             raise HTTPException(status_code=404, detail="File not found")
         
+        
+        # If file doesn't exist, try to find it in the app/visualizations directory
+        if not os.path.exists(file_path):
+            # Extract the filename from the path
+            filename = os.path.basename(path)
+            
+            # If path contains a timestamp directory, extract it
+            path_parts = path.split('/')
+            timestamp_dir = None
+            for part in path_parts:
+                if part.startswith('20') and len(part) == 15:  # Format: 20YYMMDD_HHMMSS
+                    timestamp_dir = part
+                    break
+            
+            # Search for the file in all novel directories
+            if timestamp_dir:
+                # Search in specific timestamp directory if provided
+                search_pattern = os.path.join(SHARE_DIR, "novel_*", timestamp_dir, filename)
+                matching_files = glob.glob(search_pattern)
+                
+                if not matching_files:
+                    # Try app/visualizations directory
+                    app_viz_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "app", "visualizations")
+                    search_pattern = os.path.join(app_viz_dir, "novel_*", timestamp_dir, filename)
+                    matching_files = glob.glob(search_pattern)
+            else:
+                # Search in all directories
+                search_pattern = os.path.join(SHARE_DIR, "**", filename)
+                matching_files = glob.glob(search_pattern, recursive=True)
+                
+                if not matching_files:
+                    # Try app/visualizations directory
+                    app_viz_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "app", "visualizations")
+                    search_pattern = os.path.join(app_viz_dir, "**", filename)
+                    matching_files = glob.glob(search_pattern, recursive=True)
+            
+            if matching_files:
+                file_path = matching_files[0]
+            else:
+                raise HTTPException(status_code=404, detail="File not found")
+        
+
         # Get the MIME type
         mime_type, _ = mimetypes.guess_type(file_path)
         if mime_type is None:
