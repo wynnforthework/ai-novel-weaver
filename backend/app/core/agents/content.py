@@ -137,7 +137,7 @@ class ContentAgent(BaseAgent):
             
             # 准备fallback数据
             fallback_data = {
-                'content': f"章节内容生成失败，请重试。（章节标题：{title}）"
+                'content': f"章节内容生成失败，请重试。（章节标题：{existing_title}）"
             }
             
             # 使用安全的JSON解析
