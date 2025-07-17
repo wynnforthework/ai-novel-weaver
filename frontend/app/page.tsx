@@ -527,6 +527,7 @@ function HomeComponent() {
         isSubmitting={isSubmitting}
         onCreateNovel={handleCreateNovelFromConfig}
         onOpenAutoNovelModal={() => setIsAutoNovelModalOpen(true)}
+        novels={novels}
       />;
     }
     if (mainView === 'works') {

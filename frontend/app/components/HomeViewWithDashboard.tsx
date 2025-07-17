@@ -26,7 +26,7 @@ interface HomeViewProps {
 export default function HomeView({ onChatSubmit, isSubmitting, novelConfig, onNovelConfigChange, chatHistory, onCreateNovel, onOpenAutoNovelModal, novels = [] }: HomeViewProps) {
     const [prompt, setPrompt] = useState('');
     const [recentNovels, setRecentNovels] = useState<Novel[]>([]);
-    
+
     // Fetch recent novels if not provided
     useEffect(() => {
         if (novels.length === 0) {
@@ -118,11 +118,11 @@ export default function HomeView({ onChatSubmit, isSubmitting, novelConfig, onNo
                     </div>
                 </div>
             </div>
-            
+
             {/* Visualization Dashboard Widget */}
             <div className="w-full">
-                <VisualizationDashboardWidget 
-                    novels={recentNovels} 
+                <VisualizationDashboardWidget
+                    novels={recentNovels}
                     onRefresh={() => {
                         // Refresh novels data
                         fetch("http://localhost:8000/api/v1/novels/debug/simple")
@@ -133,7 +133,7 @@ export default function HomeView({ onChatSubmit, isSubmitting, novelConfig, onNo
                             .catch((err) => {
                                 console.error("Failed to fetch novels:", err);
                             });
-                    }} 
+                    }}
                 />
             </div>
         </main>

@@ -2,7 +2,7 @@ import React from 'react';
 import { Novel } from './NovelView'; // Re-using the novel type definition
 
 interface MyWorksViewProps {
-    novels: Novel[];
+    novels?: Novel[];
     isLoading: boolean;
     onSelectNovel: (novel: Novel) => void;
     onDeleteNovel: (novelId: number) => void;
@@ -10,7 +10,7 @@ interface MyWorksViewProps {
     onAnalyzeBlueprint: (novelId: number) => void;
 }
 
-export default function MyWorksView({ novels, isLoading, onSelectNovel, onDeleteNovel, onExportNovel, onAnalyzeBlueprint }: MyWorksViewProps) {
+export default function MyWorksView({ novels = [], isLoading, onSelectNovel, onDeleteNovel, onExportNovel, onAnalyzeBlueprint }: MyWorksViewProps) {
     if (isLoading) {
         return <div className="text-center p-10">加载中...</div>;
     }

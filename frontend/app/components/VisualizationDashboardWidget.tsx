@@ -17,11 +17,11 @@ interface VisualizationPreview {
 }
 
 interface VisualizationDashboardWidgetProps {
-  novels: Novel[];
+  novels?: Novel[];
   onRefresh?: () => void;
 }
 
-export default function VisualizationDashboardWidget({ novels, onRefresh }: VisualizationDashboardWidgetProps) {
+export default function VisualizationDashboardWidget({ novels = [], onRefresh }: VisualizationDashboardWidgetProps) {
   const router = useRouter();
   const [recentVisualizations, setRecentVisualizations] = useState<VisualizationPreview[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -38,18 +38,18 @@ export default function VisualizationDashboardWidget({ novels, onRefresh }: Visu
     const fetchRecentVisualizations = async () => {
       setIsLoading(true);
       setError(null);
-      
+
       try {
-        const url = selectedNovelId 
-          ? `/api/v1/visualizations/recent?novelId=${selectedNovelId}&limit=6` 
+        const url = selectedNovelId
+          ? `/api/v1/visualizations/recent?novelId=${selectedNovelId}&limit=6`
           : '/api/v1/visualizations/recent?limit=6';
-          
+
         const response = await fetch(url);
-        
+
         if (!response.ok) {
           throw new Error(`Failed to fetch visualizations: ${response.statusText}`);
         }
-        
+
         const data = await response.json();
         setRecentVisualizations(data);
       } catch (err) {
@@ -80,23 +80,23 @@ export default function VisualizationDashboardWidget({ novels, onRefresh }: Visu
     if (onRefresh) {
       onRefresh();
     }
-    
+
     // Re-fetch visualizations
     const fetchRecentVisualizations = async () => {
       setIsLoading(true);
       setError(null);
-      
+
       try {
-        const url = selectedNovelId 
-          ? `/api/v1/visualizations/recent?novelId=${selectedNovelId}&limit=6` 
+        const url = selectedNovelId
+          ? `/api/v1/visualizations/recent?novelId=${selectedNovelId}&limit=6`
           : '/api/v1/visualizations/recent?limit=6';
-          
+
         const response = await fetch(url);
-        
+
         if (!response.ok) {
           throw new Error(`Failed to fetch visualizations: ${response.statusText}`);
         }
-        
+
         const data = await response.json();
         setRecentVisualizations(data);
       } catch (err) {
@@ -134,7 +134,7 @@ export default function VisualizationDashboardWidget({ novels, onRefresh }: Visu
       'theme_analysis': '主题分析',
       'dashboard': '综合仪表盘'
     };
-    
+
     return typeNames[type] || type;
   };
 
@@ -164,7 +164,7 @@ export default function VisualizationDashboardWidget({ novels, onRefresh }: Visu
           </button>
         </div>
       </div>
-      
+
       {isLoading ? (
         <div className="flex justify-center items-center h-64">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
