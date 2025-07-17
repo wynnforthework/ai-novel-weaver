@@ -41,10 +41,8 @@ class NovelStructureDataProvider(DataProvider):
         start_time = time.time()
         
         try:
-            # Import here to avoid circular imports
-            from ...db.models.novel import Novel
-            from ...db.models.arc import Arc
-            from ...db.models.chapter import Chapter
+            # Use the models already imported at the top of the file
+            # No need to import again
             
             # Get novel data
             novel = Novel.get(self.novel_id)
@@ -160,9 +158,9 @@ class CharacterRelationshipDataProvider(DataProvider):
         start_time = time.time()
         
         try:
-            # Import here to avoid circular imports
-            from ...db.models.character import Character
-            from ...db.models.relationship import Relationship
+            # Import models directly to avoid duplicate definitions
+            from ...models.character import Character
+            from ...models.relationship import Relationship
             
             # Get filter parameters
             filter_characters = kwargs.get('filter_characters')
@@ -278,9 +276,9 @@ class TimelineDataProvider(DataProvider):
         start_time = time.time()
         
         try:
-            # Import here to avoid circular imports
-            from ...db.models.chapter import Chapter
-            from ...db.models.event import Event
+            # Use Chapter from the top-level import
+            # Import Event from the correct path
+            from ...models.event import Event
             
             # Get parameters
             time_unit = kwargs.get('time_unit', 'chapter')
@@ -449,9 +447,9 @@ class WorldMapDataProvider(DataProvider):
         start_time = time.time()
         
         try:
-            # Import here to avoid circular imports
-            from ...db.models.world_state import WorldState
-            from ...db.models.location import Location
+            # Import models from the correct path
+            from ...models.world_state import WorldState
+            from ...models.location import Location
             
             # Get parameters
             include_paths = kwargs.get('include_paths', True)
@@ -510,7 +508,7 @@ class WorldMapDataProvider(DataProvider):
                 else:
                     # Try to create paths from location connections
                     try:
-                        from ...db.models.location_connection import LocationConnection
+                        from ...models.location_connection import LocationConnection
                         connections = LocationConnection.filter(novel_id=self.novel_id)
                         
                         for connection in connections:
@@ -605,10 +603,10 @@ class CharacterArcDataProvider(DataProvider):
         start_time = time.time()
         
         try:
-            # Import here to avoid circular imports
-            from ...db.models.character import Character
-            from ...db.models.chapter import Chapter
-            from ...db.models.character_development import CharacterDevelopment
+            # Import models from the correct path
+            from ...models.character import Character
+            # Use Chapter from the top-level import
+            from ...models.character_development import CharacterDevelopment
             
             # Get parameters
             character_ids = kwargs.get('characters')

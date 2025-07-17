@@ -2,7 +2,7 @@
 SQLAlchemy models for novels.
 """
 
-from sqlalchemy import Column, Integer, String, Text, ForeignKey, Boolean, DateTime
+from sqlalchemy import Column, Integer, String, Text, ForeignKey, Boolean, DateTime, JSON
 from sqlalchemy.orm import relationship
 from datetime import datetime
 
@@ -11,20 +11,31 @@ from ..db.session import Base
 class Novel(Base):
     """Novel model."""
     __tablename__ = "novels"
+    __table_args__ = {'extend_existing': True}
 
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String, index=True)
     high_level_concept = Column(Text)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    # config can store settings like word_count, language, etc.
+    config = Column(JSON, default=lambda: {
+        "language": "Chinese", 
+        "word_count_min": 1000, 
+        "word_count_max": 3000,
+        "target_word_count": 1000000,
+        "chapters_per_arc": 10,
+        "auto_novel_chapter_word_count": 1000
+    })
     
     # Relationships
     volumes = relationship("Volume", back_populates="novel", cascade="all, delete-orphan")
-    config = relationship("NovelConfig", back_populates="novel", uselist=False, cascade="all, delete-orphan")
+    novel_config = relationship("NovelConfig", back_populates="novel", uselist=False, cascade="all, delete-orphan")
 
 class NovelConfig(Base):
     """Novel configuration model."""
     __tablename__ = "novel_configs"
+    __table_args__ = {'extend_existing': True}
 
     id = Column(Integer, primary_key=True, index=True)
     novel_id = Column(Integer, ForeignKey("novels.id"))
@@ -33,11 +44,12 @@ class NovelConfig(Base):
     word_count_max = Column(Integer, default=2000)
     
     # Relationships
-    novel = relationship("Novel", back_populates="config")
+    novel = relationship("Novel", back_populates="novel_config")
 
 class Volume(Base):
     """Volume model."""
     __tablename__ = "volumes"
+    __table_args__ = {'extend_existing': True}
 
     id = Column(Integer, primary_key=True, index=True)
     novel_id = Column(Integer, ForeignKey("novels.id"))
@@ -51,6 +63,7 @@ class Volume(Base):
 class Arc(Base):
     """Arc model."""
     __tablename__ = "arcs"
+    __table_args__ = {'extend_existing': True}
 
     id = Column(Integer, primary_key=True, index=True)
     volume_id = Column(Integer, ForeignKey("volumes.id"))
@@ -64,6 +77,7 @@ class Arc(Base):
 class Chapter(Base):
     """Chapter model."""
     __tablename__ = "chapters"
+    __table_args__ = {'extend_existing': True}
 
     id = Column(Integer, primary_key=True, index=True)
     arc_id = Column(Integer, ForeignKey("arcs.id"))
