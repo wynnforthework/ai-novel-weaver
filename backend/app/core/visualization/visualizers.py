@@ -10,6 +10,11 @@ import networkx as nx
 import numpy as np
 from typing import Dict, Any, Optional, List, Union, Tuple
 from datetime import datetime
+import matplotlib.font_manager as fm
+
+# Configure matplotlib to support Chinese fonts
+plt.rcParams['font.sans-serif'] = ['SimHei', 'DejaVu Sans', 'Arial Unicode MS', 'Microsoft YaHei', 'WenQuanYi Micro Hei']
+plt.rcParams['axes.unicode_minus'] = False  # Fix minus sign display issue
 
 from .base import BaseVisualizer, VisualizationOptions, VisualizationError
 from .options import NovelStructureOptions, CharacterRelationshipOptions, TimelineOptions, WorldMapOptions, CharacterArcOptions, ThemeAnalysisOptions
