@@ -217,12 +217,64 @@ async def get_visualization_file(path: str):
     Get a visualization file.
     """
     try:
+        from fastapi.responses import FileResponse
+        import mimetypes
+        import glob
+        
+        # First try the direct path
         file_path = os.path.join(VISUALIZATION_DIR, path)
+        
+        # If file doesn't exist, try to find it in the app/visualizations directory
         if not os.path.exists(file_path):
-            raise HTTPException(status_code=404, detail="File not found")
+            # Extract the filename from the path
+            filename = os.path.basename(path)
+            
+            # If path contains a timestamp directory, extract it
+            path_parts = path.split('/')
+            timestamp_dir = None
+            for part in path_parts:
+                if part.startswith('20') and len(part) == 15:  # Format: 20YYMMDD_HHMMSS
+                    timestamp_dir = part
+                    break
+            
+            # Search for the file in all novel directories
+            if timestamp_dir:
+                # Search in specific timestamp directory if provided
+                search_pattern = os.path.join(VISUALIZATION_DIR, "novel_*", timestamp_dir, filename)
+                matching_files = glob.glob(search_pattern)
+                
+                if not matching_files:
+                    # Try app/visualizations directory
+                    app_viz_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "app", "visualizations")
+                    search_pattern = os.path.join(app_viz_dir, "novel_*", timestamp_dir, filename)
+                    matching_files = glob.glob(search_pattern)
+            else:
+                # Search in all directories
+                search_pattern = os.path.join(VISUALIZATION_DIR, "**", filename)
+                matching_files = glob.glob(search_pattern, recursive=True)
+                
+                if not matching_files:
+                    # Try app/visualizations directory
+                    app_viz_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "app", "visualizations")
+                    search_pattern = os.path.join(app_viz_dir, "**", filename)
+                    matching_files = glob.glob(search_pattern, recursive=True)
+            
+            if matching_files:
+                file_path = matching_files[0]
+            else:
+                raise HTTPException(status_code=404, detail="File not found")
+        
+        # Get the MIME type
+        mime_type, _ = mimetypes.guess_type(file_path)
+        if mime_type is None:
+            mime_type = 'application/octet-stream'
         
         # Return the file
-        return {"file_path": file_path}
+        return FileResponse(
+            path=file_path,
+            media_type=mime_type,
+            filename=os.path.basename(file_path)
+        )
     except Exception as e:
         logger.error(f"Error getting visualization file: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -234,12 +286,24 @@ async def get_export_file(path: str):
     Get an exported visualization file.
     """
     try:
+        from fastapi.responses import FileResponse
+        import mimetypes
+        
         file_path = os.path.join(EXPORT_DIR, path)
         if not os.path.exists(file_path):
             raise HTTPException(status_code=404, detail="File not found")
         
+        # Get the MIME type
+        mime_type, _ = mimetypes.guess_type(file_path)
+        if mime_type is None:
+            mime_type = 'application/octet-stream'
+        
         # Return the file
-        return {"file_path": file_path}
+        return FileResponse(
+            path=file_path,
+            media_type=mime_type,
+            filename=os.path.basename(file_path)
+        )
     except Exception as e:
         logger.error(f"Error getting export file: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -251,12 +315,24 @@ async def get_shared_file(path: str):
     Get a shared visualization file.
     """
     try:
+        from fastapi.responses import FileResponse
+        import mimetypes
+        
         file_path = os.path.join(SHARE_DIR, path)
         if not os.path.exists(file_path):
             raise HTTPException(status_code=404, detail="File not found")
         
+        # Get the MIME type
+        mime_type, _ = mimetypes.guess_type(file_path)
+        if mime_type is None:
+            mime_type = 'application/octet-stream'
+        
         # Return the file
-        return {"file_path": file_path}
+        return FileResponse(
+            path=file_path,
+            media_type=mime_type,
+            filename=os.path.basename(file_path)
+        )
     except Exception as e:
         logger.error(f"Error getting shared file: {e}")
         raise HTTPException(status_code=500, detail=str(e))
