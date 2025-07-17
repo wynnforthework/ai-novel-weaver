@@ -27,7 +27,7 @@ export default function MyWorksView({ novels = [], isLoading, onSelectNovel, onD
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {novels.map(novel => (
+                        {Array.isArray(novels) ? novels.map(novel => (
                             <div key={novel.id} className="bg-white rounded-lg shadow-md hover:shadow-xl transition-shadow p-6 flex flex-col justify-between">
                                 <div>
                                     <h2 className="text-xl font-bold mb-2 truncate">{novel.title}</h2>
@@ -62,7 +62,7 @@ export default function MyWorksView({ novels = [], isLoading, onSelectNovel, onD
                                     </button>
                                 </div>
                             </div>
-                        ))}
+                        )) : null}
                     </div>
                 )}
             </div>

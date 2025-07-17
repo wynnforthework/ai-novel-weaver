@@ -30,7 +30,7 @@ export default function VisualizationDashboardWidget({ novels = [], onRefresh }:
 
   // Fetch recent visualizations
   useEffect(() => {
-    if (novels.length === 0) {
+    if (!Array.isArray(novels) || novels.length === 0) {
       setIsLoading(false);
       return;
     }
@@ -149,9 +149,9 @@ export default function VisualizationDashboardWidget({ novels = [], onRefresh }:
             className="border rounded-md px-2 py-1 text-sm"
           >
             <option value="">所有小说</option>
-            {novels.map(novel => (
+            {Array.isArray(novels) ? novels.map(novel => (
               <option key={novel.id} value={novel.id}>{novel.title}</option>
-            ))}
+            )) : null}
           </select>
           <button
             onClick={handleRefresh}
