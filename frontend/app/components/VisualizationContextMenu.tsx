@@ -8,29 +8,11 @@ interface VisualizationContextMenuProps {
   onClose: () => void;
 }
 
-export function useVisualizationMenuItems(
+// Helper functions for generating menu items (not hooks)
+const generateNovelVisualizationItems = (
   novel: Novel,
-  chapter?: Chapter,
-  onClose?: () => void
-) {
-  const router = useRouter();
-
-  // Generate visualization for the entire novel
-  const handleNovelVisualization = (visualizationType: string) => {
-    // Switch to the visualization tab with the selected type
-    router.push(`/?view=editor&novelId=${novel.id}&visualization=${visualizationType}`);
-    if (onClose) onClose();
-  };
-
-  // Generate visualization for a specific chapter
-  const handleChapterVisualization = (visualizationType: string, chapterId: number) => {
-    // Switch to the visualization tab with the selected type and chapter
-    router.push(`/?view=editor&novelId=${novel.id}&visualization=${visualizationType}&chapterId=${chapterId}`);
-    if (onClose) onClose();
-  };
-
-  // Generate menu items for novel-level visualizations
-  const getNovelVisualizationItems = () => [
+  handleNovelVisualization: (type: string) => void
+) => [
     {
       id: 'novel_structure',
       label: '小说结构可视化',
@@ -52,7 +34,7 @@ export function useVisualizationMenuItems(
     {
       id: 'world_map',
       label: '世界地图可视化',
-      icon: '🗺️',
+      icon: '�️',
       onClick: () => handleNovelVisualization('world_map'),
     },
     {
@@ -69,8 +51,12 @@ export function useVisualizationMenuItems(
     },
   ];
 
-  // Generate menu items for chapter-level visualizations
-  const getChapterVisualizationItems = (chapterId: number) => [
+// Helper function for chapter visualizations (not a hook)
+const generateChapterVisualizationItems = (
+  novel: Novel,
+  chapterId: number,
+  handleChapterVisualization: (type: string, id: number) => void
+) => [
     {
       id: 'chapter_character_arcs',
       label: '角色弧线可视化',
@@ -85,25 +71,37 @@ export function useVisualizationMenuItems(
     },
   ];
 
-  return {
-    novelItems: getNovelVisualizationItems(),
-    chapterItems: chapter ? getChapterVisualizationItems(chapter.id) : [],
-  };
-}
-
 export default function VisualizationContextMenu({
   novel,
   chapter,
   onClose,
 }: VisualizationContextMenuProps) {
-  const { novelItems, chapterItems } = useVisualizationMenuItems(novel, chapter, onClose);
+  const router = useRouter();
+
+  // Generate visualization for the entire novel
+  const handleNovelVisualization = (visualizationType: string) => {
+    // Switch to the visualization tab with the selected type
+    router.push(`/?view=editor&novelId=${novel.id}&visualization=${visualizationType}`);
+    onClose();
+  };
+
+  // Generate visualization for a specific chapter
+  const handleChapterVisualization = (visualizationType: string, chapterId: number) => {
+    // Switch to the visualization tab with the selected type and chapter
+    router.push(`/?view=editor&novelId=${novel.id}&visualization=${visualizationType}&chapterId=${chapterId}`);
+    onClose();
+  };
+
+  // Generate menu items
+  const novelItems = generateNovelVisualizationItems(novel, handleNovelVisualization);
+  const chapterItems = chapter ? generateChapterVisualizationItems(novel, chapter.id, handleChapterVisualization) : [];
 
   return (
     <div className="bg-white rounded-md shadow-lg py-1 min-w-[200px] border border-gray-200">
       <div className="px-4 py-2 text-xs font-semibold text-gray-500 uppercase tracking-wider">
         可视化选项
       </div>
-      
+
       {/* Novel-level visualizations */}
       {novelItems.map((item) => (
         <button
@@ -115,7 +113,7 @@ export default function VisualizationContextMenu({
           {item.label}
         </button>
       ))}
-      
+
       {/* Chapter-level visualizations */}
       {chapterItems.length > 0 && (
         <>

@@ -5,7 +5,7 @@ import NovelTabs from './NovelTabs';
 import VisualizationView from './VisualizationView';
 import VisualizationQuickAccess from './VisualizationQuickAccess';
 import ContextMenu, { useContextMenu } from './ContextMenu';
-import { useVisualizationMenuItems } from './VisualizationContextMenu';
+import { useRouter } from 'next/navigation';
 
 // Corresponds to backend/app/schemas/novel.py
 export interface Chapter {
@@ -648,7 +648,65 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
             className="text-3xl font-bold cursor-pointer"
             onContextMenu={(e) => {
               e.preventDefault();
-              const { novelItems } = useVisualizationMenuItems(novel, undefined, hideContextMenu);
+              // 创建可视化菜单项
+              const router = useRouter();
+              const novelItems = [
+                {
+                  id: 'novel_structure',
+                  label: '小说结构可视化',
+                  icon: '📊',
+                  onClick: () => {
+                    router.push(`/?view=editor&novelId=${novel.id}&visualization=novel_structure`);
+                    hideContextMenu();
+                  },
+                },
+                {
+                  id: 'character_relationships',
+                  label: '角色关系可视化',
+                  icon: '👥',
+                  onClick: () => {
+                    router.push(`/?view=editor&novelId=${novel.id}&visualization=character_relationships`);
+                    hideContextMenu();
+                  },
+                },
+                {
+                  id: 'timeline',
+                  label: '时间线可视化',
+                  icon: '⏱️',
+                  onClick: () => {
+                    router.push(`/?view=editor&novelId=${novel.id}&visualization=timeline`);
+                    hideContextMenu();
+                  },
+                },
+                {
+                  id: 'world_map',
+                  label: '世界地图可视化',
+                  icon: '🗺️',
+                  onClick: () => {
+                    router.push(`/?view=editor&novelId=${novel.id}&visualization=world_map`);
+                    hideContextMenu();
+                  },
+                },
+                {
+                  id: 'theme_analysis',
+                  label: '主题分析可视化',
+                  icon: '🔍',
+                  onClick: () => {
+                    router.push(`/?view=editor&novelId=${novel.id}&visualization=theme_analysis`);
+                    hideContextMenu();
+                  },
+                },
+                {
+                  id: 'dashboard',
+                  label: '综合仪表盘',
+                  icon: '📈',
+                  onClick: () => {
+                    router.push(`/?view=editor&novelId=${novel.id}&visualization=dashboard`);
+                    hideContextMenu();
+                  },
+                }
+              ];
+              
               showContextMenu(
                 e.clientX,
                 e.clientY,
@@ -744,7 +802,90 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
                           onContextMenu={(e) => {
                             e.preventDefault();
                             setContextMenuChapter(chapter);
-                            const { novelItems, chapterItems } = useVisualizationMenuItems(novel, chapter, hideContextMenu);
+                            
+                            // 创建可视化菜单项
+                            const router = useRouter();
+                            
+                            // 小说级别可视化
+                            const novelItems = [
+                              {
+                                id: 'novel_structure',
+                                label: '小说结构可视化',
+                                icon: '📊',
+                                onClick: () => {
+                                  router.push(`/?view=editor&novelId=${novel.id}&visualization=novel_structure`);
+                                  hideContextMenu();
+                                },
+                              },
+                              {
+                                id: 'character_relationships',
+                                label: '角色关系可视化',
+                                icon: '👥',
+                                onClick: () => {
+                                  router.push(`/?view=editor&novelId=${novel.id}&visualization=character_relationships`);
+                                  hideContextMenu();
+                                },
+                              },
+                              {
+                                id: 'timeline',
+                                label: '时间线可视化',
+                                icon: '⏱️',
+                                onClick: () => {
+                                  router.push(`/?view=editor&novelId=${novel.id}&visualization=timeline`);
+                                  hideContextMenu();
+                                },
+                              },
+                              {
+                                id: 'world_map',
+                                label: '世界地图可视化',
+                                icon: '🗺️',
+                                onClick: () => {
+                                  router.push(`/?view=editor&novelId=${novel.id}&visualization=world_map`);
+                                  hideContextMenu();
+                                },
+                              },
+                              {
+                                id: 'theme_analysis',
+                                label: '主题分析可视化',
+                                icon: '🔍',
+                                onClick: () => {
+                                  router.push(`/?view=editor&novelId=${novel.id}&visualization=theme_analysis`);
+                                  hideContextMenu();
+                                },
+                              },
+                              {
+                                id: 'dashboard',
+                                label: '综合仪表盘',
+                                icon: '📈',
+                                onClick: () => {
+                                  router.push(`/?view=editor&novelId=${novel.id}&visualization=dashboard`);
+                                  hideContextMenu();
+                                },
+                              }
+                            ];
+                            
+                            // 章节级别可视化
+                            const chapterItems = [
+                              {
+                                id: 'chapter_character_arcs',
+                                label: '角色弧线可视化',
+                                icon: '📉',
+                                onClick: () => {
+                                  router.push(`/?view=editor&novelId=${novel.id}&visualization=character_arcs&chapterId=${chapter.id}`);
+                                  hideContextMenu();
+                                },
+                              },
+                              {
+                                id: 'chapter_theme_analysis',
+                                label: '章节主题分析',
+                                icon: '🔍',
+                                onClick: () => {
+                                  router.push(`/?view=editor&novelId=${novel.id}&visualization=theme_analysis&chapterId=${chapter.id}`);
+                                  hideContextMenu();
+                                },
+                              }
+                            ];
+                            
                             showContextMenu(
                               e.clientX,
                               e.clientY,
@@ -811,33 +952,6 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
             <VisualizationView novel={novel} onNovelUpdate={onNovelUpdate} />
           </>
         )}
-        {
-          [
-            { id: 'novel_structure', name: '小说结构', icon: '📊', color: 'bg-green-100 text-green-800' },
-            { id: 'character_relationships', name: '角色关系', icon: '👥', color: 'bg-purple-100 text-purple-800' },
-            { id: 'timeline', name: '时间线', icon: '⏱️', color: 'bg-yellow-100 text-yellow-800' },
-            { id: 'world_map', name: '世界地图', icon: '🗺️', color: 'bg-indigo-100 text-indigo-800' },
-            { id: 'character_arcs', name: '角色弧线', icon: '📉', color: 'bg-red-100 text-red-800' },
-            { id: 'theme_analysis', name: '主题分析', icon: '🔍', color: 'bg-blue-100 text-blue-800' }
-          ].map(item => (
-            <button
-              key={item.id}
-              onClick={() => { 
-                const { novelItems } = useVisualizationMenuItems(novel, undefined, () => {}); 
-                const menuItem = novelItems.find(menuItem => menuItem.id === item.id); 
-                if (menuItem) menuItem.onClick(); 
-              }}
-              className="flex items-center p-3 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 transition-colors"
-            >
-              <span className={`flex items-center justify-center w-8 h-8 rounded-full ${item.color} mr-3`}>
-                {item.icon}
-              </span>
-              <span className="font-medium">{item.name}</span>
-            </button>
-          ))
-        }
-
-
 
         {/* 自动生成模态框 */}
         <AutoGenerationModal
