@@ -39,7 +39,7 @@ class VisualizationSharingService:
         if share_base_url:
             self.share_base_url = share_base_url
         else:
-            self.share_base_url = 'http://localhost:8000/shared'
+            self.share_base_url = 'http://localhost:8000/api/v1/visualizations/shared'
         
         # Create output directory if it doesn't exist
         os.makedirs(self.output_dir, exist_ok=True)
