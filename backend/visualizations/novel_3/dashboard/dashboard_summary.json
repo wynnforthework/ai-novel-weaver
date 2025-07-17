@@ -1,0 +1,13 @@
+{
+  "novel_id": 3,
+  "generated_at": "2025-07-17T19:08:38.985286",
+  "total_selections": 0,
+  "model_usage": {},
+  "task_complexity": {},
+  "charts": {
+    "model_usage": "",
+    "task_complexity": "",
+    "selection_timeline": "",
+    "dashboard_html": "dashboard.html"
+  }
+}

@@ -50,7 +50,7 @@ class DashboardGenerator:
         os.makedirs(self.cache_dir, exist_ok=True)
         
         # Initialize the novel visualizer
-        self.visualizer = NovelVisualizer(novel_id, output_dir=self.components_dir)
+        self.visualizer = NovelVisualizer(novel_id, config={'output_base_dir': self.components_dir})
         
         # Initialize Jinja2 environment for templates
         self.template_dir = os.path.join(os.path.dirname(__file__), 'templates')
@@ -504,8 +504,9 @@ class DashboardGenerator:
             with open(template_path, 'r', encoding='utf-8') as f:
                 template = f.read()
         
-        return template    def
- _create_grid_template(self) -> str:
+        return template    
+        
+    def _create_grid_template(self) -> str:
         """
         Create a grid layout template.
         

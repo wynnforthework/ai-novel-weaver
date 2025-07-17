@@ -65,74 +65,72 @@ class NovelStructureDataProvider(DataProvider):
                 chapters = []
                 for arc in arcs:
                     chapters.extend(arc.chapters)
-            
-            # Format data
-            novel_data = {
-                'id': novel.id,
-                'title': novel.title,
-                'author': novel.author,
-                'language': novel.language,
-                'genre': novel.genre,
-                'target_audience': novel.target_audience,
-                'description': novel.description,
-                'created_at': novel.created_at.isoformat() if hasattr(novel, 'created_at') else None,
-                'updated_at': novel.updated_at.isoformat() if hasattr(novel, 'updated_at') else None,
-            }
-            
-            # Format arcs
-            arcs_data = []
-            for arc in arcs:
-                arc_data = {
-                    'id': arc.id,
-                    'title': arc.title,
-                    'description': arc.description,
-                    'order': arc.order if hasattr(arc, 'order') else None,
-                    'chapters': []
-                }
-                arcs_data.append(arc_data)
-            
-            # Create a map of arc_id to arc_data for faster lookup
-            arc_map = {arc['id']: arc for arc in arcs_data}
-            
-            # Format chapters and add to arcs
-            chapters_data = []
-            for chapter in chapters:
-                chapter_data = {
-                    'id': chapter.id,
-                    'title': chapter.title,
-                    'summary': chapter.summary if hasattr(chapter, 'summary') else None,
-                    'chapter_number': chapter.chapter_number,
-                    'word_count': chapter.word_count if hasattr(chapter, 'word_count') else None,
-                    'status': chapter.status if hasattr(chapter, 'status') else None,
-                    'arc_id': chapter.arc_id if hasattr(chapter, 'arc_id') else None,
-                }
-                chapters_data.append(chapter_data)
                 
-                # Add chapter to its arc
-                if hasattr(chapter, 'arc_id') and chapter.arc_id in arc_map:
-                    arc_map[chapter.arc_id]['chapters'].append(chapter_data)
-            
-            # Sort chapters within each arc by chapter_number
-            for arc in arcs_data:
-                arc['chapters'] = sorted(arc['chapters'], key=lambda x: x['chapter_number'])
-            
-            # Create the final data structure
-            result = {
-                'novel': novel_data,
-                'arcs': arcs_data,
-                'chapters': chapters_data,
-                'metadata': {
-                    'arc_count': len(arcs_data),
-                    'chapter_count': len(chapters_data),
-                    'retrieved_at': datetime.now().isoformat()
+                # Format data
+                novel_data = {
+                    'id': novel.id,
+                    'title': novel.title,
+                    'high_level_concept': novel.high_level_concept,
+                    'created_at': novel.created_at.isoformat() if hasattr(novel, 'created_at') and novel.created_at else None,
+                    'updated_at': novel.updated_at.isoformat() if hasattr(novel, 'updated_at') and novel.updated_at else None,
                 }
-            }
-            
-            # Cache the result
-            self.cache_data(result, **kwargs)
-            
-            logger.info(f"Retrieved novel structure data in {time.time() - start_time:.2f} seconds")
-            return result
+                
+                # Format arcs
+                arcs_data = []
+                for arc in arcs:
+                    arc_data = {
+                        'id': arc.id,
+                        'title': arc.title,
+                        'summary': arc.summary,
+                        'order': arc.order if hasattr(arc, 'order') else None,
+                        'chapters': []
+                    }
+                    arcs_data.append(arc_data)
+                
+                # Create a map of arc_id to arc_data for faster lookup
+                arc_map = {arc.id: arc_data for arc, arc_data in zip(arcs, arcs_data)}
+                
+                # Format chapters and add to arcs
+                chapters_data = []
+                for chapter in chapters:
+                    chapter_data = {
+                        'id': chapter.id,
+                        'title': chapter.title,
+                        'summary': chapter.summary if hasattr(chapter, 'summary') else None,
+                        'chapter_number': chapter.order if hasattr(chapter, 'order') else None,
+                        'word_count': len(chapter.content.split()) if hasattr(chapter, 'content') and chapter.content else None,
+                        'status': 'completed',  # Default status
+                        'arc_id': chapter.arc_id if hasattr(chapter, 'arc_id') else None,
+                    }
+                    chapters_data.append(chapter_data)
+                    
+                    # Add chapter to its arc
+                    if hasattr(chapter, 'arc_id') and chapter.arc_id in arc_map:
+                        arc_map[chapter.arc_id]['chapters'].append(chapter_data)
+                
+                # Sort chapters within each arc by chapter_number
+                for arc_data in arcs_data:
+                    arc_data['chapters'] = sorted(arc_data['chapters'], key=lambda x: x['chapter_number'] if x['chapter_number'] is not None else 0)
+                
+                # Create the final data structure
+                result = {
+                    'novel': novel_data,
+                    'arcs': arcs_data,
+                    'chapters': chapters_data,
+                    'metadata': {
+                        'arc_count': len(arcs_data),
+                        'chapter_count': len(chapters_data),
+                        'retrieved_at': datetime.now().isoformat()
+                    }
+                }
+                
+                # Cache the result
+                self.cache_data(result, **kwargs)
+                
+                logger.info(f"Retrieved novel structure data in {time.time() - start_time:.2f} seconds")
+                return result
+            finally:
+                db.close()
             
         except Exception as e:
             logger.error(f"Error retrieving novel structure data: {e}")
@@ -168,7 +166,8 @@ class CharacterRelationshipDataProvider(DataProvider):
         start_time = time.time()
         
         try:
-            # Import models directly to avoid duplicate definitions
+            # Use SQLAlchemy's session to query the database
+            from ...db.session import SessionLocal
             from ...models.character import Character
             from ...models.relationship import Relationship
             
@@ -176,23 +175,28 @@ class CharacterRelationshipDataProvider(DataProvider):
             filter_characters = kwargs.get('filter_characters')
             filter_relationship_types = kwargs.get('filter_relationship_types')
             
-            # Get characters
-            characters = Character.filter(novel_id=self.novel_id)
-            
-            # Apply character filter if specified
-            if filter_characters:
-                characters = [c for c in characters if c.id in filter_characters or c.name in filter_characters]
-            
-            # Get relationships
-            relationships = []
+            # Create a new session
+            db = SessionLocal()
             try:
-                relationships = Relationship.filter(novel_id=self.novel_id)
+                # Get characters
+                characters = db.query(Character).filter(Character.novel_id == self.novel_id).all()
                 
-                # Apply relationship type filter if specified
-                if filter_relationship_types:
-                    relationships = [r for r in relationships if r.type in filter_relationship_types]
-            except Exception as e:
-                logger.warning(f"Error retrieving relationships, using empty list: {e}")
+                # Apply character filter if specified
+                if filter_characters:
+                    characters = [c for c in characters if c.id in filter_characters or c.name in filter_characters]
+                
+                # Get relationships
+                relationships = []
+                try:
+                    relationships = db.query(Relationship).filter(Relationship.novel_id == self.novel_id).all()
+                    
+                    # Apply relationship type filter if specified
+                    if filter_relationship_types:
+                        relationships = [r for r in relationships if r.type in filter_relationship_types]
+                except Exception as e:
+                    logger.warning(f"Error retrieving relationships, using empty list: {e}")
+            finally:
+                db.close()
             
             # Format characters
             characters_data = []
@@ -286,26 +290,47 @@ class TimelineDataProvider(DataProvider):
         start_time = time.time()
         
         try:
-            # Use Chapter from the top-level import
-            # Import Event from the correct path
+            # Use SQLAlchemy's session to query the database
+            from ...db.session import SessionLocal
             from ...models.event import Event
             
             # Get parameters
             time_unit = kwargs.get('time_unit', 'chapter')
             include_flashbacks = kwargs.get('include_flashbacks', True)
             
-            # Get chapters
-            chapters = Chapter.filter(novel_id=self.novel_id)
-            
-            # Sort chapters by chapter_number
-            chapters = sorted(chapters, key=lambda x: x.chapter_number)
-            
-            # Get events
-            events = []
+            # Create a new session
+            db = SessionLocal()
             try:
-                events = Event.filter(novel_id=self.novel_id)
-            except Exception as e:
-                logger.warning(f"Error retrieving events, using empty list: {e}")
+                # Get novel data
+                novel = db.query(Novel).filter(Novel.id == self.novel_id).first()
+                if not novel:
+                    logger.error(f"Novel with ID {self.novel_id} not found")
+                    return {'error': f"Novel with ID {self.novel_id} not found"}
+                
+                # Get volumes
+                volumes = novel.volumes
+                
+                # Get arcs from all volumes
+                arcs = []
+                for volume in volumes:
+                    arcs.extend(volume.arcs)
+                
+                # Get chapters from all arcs
+                chapters = []
+                for arc in arcs:
+                    chapters.extend(arc.chapters)
+                
+                # Sort chapters by order
+                chapters = sorted(chapters, key=lambda x: x.order if hasattr(x, 'order') else 0)
+                
+                # Get events
+                events = []
+                try:
+                    events = db.query(Event).filter(Event.novel_id == self.novel_id).all()
+                except Exception as e:
+                    logger.warning(f"Error retrieving events, using empty list: {e}")
+            finally:
+                db.close()
             
             # Format chapters for timeline
             timeline_items = []
@@ -457,7 +482,8 @@ class WorldMapDataProvider(DataProvider):
         start_time = time.time()
         
         try:
-            # Import models from the correct path
+            # Use SQLAlchemy's session to query the database
+            from ...db.session import SessionLocal
             from ...models.world_state import WorldState
             from ...models.location import Location
             
@@ -465,21 +491,26 @@ class WorldMapDataProvider(DataProvider):
             include_paths = kwargs.get('include_paths', True)
             include_regions = kwargs.get('include_regions', True)
             
-            # Get world state
-            world_states = []
+            # Create a new session
+            db = SessionLocal()
             try:
-                world_states = WorldState.filter(novel_id=self.novel_id)
-                # Use the latest world state
-                world_states = sorted(world_states, key=lambda x: x.id, reverse=True)
-            except Exception as e:
-                logger.warning(f"Error retrieving world states, using empty list: {e}")
-            
-            # Get locations
-            locations = []
-            try:
-                locations = Location.filter(novel_id=self.novel_id)
-            except Exception as e:
-                logger.warning(f"Error retrieving locations, using empty list: {e}")
+                # Get world state
+                world_states = []
+                try:
+                    world_states = db.query(WorldState).filter(WorldState.novel_id == self.novel_id).all()
+                    # Use the latest world state
+                    world_states = sorted(world_states, key=lambda x: x.id, reverse=True)
+                except Exception as e:
+                    logger.warning(f"Error retrieving world states, using empty list: {e}")
+                
+                # Get locations
+                locations = []
+                try:
+                    locations = db.query(Location).filter(Location.novel_id == self.novel_id).all()
+                except Exception as e:
+                    logger.warning(f"Error retrieving locations, using empty list: {e}")
+            finally:
+                db.close()
             
             # Get world data from the latest world state
             world_data = {}
@@ -518,18 +549,25 @@ class WorldMapDataProvider(DataProvider):
                 else:
                     # Try to create paths from location connections
                     try:
+                        from ...db.session import SessionLocal
                         from ...models.location_connection import LocationConnection
-                        connections = LocationConnection.filter(novel_id=self.novel_id)
                         
-                        for connection in connections:
-                            path_data = {
-                                'id': connection.id,
-                                'source_id': connection.source_id,
-                                'target_id': connection.target_id,
-                                'type': connection.type if hasattr(connection, 'type') else 'path',
-                                'description': connection.description if hasattr(connection, 'description') else None,
-                            }
-                            paths_data.append(path_data)
+                        # Create a new session
+                        conn_db = SessionLocal()
+                        try:
+                            connections = conn_db.query(LocationConnection).filter(LocationConnection.novel_id == self.novel_id).all()
+                            
+                            for connection in connections:
+                                path_data = {
+                                    'id': connection.id,
+                                    'source_id': connection.source_id,
+                                    'target_id': connection.target_id,
+                                    'type': connection.type if hasattr(connection, 'type') else 'path',
+                                    'description': connection.description if hasattr(connection, 'description') else None,
+                                }
+                                paths_data.append(path_data)
+                        finally:
+                            conn_db.close()
                     except Exception as e:
                         logger.warning(f"Error retrieving location connections: {e}")
             
@@ -613,9 +651,9 @@ class CharacterArcDataProvider(DataProvider):
         start_time = time.time()
         
         try:
-            # Import models from the correct path
+            # Use SQLAlchemy's session to query the database
+            from ...db.session import SessionLocal
             from ...models.character import Character
-            # Use Chapter from the top-level import
             from ...models.character_development import CharacterDevelopment
             
             # Get parameters
@@ -623,30 +661,59 @@ class CharacterArcDataProvider(DataProvider):
             metrics = kwargs.get('metrics', ['emotional_state', 'power', 'morality'])
             normalize = kwargs.get('normalize', True)
             
-            # Get characters
-            characters = Character.filter(novel_id=self.novel_id)
-            
-            # Filter characters if specified
-            if character_ids:
-                characters = [c for c in characters if c.id in character_ids or c.name in character_ids]
-            
-            # If no characters specified, use the most important ones (up to 5)
-            if not characters:
-                characters = Character.filter(novel_id=self.novel_id)
-                characters = sorted(
-                    characters, 
-                    key=lambda x: getattr(x, 'importance', 0) if hasattr(x, 'importance') else 0, 
-                    reverse=True
-                )[:5]
-            
-            # Get chapters
-            chapters = Chapter.filter(novel_id=self.novel_id)
-            chapters = sorted(chapters, key=lambda x: x.chapter_number)
+            # Create a new session
+            db = SessionLocal()
+            try:
+                # Get novel data
+                novel = db.query(Novel).filter(Novel.id == self.novel_id).first()
+                if not novel:
+                    logger.error(f"Novel with ID {self.novel_id} not found")
+                    return {'error': f"Novel with ID {self.novel_id} not found"}
+                
+                # Get characters
+                characters = db.query(Character).filter(Character.novel_id == self.novel_id).all()
+                
+                # Filter characters if specified
+                if character_ids:
+                    characters = [c for c in characters if c.id in character_ids or c.name in character_ids]
+                
+                # If no characters specified, use the most important ones (up to 5)
+                if not characters:
+                    characters = sorted(
+                        characters, 
+                        key=lambda x: getattr(x, 'importance', 0) if hasattr(x, 'importance') else 0, 
+                        reverse=True
+                    )[:5]
+                
+                # Get volumes
+                volumes = novel.volumes
+                
+                # Get arcs from all volumes
+                arcs = []
+                for volume in volumes:
+                    arcs.extend(volume.arcs)
+                
+                # Get chapters from all arcs
+                chapters = []
+                for arc in arcs:
+                    chapters.extend(arc.chapters)
+                
+                # Sort chapters by order
+                chapters = sorted(chapters, key=lambda x: x.order if hasattr(x, 'order') else 0)
+                
+                # Get character development data
+                character_developments = []
+                try:
+                    character_developments = db.query(CharacterDevelopment).filter(CharacterDevelopment.novel_id == self.novel_id).all()
+                except Exception as e:
+                    logger.warning(f"Error retrieving character developments, using empty list: {e}")
+            finally:
+                db.close()
             
             # Get character development data
             character_developments = []
             try:
-                character_developments = CharacterDevelopment.filter(novel_id=self.novel_id)
+                character_developments = db.query(CharacterDevelopment).filter(CharacterDevelopment.novel_id == self.novel_id).all()
             except Exception as e:
                 logger.warning(f"Error retrieving character developments, using empty list: {e}")
             
@@ -777,10 +844,40 @@ class ThemeAnalysisDataProvider(DataProvider):
         start_time = time.time()
         
         try:
-            # Import here to avoid circular imports
-            from ...db.models.novel import Novel
-            from ...db.models.chapter import Chapter
-            from ...db.models.theme import Theme
+            # Use SQLAlchemy's session to query the database
+            from ...db.session import SessionLocal
+            from ...models.theme import Theme
+            
+            # Create a new session
+            db = SessionLocal()
+            try:
+                # Get novel data
+                novel = db.query(Novel).filter(Novel.id == self.novel_id).first()
+                if not novel:
+                    logger.error(f"Novel with ID {self.novel_id} not found")
+                    return {'error': f"Novel with ID {self.novel_id} not found"}
+                
+                # Get volumes
+                volumes = novel.volumes
+                
+                # Get arcs from all volumes
+                arcs = []
+                for volume in volumes:
+                    arcs.extend(volume.arcs)
+                
+                # Get chapters from all arcs
+                chapters = []
+                for arc in arcs:
+                    chapters.extend(arc.chapters)
+                
+                # Get themes
+                themes = []
+                try:
+                    themes = db.query(Theme).filter(Theme.novel_id == self.novel_id).all()
+                except Exception as e:
+                    logger.warning(f"Error retrieving themes, using empty list: {e}")
+            finally:
+                db.close()
             
             # Get parameters
             theme_names = kwargs.get('themes')
@@ -799,7 +896,7 @@ class ThemeAnalysisDataProvider(DataProvider):
             # Get themes
             themes = []
             try:
-                themes = Theme.filter(novel_id=self.novel_id)
+                themes = db.query(Theme).filter(Theme.novel_id == self.novel_id).all()
                 
                 # Filter themes if specified
                 if theme_names:

@@ -58,7 +58,7 @@ async def generate_visualization(
             raise HTTPException(status_code=404, detail="Novel not found")
         
         # Create visualizer
-        visualizer = NovelVisualizer(novel_id, output_dir=VISUALIZATION_DIR)
+        visualizer = NovelVisualizer(novel_id, config={'output_base_dir': VISUALIZATION_DIR})
         
         # Generate visualization
         result = visualizer.generate(visualization_type, options=request.options)
@@ -93,7 +93,7 @@ async def export_visualization(
             raise HTTPException(status_code=404, detail="Novel not found")
         
         # Create visualizer and export service
-        visualizer = NovelVisualizer(novel_id, output_dir=VISUALIZATION_DIR)
+        visualizer = NovelVisualizer(novel_id, config={'output_base_dir': VISUALIZATION_DIR})
         export_service = VisualizationExportService(EXPORT_DIR)
         
         # Generate visualization
@@ -137,7 +137,7 @@ async def share_visualization(
             raise HTTPException(status_code=404, detail="Novel not found")
         
         # Create visualizer and sharing service
-        visualizer = NovelVisualizer(novel_id, output_dir=VISUALIZATION_DIR)
+        visualizer = NovelVisualizer(novel_id, config={'output_base_dir': VISUALIZATION_DIR})
         sharing_service = VisualizationSharingService(SHARE_DIR, SHARE_BASE_URL)
         
         # Generate visualization

@@ -297,8 +297,8 @@ class TestDashboardGenerator(unittest.TestCase):
 
 
 if __name__ == '__main__':
-    unittest.main()    @pat
-ch('os.makedirs')
+    unittest.main()    
+    @patch('os.makedirs')
     @patch('os.path.exists')
     @patch('builtins.open')
     @patch('shutil.copy2')

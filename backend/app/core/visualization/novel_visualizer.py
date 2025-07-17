@@ -598,6 +598,44 @@ class NovelVisualizer:
             logger.error(f"Error creating export package: {e}")
             raise VisualizationError(f"Failed to create export package: {e}")
     
+    def generate(self, viz_type: str, options: Optional[Dict[str, Any]] = None) -> VisualizationResult:
+        """
+        Generate a visualization of the specified type.
+        
+        Args:
+            viz_type: The type of visualization to generate
+            options: Optional configuration for the visualization
+            
+        Returns:
+            A VisualizationResult object with the path to the generated visualization
+        """
+        try:
+            logger.info(f"Generating {viz_type} visualization")
+            
+            # Map visualization types to their respective methods
+            viz_methods = {
+                'novel_structure': self.visualize_novel_structure,
+                'character_relationships': self.visualize_character_relationships,
+                'timeline': self.visualize_timeline,
+                'world_map': self.visualize_world_map,
+                'character_arcs': self.visualize_character_arcs,
+                'theme_analysis': self.visualize_theme_analysis,
+                'dashboard': self.generate_dashboard
+            }
+            
+            # Get the appropriate method for the visualization type
+            viz_method = viz_methods.get(viz_type)
+            if not viz_method:
+                raise VisualizationError(f"Unknown visualization type: {viz_type}")
+            
+            # Generate the visualization
+            result = viz_method(options)
+            
+            return result
+        except Exception as e:
+            logger.error(f"Error generating {viz_type} visualization: {e}")
+            raise VisualizationError(f"Failed to generate {viz_type} visualization: {e}")
+    
     def share_dashboard(self, include_components: bool = True) -> str:
         """
         Share a dashboard with all visualizations.

@@ -1,9 +1,9 @@
 {
-  "creative_writing": "anthropic/claude-3-sonnet-20240229",
-  "plot_development": "openai/gpt-4o",
-  "character_development": "anthropic/claude-3-haiku-20240307",
-  "dialogue": "openai/gpt-4o-mini",
-  "world_building": "google/gemini-pro-1.5",
-  "editing": "openai/gpt-4o",
-  "analysis": "anthropic/claude-3-opus-20240229"
+  "creative_writing": "google/gemini-2.0-flash-exp:free",
+  "plot_development": "google/gemini-2.0-flash-exp:free",
+  "character_development": "google/gemini-2.0-flash-exp:free",
+  "dialogue": "google/gemini-2.0-flash-exp:free",
+  "world_building": "google/gemini-2.0-flash-exp:free",
+  "editing": "google/gemini-2.0-flash-exp:free",
+  "analysis": "google/gemini-2.0-flash-exp:free"
 }

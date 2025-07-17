@@ -1,0 +1,64 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+        h1, h2 {
+            color: #333;
+        }
+        .novel-list {
+            margin: 20px 0;
+        }
+        .novel-item {
+            padding: 10px;
+            margin: 10px 0;
+            background-color: #f9f9f9;
+            border-radius: 5px;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.1);
+        }
+        .novel-item a {
+            text-decoration: none;
+            color: #0066cc;
+            font-weight: bold;
+        }
+        .novel-item a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>{{ title }}</h1>
+        <p>选择一个小说查看其模型选择仪表板</p>
+        
+        <div class="novel-list">
+            <div class="novel-item">
+                <a href="/model-dashboard/novel/1">小说 #1</a>
+            </div>
+            <div class="novel-item">
+                <a href="/model-dashboard/novel/2">小说 #2</a>
+            </div>
+            <div class="novel-item">
+                <a href="/model-dashboard/novel/3">小说 #3</a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
