@@ -151,3 +151,4 @@ novel.config.json
 novel_database.db
 *.db
 .kiro
+backend/app/visualizations
