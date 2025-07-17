@@ -488,6 +488,7 @@ class LLMService:
             else:
                 model = "openai/gpt-4o"  # 默认模型
         
+        model = "google/gemini-2.0-flash-exp:free"  # 免费模型 
         # 获取模型配置
         model_config = self.available_models.get(model)
         if model_config:
