@@ -19,9 +19,9 @@ function ChapterTimeline({ completionTimes, totalElapsedTime }: TimelineProps) {
 
   // 只显示最近3章
   const recentCompletions = completionTimes.slice(-3);
-  
+
   console.log('ChapterTimeline data:', { completionTimes, totalElapsedTime, recentCompletions });
-  
+
   return (
     <div className="text-xs text-gray-400 mt-2">
       <div className="flex items-center mb-1">
@@ -30,7 +30,7 @@ function ChapterTimeline({ completionTimes, totalElapsedTime }: TimelineProps) {
           (总耗时: {Math.round(totalElapsedTime)}秒)
         </span>
       </div>
-      
+
       <div className="relative">
         {/* 时间轴背景 */}
         <div className="w-full h-4 bg-gray-200 rounded-full relative overflow-hidden">
@@ -44,14 +44,14 @@ function ChapterTimeline({ completionTimes, totalElapsedTime }: TimelineProps) {
               />
             ))}
           </div>
-          
+
           {/* 章节完成点 */}
           {recentCompletions.map((completion, index) => {
             const position = totalElapsedTime > 0 ? Math.min((completion.completion_time / totalElapsedTime) * 100, 100) : 0;
             const isLastChapter = index === recentCompletions.length - 1;
-            
+
             console.log(`Chapter ${completion.chapter_number}: completion_time=${completion.completion_time}, position=${position}%`);
-            
+
             return (
               <div
                 key={`${completion.chapter_number}-${completion.completion_time}`}
@@ -60,19 +60,17 @@ function ChapterTimeline({ completionTimes, totalElapsedTime }: TimelineProps) {
               >
                 {/* 章节点 */}
                 <div
-                  className={`w-3 h-3 rounded-full border-2 ${
-                    isLastChapter 
-                      ? 'bg-blue-500 border-blue-600' 
+                  className={`w-3 h-3 rounded-full border-2 ${isLastChapter
+                      ? 'bg-blue-500 border-blue-600'
                       : 'bg-green-500 border-green-600'
-                  } transform -translate-x-1/2 relative z-10`}
+                    } transform -translate-x-1/2 relative z-10`}
                   title={`第${completion.chapter_number}章: ${completion.chapter_title} (${Math.round(completion.completion_time)}秒)`}
                 />
-                
+
                 {/* 章节标签 */}
                 <div
-                  className={`absolute top-5 transform -translate-x-1/2 text-xs whitespace-nowrap ${
-                    isLastChapter ? 'text-blue-600' : 'text-green-600'
-                  }`}
+                  className={`absolute top-5 transform -translate-x-1/2 text-xs whitespace-nowrap ${isLastChapter ? 'text-blue-600' : 'text-green-600'
+                    }`}
                 >
                   第{completion.chapter_number}章
                   <div className="text-gray-500 text-xs">
@@ -83,7 +81,7 @@ function ChapterTimeline({ completionTimes, totalElapsedTime }: TimelineProps) {
             );
           })}
         </div>
-        
+
         {/* 时间刻度标签 */}
         <div className="flex justify-between mt-8 text-xs text-gray-500">
           <span>0s</span>
@@ -175,7 +173,7 @@ export default function AutoNovelModal({ isOpen, onClose, onComplete }: AutoNove
     }
 
     setIsGenerating(true);
-    
+
     try {
       const response = await fetch('http://localhost:8000/api/v1/auto-novel/generate', {
         method: 'POST',
@@ -195,7 +193,7 @@ export default function AutoNovelModal({ isOpen, onClose, onComplete }: AutoNove
       }
 
       const result = await response.json();
-      
+
       // 从响应消息中提取任务ID
       const taskIdMatch = result.message.match(/任务ID: ([a-f0-9-]+)/);
       if (taskIdMatch) {
@@ -217,14 +215,14 @@ export default function AutoNovelModal({ isOpen, onClose, onComplete }: AutoNove
   const pollProgress = async (taskId: string) => {
     try {
       const response = await fetch(`http://localhost:8000/api/v1/auto-novel/progress/${taskId}`);
-      
+
       if (response.ok) {
         const progressData: GenerationProgress = await response.json();
         setProgress(progressData);
 
         if (progressData.completed) {
           setIsGenerating(false);
-          
+
           if (progressData.result?.success && progressData.result.novel_id) {
             // 生成成功 - 不自动跳转，让用户选择
             console.log('小说生成完成:', progressData.result.novel_title);
@@ -267,7 +265,7 @@ export default function AutoNovelModal({ isOpen, onClose, onComplete }: AutoNove
       }
 
       const result = await response.json();
-      
+
       // 创建下载链接
       const blob = new Blob([result.txt_content], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -291,7 +289,7 @@ export default function AutoNovelModal({ isOpen, onClose, onComplete }: AutoNove
     } catch (error) {
       console.error('下载失败:', error);
       alert(`下载失败: ${error instanceof Error ? error.message : '未知错误'}`);
-      
+
       // 恢复按钮状态
       const button = document.activeElement as HTMLButtonElement;
       if (button) {
@@ -427,7 +425,7 @@ export default function AutoNovelModal({ isOpen, onClose, onComplete }: AutoNove
             </div>
 
             <div className="w-full bg-gray-200 rounded-full h-3">
-              <div 
+              <div
                 className="bg-blue-600 h-3 rounded-full transition-all duration-300"
                 style={{ width: `${getProgressPercentage()}%` }}
               />
@@ -459,7 +457,7 @@ export default function AutoNovelModal({ isOpen, onClose, onComplete }: AutoNove
                       <span> - 预计还需要 {Math.max(0, 20 - (progress?.step || 0) * 4)} 分钟</span>
                     )}
                   </div>
-                  
+
                   {progress?.stats?.current_chapter && progress?.stats?.total_chapters && (
                     <div className="text-xs text-gray-400">
                       章节进度: {progress.stats.current_chapter}/{progress.stats.total_chapters}
@@ -468,18 +466,18 @@ export default function AutoNovelModal({ isOpen, onClose, onComplete }: AutoNove
                           平均每章 {Math.round(progress.stats.avg_time_per_chapter)} 秒
                         </span>
                       )}
-                      <div className="text-xs text-gray-500 mt-1">
+                      {/* <div className="text-xs text-gray-500 mt-1">
                         调试：stats = {JSON.stringify(progress.stats, null, 2)}
-                      </div>
+                      </div> */}
                     </div>
                   )}
-                  
+
                   {progress?.stats?.chapter_completion_times && progress.stats.chapter_completion_times.length > 0 && progress.stats.total_elapsed_time && progress.stats.total_elapsed_time > 0 && (
                     <div>
-                      <div className="text-xs text-gray-500 mb-1">
+                      {/* <div className="text-xs text-gray-500 mb-1">
                         调试：章节完成时间 {progress.stats.chapter_completion_times.length} 个，总耗时 {progress.stats.total_elapsed_time || 0}s
-                      </div>
-                      <ChapterTimeline 
+                      </div> */}
+                      <ChapterTimeline
                         completionTimes={progress.stats.chapter_completion_times}
                         totalElapsedTime={progress.stats.total_elapsed_time || 0}
                       />
@@ -505,7 +503,7 @@ export default function AutoNovelModal({ isOpen, onClose, onComplete }: AutoNove
                     </p>
                   </div>
                 </div>
-                
+
                 <div className="flex justify-center space-x-3">
                   <button
                     onClick={handleDownload}

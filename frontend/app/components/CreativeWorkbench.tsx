@@ -153,12 +153,23 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
         try {
             const response = await fetch(`/api/v1/chapters/arcs/${arcId}/chapters`, {
                 method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    word_count_min: novel.config?.word_count_min || 1000,
+                    word_count_max: novel.config?.word_count_max || 3000
+                }),
             });
 
             if (!response.ok) {
-                throw new Error('Failed to create chapter');
+                const errorText = await response.text();
+                console.error('创建章节失败:', errorText);
+                throw new Error(`Failed to create chapter: ${response.status} ${errorText}`);
             }
 
+            const newChapter = await response.json();
+            console.log('成功创建章节:', newChapter);
             onNovelUpdate();
         } catch (error) {
             console.error('Error creating chapter:', error);
@@ -262,6 +273,101 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
         console.log('Search...');
     };
 
+    // 自动生成功能
+    const startAutoGeneration = async (config: AutoGenerationConfig) => {
+        console.log('开始自动生成，配置:', config);
+        
+        let generatedCount = 0;
+        const maxCount = config.mode === 'count' ? (config.targetCount || 5) : 999;
+        let shouldContinue = true;
+        
+        while (generatedCount < maxCount && shouldContinue) {
+            try {
+                console.log(`正在生成第 ${generatedCount + 1} 章，目标: ${maxCount} 章`);
+                
+                // 获取最后一个arc的ID用于创建新章节
+                const lastVolume = novel.volumes[novel.volumes.length - 1];
+                const lastArc = lastVolume?.arcs[lastVolume.arcs.length - 1];
+                
+                if (!lastArc) {
+                    console.error('没有找到可用的故事线');
+                    alert('没有找到可用的故事线，请先创建小说结构');
+                    break;
+                }
+
+                console.log(`使用故事线 ID: ${lastArc.id} 创建章节`);
+
+                // 创建章节大纲
+                const outlineResponse = await fetch(`/api/v1/chapters/arcs/${lastArc.id}/chapters/outline`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        word_count_min: novel.config?.word_count_min || 1000,
+                        word_count_max: novel.config?.word_count_max || 3000
+                    }),
+                });
+
+                if (!outlineResponse.ok) {
+                    const errorText = await outlineResponse.text();
+                    console.error('创建章节大纲失败:', errorText);
+                    throw new Error(`创建章节大纲失败: ${outlineResponse.status} ${errorText}`);
+                }
+
+                const newChapter = await outlineResponse.json();
+                console.log('创建了新章节大纲:', newChapter.id, newChapter.title);
+
+                // 如果配置了自动创建内容，则创建正文
+                if (config.autoCreateContent) {
+                    console.log(`为章节 ${newChapter.id} 创建正文内容`);
+                    const contentResponse = await fetch(`/api/v1/chapters/${newChapter.id}/content`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            word_count_min: novel.config?.word_count_min || 1000,
+                            word_count_max: novel.config?.word_count_max || 3000
+                        }),
+                    });
+
+                    if (!contentResponse.ok) {
+                        const errorText = await contentResponse.text();
+                        console.warn('创建章节内容失败:', errorText);
+                    } else {
+                        console.log('创建了章节内容');
+                    }
+                }
+
+                generatedCount++;
+                console.log(`已生成 ${generatedCount} 章，目标 ${maxCount} 章`);
+                
+                // 更新小说数据
+                onNovelUpdate();
+                
+                // 延迟后继续下一章
+                if (generatedCount < maxCount) {
+                    console.log(`等待 ${config.delayBetweenChapters}ms 后继续...`);
+                    await new Promise(resolve => setTimeout(resolve, config.delayBetweenChapters));
+                }
+                
+            } catch (error) {
+                console.error('自动生成过程中出错:', error);
+                alert(`自动生成失败: ${error}`);
+                shouldContinue = false;
+                break;
+            }
+        }
+        
+        setIsAutoGenerating(false);
+        console.log(`自动生成完成，共生成 ${generatedCount} 章`);
+        
+        if (generatedCount > 0) {
+            alert(`自动生成完成！成功生成了 ${generatedCount} 章`);
+        }
+    };
+
     return (
         <div className="h-full flex flex-col bg-gray-50">
             {/* 顶部工具栏 */}
@@ -283,6 +389,7 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                     <button
                         onClick={() => setIsAutoGenerationModalOpen(true)}
                         className="px-3 py-1 text-sm bg-purple-600 text-white rounded hover:bg-purple-700"
+                        title="为当前小说生成新章节"
                     >
                         🤖 自动生成
                     </button>
@@ -643,14 +750,24 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                 <AutoGenerationModal
                     isOpen={isAutoGenerationModalOpen}
                     onClose={() => setIsAutoGenerationModalOpen(false)}
-                    onStart={(config) => {
+                    onStart={async (config) => {
                         setIsAutoGenerating(true);
                         setIsAutoGenerationModalOpen(false);
-                        // 这里可以集成现有的自动生成逻辑
+                        
+                        try {
+                            // 开始自动生成流程
+                            await startAutoGeneration(config);
+                        } catch (error) {
+                            console.error('自动生成失败:', error);
+                            alert('自动生成失败，请重试');
+                            setIsAutoGenerating(false);
+                        }
                     }}
                     isRunning={isAutoGenerating}
                 />
             )}
+
+
             {/* 导出模态框 */}
             {showExportModal && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">

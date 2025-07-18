@@ -129,7 +129,17 @@ export default function ChapterManager({
             </button>
           </div>
 
-          <button className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+          <button 
+            onClick={() => {
+              // 获取第一个可用的arc ID来创建章节
+              if (chapters.length > 0) {
+                onChapterCreate(chapters[0].arcId);
+              } else {
+                alert('请先创建故事线再添加章节');
+              }
+            }}
+            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+          >
             + 新建章节
           </button>
         </div>

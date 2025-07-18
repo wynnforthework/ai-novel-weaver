@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import CreativeWorkbenchApp from './components/CreativeWorkbenchApp';
 import NovelView from './components/NovelView';
 import TopNavigation from './components/TopNavigation'; // 添加这行导入
+import AutoNovelModal from './components/AutoNovelModal';
 
 // 现有的接口定义保持不变
 interface Novel {
@@ -49,6 +50,7 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
+  const [showAutoNovelModal, setShowAutoNovelModal] = useState(false);
 
   // 从URL参数获取视图模式和小说ID
   const view = searchParams.get('view') || 'list'; // 'list', 'workbench', 'editor'
@@ -64,7 +66,7 @@ export default function Home() {
   useEffect(() => {
     console.log('URL novelId changed:', novelId);
     console.log('Available novels:', novels.length);
-    
+
     if (novelId && novels.length > 0) {
       const novel = novels.find(n => n.id === parseInt(novelId));
       console.log('Found novel:', novel);
@@ -92,7 +94,7 @@ export default function Home() {
       const data = await response.json();
       console.log('Fetched novels:', data);
       setNovels(data);
-      
+
       // 如果没有选中的小说且有小说列表，选择第一个
       if (!selectedNovel && data.length > 0) {
         setSelectedNovel(data[0]);
@@ -138,7 +140,7 @@ export default function Home() {
       const newNovel = await response.json();
       setShowCreateModal(false);
       fetchNovels(); // 刷新小说列表
-      
+
       // 跳转到新创建的小说工作台
       window.location.href = `/?view=workbench&novelId=${newNovel.id}`;
     } catch (error) {
@@ -210,12 +212,20 @@ export default function Home() {
         <div className="container mx-auto px-4 py-8">
           <div className="flex items-center justify-between mb-8">
             <h1 className="text-3xl font-bold text-gray-800">我的小说</h1>
-            <button 
-              onClick={() => setShowCreateModal(true)}
-              className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-            >
-              + 新建小说
-            </button>
+            <div className="flex space-x-3">
+              <button
+                onClick={() => setShowAutoNovelModal(true)}
+                className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
+              >
+                🚀 一键写小说
+              </button>
+              <button
+                onClick={() => setShowCreateModal(true)}
+                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+              >
+                + 新建小说
+              </button>
+            </div>
           </div>
 
           {novels.length === 0 ? (
@@ -241,12 +251,12 @@ export default function Home() {
                     <p className="text-gray-600 text-sm mb-4 line-clamp-3">
                       {novel.high_level_concept}
                     </p>
-                    
+
                     <div className="flex items-center justify-between text-sm text-gray-500 mb-4">
                       <span>{novel.volumes.length} 卷</span>
                       <span>
-                        {novel.volumes.reduce((total, volume) => 
-                          total + volume.arcs.reduce((arcTotal, arc) => 
+                        {novel.volumes.reduce((total, volume) =>
+                          total + volume.arcs.reduce((arcTotal, arc) =>
                             arcTotal + arc.chapters.length, 0
                           ), 0
                         )} 章
@@ -267,7 +277,7 @@ export default function Home() {
                         📝 传统编辑
                       </a>
                     </div>
-                    
+
                     <div className="flex justify-end">
                       <button
                         onClick={(e) => {
@@ -291,7 +301,7 @@ export default function Home() {
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
             <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
               <h3 className="text-xl font-bold text-gray-800 mb-4">创建新小说</h3>
-              
+
               <form onSubmit={(e) => {
                 e.preventDefault();
                 const formData = new FormData(e.target as HTMLFormElement);
@@ -353,6 +363,20 @@ export default function Home() {
             </div>
           </div>
         )}
+
+        {/* 一键写小说模态框 */}
+        {showAutoNovelModal && (
+          <AutoNovelModal
+            isOpen={showAutoNovelModal}
+            onClose={() => setShowAutoNovelModal(false)}
+            onNovelCreated={(newNovel) => {
+              setShowAutoNovelModal(false);
+              fetchNovels(); // 刷新小说列表
+              // 跳转到新创建的小说工作台
+              window.location.href = `/?view=workbench&novelId=${newNovel.id}`;
+            }}
+          />
+        )}
       </div>
     );
   }
@@ -362,15 +386,15 @@ export default function Home() {
     return (
       <div className="min-h-screen bg-gray-50">
         {/* 添加顶部导航 */}
-        <TopNavigation 
+        <TopNavigation
           currentView="workbench"
           novelId={selectedNovel.id.toString()}
           novelTitle={selectedNovel.title}
         />
-        
+
         {/* 创作工作台 */}
         <div style={{ height: 'calc(100vh - 60px)' }}> {/* 减去导航栏高度 */}
-          <CreativeWorkbenchApp 
+          <CreativeWorkbenchApp
             key={selectedNovel.id} // 关键：添加key属性强制重新渲染
             initialNovel={selectedNovel}
           />
@@ -392,7 +416,7 @@ export default function Home() {
               ← 返回小说列表
             </a>
           </div>
-          
+
           <NovelView
             key={selectedNovel.id} // 添加key属性
             novel={selectedNovel}
