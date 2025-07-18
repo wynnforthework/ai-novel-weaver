@@ -51,7 +51,6 @@ export default function Home() {
   // 从URL参数获取视图模式和小说ID
   const view = searchParams.get('view') || 'list'; // 'list', 'workbench', 'editor'
   const novelId = searchParams.get('novelId');
-  const useWorkbench = searchParams.get('workbench') === 'true' || view === 'workbench';
 
   // 加载小说列表
   useEffect(() => {
@@ -59,23 +58,37 @@ export default function Home() {
   }, []);
 
   // 根据URL参数选择小说
+  // 关键修复：根据URL参数选择小说
   useEffect(() => {
+    console.log('URL novelId changed:', novelId);
+    console.log('Available novels:', novels.length);
+    
     if (novelId && novels.length > 0) {
       const novel = novels.find(n => n.id === parseInt(novelId));
+      console.log('Found novel:', novel);
       if (novel) {
         setSelectedNovel(novel);
+      } else {
+        console.warn('Novel not found for ID:', novelId);
+        // 如果找不到小说，重定向到列表页
+        window.location.href = '/?view=list';
       }
+    } else if (!novelId) {
+      // 如果没有指定小说ID，清除选中状态
+      setSelectedNovel(null);
     }
   }, [novelId, novels]);
 
   const fetchNovels = async () => {
     try {
       setIsLoading(true);
+      console.log('Fetching novels...');
       const response = await fetch('http://localhost:8000/api/v1/novels/debug/simple');
       if (!response.ok) {
         throw new Error('Failed to fetch novels');
       }
       const data = await response.json();
+      console.log('Fetched novels:', data);
       setNovels(data);
       
       // 如果没有选中的小说且有小说列表，选择第一个
@@ -83,6 +96,7 @@ export default function Home() {
         setSelectedNovel(data[0]);
       }
     } catch (err) {
+      console.error('Error fetching novels:', err);
       setError(err instanceof Error ? err.message : 'Unknown error');
     } finally {
       setIsLoading(false);
@@ -219,6 +233,7 @@ export default function Home() {
         {/* 创作工作台 */}
         <div style={{ height: 'calc(100vh - 60px)' }}> {/* 减去导航栏高度 */}
           <CreativeWorkbenchApp 
+            key={selectedNovel.id} // 关键：添加key属性强制重新渲染
             initialNovel={selectedNovel}
           />
         </div>
@@ -241,6 +256,7 @@ export default function Home() {
           </div>
           
           <NovelView
+            key={selectedNovel.id} // 添加key属性
             novel={selectedNovel}
             onNovelUpdate={handleNovelUpdate}
             onSelectChapter={handleSelectChapter}

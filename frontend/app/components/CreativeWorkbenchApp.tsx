@@ -3,7 +3,6 @@ import ErrorBoundary from './workbench/ErrorBoundary';
 import { WorkbenchProvider } from './workbench/WorkbenchProvider';
 import CreativeWorkbench from './CreativeWorkbench';
 import OnboardingGuide from './workbench/OnboardingGuide';
-import { Volume } from './NovelView';
 
 interface Novel {
   id: number;
@@ -16,7 +15,27 @@ interface Novel {
   };
   volumes: Volume[];
 }
+interface Volume {
+  id: number;
+  title: string;
+  blueprint: string;
+  arcs: Arc[];
+}
 
+interface Arc {
+  id: number;
+  title: string;
+  summary: string;
+  chapters: Chapter[];
+}
+
+interface Chapter {
+  id: number;
+  title: string;
+  summary: string;
+  content: string;
+  version: number;
+}
 interface CreativeWorkbenchAppProps {
   initialNovel: Novel;
 }
@@ -25,6 +44,12 @@ export default function CreativeWorkbenchApp({ initialNovel }: CreativeWorkbench
   const [novel, setNovel] = useState<Novel>(initialNovel);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+
+  // 关键修复：当initialNovel变化时，更新本地状态
+  useEffect(() => {
+    console.log('CreativeWorkbenchApp: initialNovel changed', initialNovel);
+    setNovel(initialNovel);
+  }, [initialNovel]);
 
   // 检查是否需要显示引导
   useEffect(() => {
@@ -43,10 +68,24 @@ export default function CreativeWorkbenchApp({ initialNovel }: CreativeWorkbench
   const handleNovelUpdate = async () => {
     setIsLoading(true);
     try {
-      const response = await fetch(`/api/v1/novels/${novel.id}`);
+      console.log('Updating novel data for ID:', novel.id);
+      const response = await fetch(`http://localhost:8000/api/v1/novels/${novel.id}`);
       if (response.ok) {
         const updatedNovel = await response.json();
+        console.log('Novel updated:', updatedNovel);
         setNovel(updatedNovel);
+      } else {
+        console.error('Failed to fetch novel:', response.status, response.statusText);
+        // 如果单个小说接口失败，尝试从列表接口获取
+        const listResponse = await fetch('http://localhost:8000/api/v1/novels/debug/simple');
+        if (listResponse.ok) {
+          const novels = await listResponse.json();
+          const updatedNovel = novels.find((n: Novel) => n.id === novel.id);
+          if (updatedNovel) {
+            console.log('Novel updated from list:', updatedNovel);
+            setNovel(updatedNovel);
+          }
+        }
       }
     } catch (error) {
       console.error('Failed to update novel:', error);
