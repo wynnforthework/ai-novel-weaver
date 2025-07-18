@@ -146,6 +146,7 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState<GenerationProgress | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   // 重置状态
   const resetState = () => {
@@ -155,7 +156,15 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
     setIsGenerating(false);
     setProgress(null);
     setTaskId(null);
+    setError(null);
   };
+
+  // 当模态框打开时重置状态
+  useEffect(() => {
+    if (isOpen) {
+      resetState();
+    }
+  }, [isOpen]);
 
   // 关闭模态框
   const handleClose = () => {
@@ -206,7 +215,7 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
 
     } catch (error) {
       console.error('生成失败:', error);
-      alert(`生成失败: ${error instanceof Error ? error.message : '未知错误'}`);
+      setError(`生成失败: ${error instanceof Error ? error.message : '未知错误'}`);
       setIsGenerating(false);
     }
   };
@@ -224,11 +233,21 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
           setIsGenerating(false);
 
           if (progressData.result?.success && progressData.result.novel_id) {
-            // 生成成功 - 不自动跳转，让用户选择
+            // 生成成功
             console.log('小说生成完成:', progressData.result.novel_title);
+            
+            // 通知父组件
+            if (onNovelCreated) {
+              onNovelCreated();
+            }
+            
+            // 2秒后自动跳转到创作台
+            setTimeout(() => {
+              window.location.href = `/workbench/${progressData.result.novel_id}`;
+            }, 2000);
           } else {
             // 生成失败
-            alert(`生成失败: ${progressData.result?.error || '未知错误'}`);
+            setError(`生成失败: ${progressData.result?.error || '未知错误'}`);
           }
         } else {
           // 继续轮询
@@ -398,6 +417,22 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
                 <li>• 生成完成后可以手动编辑和完善</li>
               </ul>
             </div>
+
+            {error && (
+              <div className="bg-red-50 border border-red-200 rounded-md p-4">
+                <div className="flex items-center space-x-2">
+                  <span className="text-red-600">❌</span>
+                  <span className="text-red-800 font-medium">生成失败</span>
+                </div>
+                <p className="text-red-700 text-sm mt-1">{error}</p>
+                <button
+                  onClick={() => setError(null)}
+                  className="mt-2 text-sm text-red-600 hover:text-red-800 underline"
+                >
+                  关闭错误信息
+                </button>
+              </div>
+            )}
 
             <div className="flex justify-end space-x-3">
               <button

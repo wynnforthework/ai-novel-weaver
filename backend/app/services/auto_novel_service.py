@@ -102,7 +102,8 @@ class AutoNovelGenerationService:
             
             logger.info(f"小说 '{novel.title}' 生成完成")
             
-            return {
+            # 确保TXT内容被正确返回
+            result = {
                 "success": True,
                 "novel_id": novel.id,
                 "novel_title": novel.title,
@@ -111,6 +112,9 @@ class AutoNovelGenerationService:
                 "message": "小说生成完成",
                 "chapter_stats": chapter_stats
             }
+            
+            logger.info(f"返回结果包含TXT内容: {len(txt_content) if txt_content else 0} 字符")
+            return result
             
         except Exception as e:
             logger.error(f"自动生成小说失败: {str(e)}", exc_info=True)
