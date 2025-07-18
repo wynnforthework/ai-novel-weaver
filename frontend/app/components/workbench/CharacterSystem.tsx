@@ -38,53 +38,20 @@ export default function CharacterSystem({ novel, onUpdate }: CharacterSystemProp
   const fetchCharacters = async () => {
     setIsLoading(true);
     try {
-      // 模拟API调用
-      // 实际应用中应该从后端获取数据
-      setTimeout(() => {
-        const mockCharacters: Character[] = [
-          {
-            id: 1,
-            name: '李明',
-            role: 'protagonist',
-            description: '主角，年轻有为的程序员',
-            traits: ['聪明', '勤奋', '正直'],
-            background: '出生于普通家庭，通过自己的努力成为了知名科技公司的工程师。',
-            relationships: [
-              { characterId: 2, type: '朋友', description: '大学同学，一起创业' },
-              { characterId: 3, type: '对手', description: '商业竞争对手' }
-            ],
-            imageUrl: 'https://via.placeholder.com/150'
-          },
-          {
-            id: 2,
-            name: '张华',
-            role: 'supporting',
-            description: '主角的好友，市场营销专家',
-            traits: ['外向', '幽默', '善良'],
-            background: '来自富裕家庭，但选择了自己的道路。',
-            relationships: [
-              { characterId: 1, type: '朋友', description: '大学同学，一起创业' }
-            ],
-            imageUrl: 'https://via.placeholder.com/150'
-          },
-          {
-            id: 3,
-            name: '王强',
-            role: 'antagonist',
-            description: '竞争对手公司CEO，不择手段',
-            traits: ['狡猾', '野心勃勃', '冷酷'],
-            background: '白手起家，但在成功路上逐渐迷失自我。',
-            relationships: [
-              { characterId: 1, type: '对手', description: '商业竞争对手' }
-            ],
-            imageUrl: 'https://via.placeholder.com/150'
-          }
-        ];
-        setCharacters(mockCharacters);
-        setIsLoading(false);
-      }, 500);
+      const response = await fetch(`/api/v1/novels/${novel.id}/characters`);
+      if (response.ok) {
+        const charactersData = await response.json();
+        setCharacters(charactersData);
+      } else {
+        // 如果API不存在或失败，显示空状态
+        console.warn('Characters API not available, showing empty state');
+        setCharacters([]);
+      }
     } catch (error) {
       console.error('Failed to fetch characters:', error);
+      // 显示空状态而不是模拟数据
+      setCharacters([]);
+    } finally {
       setIsLoading(false);
     }
   };

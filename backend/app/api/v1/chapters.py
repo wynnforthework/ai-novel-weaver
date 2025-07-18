@@ -31,13 +31,26 @@ def create_chapter_outline(arc_id: int, config: ChapterCreateConfig, db: Session
     """
     创建章节大纲（只有标题和摘要，没有正文）
     """
-    new_chapter = chapter_service.create_chapter_outline(db=db, arc_id=arc_id, config=config)
-    if not new_chapter:
+    try:
+        new_chapter = chapter_service.create_chapter_outline(db=db, arc_id=arc_id, config=config)
+        if not new_chapter:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Arc with id {arc_id} not found or failed to generate chapter outline."
+            )
+        return new_chapter
+    except ValueError as e:
+        # 处理服务层抛出的ValueError（如arc不存在）
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Arc with id {arc_id} not found or failed to generate chapter outline."
+            detail=str(e)
         )
-    return new_chapter
+    except Exception as e:
+        # 处理其他异常
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to create chapter outline: {str(e)}"
+        )
 
 @router.post("/{chapter_id}/content", response_model=Chapter)
 def create_chapter_content(chapter_id: int, config: ChapterCreateConfig, db: Session = Depends(get_db)):

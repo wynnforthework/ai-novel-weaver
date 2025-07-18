@@ -19,6 +19,11 @@ export default function NovelDesignCenter({ novel, onNovelUpdate }: NovelDesignC
   const [novelData, setNovelData] = useState(novel);
   const [isLoading, setIsLoading] = useState(false);
 
+  // 当传入的novel发生变化时，更新本地状态
+  useEffect(() => {
+    setNovelData(novel);
+  }, [novel]);
+
   const sections = [
     { id: 'basic', name: '基本信息', icon: '📝' },
     { id: 'worldview', name: '世界观设定', icon: '🌍' },
@@ -146,6 +151,11 @@ export default function NovelDesignCenter({ novel, onNovelUpdate }: NovelDesignC
                     世界背景
                   </label>
                   <textarea
+                    value={novelData.config?.world_background || ''}
+                    onChange={(e) => setNovelData({
+                      ...novelData, 
+                      config: {...novelData.config, world_background: e.target.value}
+                    })}
                     className="w-full h-24 p-3 border border-gray-300 rounded-lg resize-none focus:ring-2 focus:ring-blue-500"
                     placeholder="描述故事发生的世界背景..."
                   />
@@ -156,6 +166,11 @@ export default function NovelDesignCenter({ novel, onNovelUpdate }: NovelDesignC
                     力量体系
                   </label>
                   <textarea
+                    value={novelData.config?.power_system || ''}
+                    onChange={(e) => setNovelData({
+                      ...novelData, 
+                      config: {...novelData.config, power_system: e.target.value}
+                    })}
                     className="w-full h-24 p-3 border border-gray-300 rounded-lg resize-none focus:ring-2 focus:ring-blue-500"
                     placeholder="描述世界中的力量体系、等级划分..."
                   />

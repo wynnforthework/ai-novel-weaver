@@ -69,7 +69,9 @@ def _get_context_for_new_chapter(db: Session, arc: ArcORM) -> str:
         # 获取最近的2-3个章节
         recent_chapters = all_chapters[-3:] if len(all_chapters) > 3 else all_chapters
         for i, chapter in enumerate(recent_chapters):
-            context_parts.append(f"第{chapter.id}章《{chapter.title}》:")
+            # 使用章节在全书中的顺序编号，而不是ID
+            chapter_number = len(all_chapters) - len(recent_chapters) + i + 1
+            context_parts.append(f"第{chapter_number}章《{chapter.title}》:")
             if chapter.summary:
                 context_parts.append(f"  摘要: {chapter.summary}")
             if chapter.content:
@@ -81,8 +83,10 @@ def _get_context_for_new_chapter(db: Session, arc: ArcORM) -> str:
     arc_chapters = [ch for ch in all_chapters if ch.arc_id == arc.id]
     if arc_chapters:
         context_parts.append(f"\n=== 当前情节段已有章节 ===")
-        for chapter in arc_chapters:
-            context_parts.append(f"- 第{chapter.id}章《{chapter.title}》: {chapter.summary or '无摘要'}")
+        for i, chapter in enumerate(arc_chapters):
+            # 计算章节在全书中的实际位置
+            chapter_position = all_chapters.index(chapter) + 1
+            context_parts.append(f"- 第{chapter_position}章《{chapter.title}》: {chapter.summary or '无摘要'}")
     
     # 5. 下一章节的位置信息
     next_chapter_number = len(all_chapters) + 1
@@ -267,7 +271,8 @@ def create_chapter_outline(db: Session, arc_id: int, config: ChapterCreateConfig
     
     # 准备fallback数据
     total_chapters = sum(len(a.chapters) for v in arc.volume.novel.volumes for a in v.arcs)
-    fallback_title = config.title or f"第 {total_chapters + 1} 章"
+    next_chapter_number = total_chapters + 1
+    fallback_title = config.title or f"第{next_chapter_number}章"
     fallback_summary = config.summary or "AI生成章节大纲时遇到了问题，但故事仍将继续。"
     
     fallback_data = {

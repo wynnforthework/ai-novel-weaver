@@ -51,6 +51,7 @@ class AutoNovelGenerationService:
         Returns:
             包含生成结果的字典
         """
+        novel = None
         try:
             logger.info(f"开始自动生成小说，想法: {idea}")
             
@@ -58,13 +59,23 @@ class AutoNovelGenerationService:
             self._update_progress(progress_callback, 1, "正在根据想法生成小说配置...")
             config = await self._generate_novel_config(idea)
             
+            # 检查配置生成是否成功
+            if not config or not config.get('title'):
+                raise Exception("小说配置生成失败，无法继续")
+            
             # 步骤2: 创建小说
             self._update_progress(progress_callback, 2, "正在创建小说...")
             novel = await self._create_novel_from_config(db, config)
             
+            if not novel:
+                raise Exception("小说创建失败，无法继续")
+            
             # 步骤3: 生成结构
             self._update_progress(progress_callback, 3, "正在生成小说结构...")
-            await self._generate_novel_structure(db, novel, target_chapters)
+            structure_result = await self._generate_novel_structure(db, novel, target_chapters)
+            
+            if not structure_result or "error" in structure_result:
+                raise Exception(f"小说结构生成失败: {structure_result.get('error', '未知错误')}")
             
             # 步骤4: 生成所有章节
             self._update_progress(progress_callback, 4, "正在生成所有章节...")
@@ -88,67 +99,88 @@ class AutoNovelGenerationService:
             
         except Exception as e:
             logger.error(f"自动生成小说失败: {str(e)}", exc_info=True)
-            db.rollback()
+            
+            # 如果小说已经创建，尝试删除它以避免留下不完整的数据
+            if novel:
+                try:
+                    db.delete(novel)
+                    db.commit()
+                    logger.info(f"已清理不完整的小说数据: {novel.title}")
+                except Exception as cleanup_error:
+                    logger.error(f"清理不完整小说数据失败: {cleanup_error}")
+                    db.rollback()
+            else:
+                db.rollback()
+            
+            # 根据错误类型返回更具体的错误信息
+            error_message = str(e)
+            if "rate limit" in error_message.lower() or "429" in error_message:
+                error_message = "API速率限制，请稍后重试"
+            elif "timeout" in error_message.lower():
+                error_message = "请求超时，请检查网络连接后重试"
+            
             return {
                 "success": False,
-                "error": str(e),
-                "message": "小说生成失败"
+                "error": error_message,
+                "message": "小说生成失败",
+                "partial_novel_id": novel.id if novel else None
             }
     
     async def _generate_novel_config(self, idea: str) -> Dict[str, Any]:
         """基于想法生成小说配置"""
         logger.info("开始生成小说配置")
         
-        # 使用默认配置作为基础
-        default_config = {
-            "novel_config": {
-                "basic_settings": {
-                    "title": "未命名小说",
-                    "total_word_count": 1000000,
-                    "chapter_word_count": 3000,
-                    "writing_style": "现代小说",
-                    "narrative_perspective": "第三人称",
-                    "central_theme": "未知主题"
-                },
-                "world_building": {
-                    "era_setting": "现代",
-                    "world_map": [],
-                    "power_system": {},
-                    "social_structure": "现代社会",
-                    "special_rules": []
-                },
-                "plot_structure": {
-                    "central_conflict": "未知冲突",
-                    "core_hook": "未知悬念",
-                    "main_quest": "未知任务",
-                    "ending_type": "开放结局"
-                },
-                "character_system": {
-                    "protagonist": {
-                        "name": "主角",
-                        "appearance": "普通人",
-                        "personality_traits": ["勇敢", "善良"],
-                        "motivation": "未知动机",
-                        "growth_arc": "成长历程",
-                        "special_ability": "无"
+        try:
+            # 使用默认配置作为基础
+            default_config = {
+                "novel_config": {
+                    "basic_settings": {
+                        "title": "未命名小说",
+                        "total_word_count": 1000000,
+                        "chapter_word_count": 3000,
+                        "writing_style": "现代小说",
+                        "narrative_perspective": "第三人称",
+                        "central_theme": "未知主题"
                     },
-                    "antagonists": [],
-                    "supporting_characters": []
-                },
-                "publication_settings": {
-                    "chapter_structure": {"hook_requirements": "悬念设置", "cliffhanger_frequency": "适中"},
-                    "market_positioning": {"target_audience": "所有读者", "genre_tags": ["小说"], "competitive_analysis": "独特故事"}
-                },
-                "creative_elements": {
-                    "signature_features": [],
-                    "cultural_references": [],
-                    "unique_settings": []
+                    "world_building": {
+                        "era_setting": "现代",
+                        "world_map": [],
+                        "power_system": {},
+                        "social_structure": "现代社会",
+                        "special_rules": []
+                    },
+                    "plot_structure": {
+                        "central_conflict": "未知冲突",
+                        "core_hook": "未知悬念",
+                        "main_quest": "未知任务",
+                        "ending_type": "开放结局"
+                    },
+                    "character_system": {
+                        "protagonist": {
+                            "name": "主角",
+                            "appearance": "普通人",
+                            "personality_traits": ["勇敢", "善良"],
+                            "motivation": "未知动机",
+                            "growth_arc": "成长历程",
+                            "special_ability": "无"
+                        },
+                        "antagonists": [],
+                        "supporting_characters": []
+                    },
+                    "publication_settings": {
+                        "chapter_structure": {"hook_requirements": "悬念设置", "cliffhanger_frequency": "适中"},
+                        "market_positioning": {"target_audience": "所有读者", "genre_tags": ["小说"], "competitive_analysis": "独特故事"}
+                    },
+                    "creative_elements": {
+                        "signature_features": [],
+                        "cultural_references": [],
+                        "unique_settings": []
+                    }
                 }
             }
-        }
         
-        # 使用ConfigArchitectAgent生成配置
-        command = f"""
+            # 使用ConfigArchitectAgent生成配置
+            command = f"""
 请根据以下想法生成完整的小说配置：
 
 想法：{idea}
@@ -162,21 +194,35 @@ class AutoNovelGenerationService:
 
 请生成一个完整且逻辑自洽的小说配置。
 """
-        
-        response = self.config_architect.execute(command, default_config)
-        
-        try:
-            # 尝试解析JSON响应
-            json_str = extract_json_from_string(response)
-            if json_str:
-                config = json.loads(json_str)
-                logger.info("小说配置生成成功")
-                return config
-            else:
-                logger.warning("无法解析配置JSON，使用默认配置")
+            
+            response = self.config_architect.execute(command, default_config)
+            
+            # 检查响应是否包含错误信息
+            if "Error:" in response or "rate limit" in response.lower():
+                logger.error(f"配置生成失败: {response}")
+                raise Exception(f"配置生成失败，可能是API限制: {response}")
+            
+            try:
+                # 尝试解析JSON响应
+                json_str = extract_json_from_string(response)
+                if json_str:
+                    config = json.loads(json_str)
+                    logger.info("小说配置生成成功")
+                    return config
+                else:
+                    logger.warning("无法解析配置JSON，使用默认配置")
+                    return default_config
+            except Exception as e:
+                logger.error(f"解析配置失败: {e}")
                 return default_config
+                
         except Exception as e:
-            logger.error(f"解析配置失败: {e}")
+            logger.error(f"生成小说配置时发生错误: {e}")
+            # 如果是API限制错误，抛出异常终止流程
+            if "rate limit" in str(e).lower() or "429" in str(e):
+                raise Exception(f"API速率限制，请稍后重试: {e}")
+            # 其他错误使用默认配置
+            logger.warning("使用默认配置继续")
             return default_config
     
     async def _create_novel_from_config(self, db: Session, config: Dict[str, Any]) -> Novel:
