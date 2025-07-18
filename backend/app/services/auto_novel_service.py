@@ -64,6 +64,10 @@ class AutoNovelGenerationService:
             if not config or not config.get('novel_config', {}).get('basic_settings', {}).get('title'):
                 raise Exception("小说配置生成失败，无法继续")
             
+            # 添加延迟以避免速率限制
+            logger.info("等待5秒以避免API速率限制...")
+            await asyncio.sleep(5)
+            
             # 步骤2: 创建小说
             self._update_progress(progress_callback, 2, "正在创建小说...")
             novel = await self._create_novel_from_config(db, config)
@@ -640,8 +644,9 @@ class AutoNovelGenerationService:
                         
                         logger.info(f"章节 {current_chapter} 生成完成，耗时 {chapter_time:.2f} 秒")
                         
-                        # 短暂延迟避免API限制
-                        await asyncio.sleep(0.5)
+                        # 延迟避免API速率限制（Moonshot每分钟3次请求）
+                        logger.info("等待25秒以避免API速率限制...")
+                        await asyncio.sleep(25)
             
             total_time = time.time() - total_start_time
             logger.info(f"所有章节生成完成，总耗时 {total_time:.2f} 秒")

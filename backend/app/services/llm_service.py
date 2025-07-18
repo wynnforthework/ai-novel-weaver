@@ -490,7 +490,7 @@ class LLMService:
             else:
                 model = "openai/gpt-4o"  # 默认模型
         
-        model = "moonshotai/kimi-k2:free"  # 免费模型 
+        model = "moonshot-v1-auto"  # 使用正确的Moonshot模型名称 
         # 获取模型配置
         model_config = self.available_models.get(model)
         if model_config:
@@ -540,7 +540,8 @@ class LLMService:
                 if "429" in str(e) or "rate" in str(e).lower() and "limit" in str(e).lower():
                     logger.warning(f"Rate limit hit on attempt {attempt + 1}")
                     if attempt < max_retries - 1:
-                        wait_time = min(60, 5 * (2 ** attempt))  # 指数退避，最大60秒
+                        # 对于速率限制，使用更长的等待时间
+                        wait_time = 20 + (attempt * 10)  # 20秒起步，每次增加10秒
                         logger.info(f"Rate limited, waiting {wait_time} seconds before retry...")
                         time.sleep(wait_time)
                         continue
