@@ -1,5 +1,6 @@
 from typing import Dict, List, Any, Optional, Tuple
 import logging
+import json
 from ...db.models.novel import Novel, Volume, Arc, Chapter
 from ..memory.memory_manager import MemoryManager
 from ..agents.blueprint import StoryBlueprintAgent
@@ -193,6 +194,155 @@ class AgentCoordinator:
             "character_updates": character_updates
         }
     
+    def create_chapter_with_coordinator(self, chapter, auto_create_content: bool = True) -> Dict:
+        """
+        使用协调器创建章节（包括大纲和内容）
+        
+        Args:
+            chapter: 章节对象
+            auto_create_content: 是否自动创建正文内容
+            
+        Returns:
+            创建结果
+        """
+        logger.info(f"Creating chapter with coordinator: {chapter.title}")
+        
+        try:
+            # 获取章节创作上下文
+            context = self.memory_manager.get_context_for_chapter_creation()
+            context_str = json.dumps(context)
+            
+            # 步骤1: 生成章节大纲
+            if not chapter.summary or len(chapter.summary.strip()) < 10:
+                chapter_summary = self.summary_agent.execute(
+                    self.memory_manager.current_arc_outline or "继续故事发展", 
+                    context_str
+                )
+                chapter.summary = chapter_summary
+            
+            # 步骤2: 生成章节标题（如果没有）
+            if not chapter.title or chapter.title.strip() == "":
+                # 从大纲中提取标题或生成默认标题
+                chapter.title = f"第{len(context.get('previous_chapters', [])) + 1}章"
+            
+            # 步骤3: 生成章节内容（如果需要）
+            if auto_create_content and (not chapter.content or len(chapter.content.strip()) < 10):
+                chapter_content = self.content_agent.execute(
+                    chapter.summary,
+                    context_str,
+                    language="Chinese",
+                    word_count_min=1000,
+                    word_count_max=10000,
+                    title=chapter.title
+                )
+                
+                # 尝试解析内容
+                try:
+                    if isinstance(chapter_content, str) and chapter_content.startswith('{'):
+                        content_data = json.loads(chapter_content)
+                        chapter.content = content_data.get('content', chapter_content)
+                    else:
+                        chapter.content = chapter_content
+                except json.JSONDecodeError:
+                    chapter.content = chapter_content
+            
+            # 步骤4: 更新记忆管理器
+            self.memory_manager.add_chapter_summary(
+                chapter.id, 
+                chapter.title, 
+                chapter.summary
+            )
+            
+            # 步骤5: 分析章节内容更新世界状态和角色信息
+            if chapter.content:
+                self.analyze_chapter(chapter)
+            
+            return {
+                "status": "success",
+                "chapter": {
+                    "title": chapter.title,
+                    "summary": chapter.summary,
+                    "content": chapter.content if auto_create_content else ""
+                }
+            }
+            
+        except Exception as e:
+            logger.error(f"Error creating chapter with coordinator: {e}")
+            return {
+                "status": "error",
+                "message": str(e)
+            }
+    
+    def auto_create_novel_section(self, novel: Novel, target_chapters: int) -> Dict:
+        """
+        自动创建小说章节结构
+        
+        Args:
+            novel: 小说对象
+            target_chapters: 目标章节数
+            
+        Returns:
+            创建结果
+        """
+        logger.info(f"Auto creating novel sections for {target_chapters} chapters")
+        
+        try:
+            # 获取当前章节数
+            current_chapters = sum(len(arc.chapters) for volume in novel.volumes for arc in volume.arcs)
+            
+            if current_chapters >= target_chapters:
+                return {
+                    "status": "success",
+                    "message": f"已有 {current_chapters} 章节，无需创建更多"
+                }
+            
+            # 计算需要创建的章节数
+            chapters_to_create = target_chapters - current_chapters
+            
+            # 使用规划智能体决定如何分配章节
+            planning_result = self.planning_agent.execute(novel)
+            
+            # 为现有的弧线创建章节
+            created_chapters = 0
+            for volume in novel.volumes:
+                for arc in volume.arcs:
+                    if created_chapters >= chapters_to_create:
+                        break
+                    
+                    # 为每个弧线创建一些章节
+                    chapters_for_arc = min(5, chapters_to_create - created_chapters)
+                    
+                    for i in range(chapters_for_arc):
+                        # 创建空章节对象，后续会被填充
+                        from ...db.models.novel import Chapter as ChapterORM
+                        new_chapter = ChapterORM(
+                            title=f"第{current_chapters + created_chapters + 1}章",
+                            summary="",
+                            content="",
+                            arc_id=arc.id
+                        )
+                        arc.chapters.append(new_chapter)
+                        created_chapters += 1
+                        
+                        if created_chapters >= chapters_to_create:
+                            break
+                
+                if created_chapters >= chapters_to_create:
+                    break
+            
+            return {
+                "status": "success",
+                "message": f"成功创建 {created_chapters} 个章节结构",
+                "created_chapters": created_chapters
+            }
+            
+        except Exception as e:
+            logger.error(f"Error auto creating novel sections: {e}")
+            return {
+                "status": "error",
+                "message": str(e)
+            }
+
     def analyze_novel_quality(self, novel: Novel) -> Dict:
         """
         分析小说质量

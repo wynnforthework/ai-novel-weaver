@@ -59,6 +59,12 @@ export default function PreviewReader({ novel, onChapterSelect, onExport }: Prev
     )
   );
 
+  // 获取章节的实际编号（基于顺序而不是ID）
+  const getChapterNumber = (chapterId: number) => {
+    const index = allChapters.findIndex(c => c.id === chapterId);
+    return index + 1;
+  };
+
   const currentChapter = allChapters[currentChapterIndex];
 
   // 主题样式
@@ -183,7 +189,7 @@ export default function PreviewReader({ novel, onChapterSelect, onExport }: Prev
                             }`}
                           >
                             <div className="flex items-center justify-between">
-                              <span>第{chapter.id}章 {chapter.title || '未命名'}</span>
+                              <span>第{getChapterNumber(chapter.id)}章 {chapter.title || '未命名'}</span>
                               <div className="flex items-center space-x-1">
                                 {bookmarks.includes(chapter.id) && (
                                   <span className="text-yellow-500">🔖</span>
@@ -296,7 +302,7 @@ export default function PreviewReader({ novel, onChapterSelect, onExport }: Prev
               {/* 章节标题 */}
               <div className="text-center mb-8">
                 <h1 className="text-3xl font-bold mb-2">
-                  第{currentChapter.id}章 {currentChapter.title}
+                  第{getChapterNumber(currentChapter.id)}章 {currentChapter.title}
                 </h1>
                 <div className={`text-sm ${currentTheme.secondary} mb-4`}>
                   {currentChapter.volumeTitle} • {currentChapter.arcTitle}
@@ -411,7 +417,7 @@ export default function PreviewReader({ novel, onChapterSelect, onExport }: Prev
                 <div key={chapter.id} className="mb-12">
                   <div className="flex items-center justify-between mb-4">
                     <h2 className="text-2xl font-semibold">
-                      第{chapter.id}章 {chapter.title}
+                      第{getChapterNumber(chapter.id)}章 {chapter.title}
                     </h2>
                     <div className="flex items-center space-x-2">
                       <button

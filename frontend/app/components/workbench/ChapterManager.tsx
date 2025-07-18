@@ -30,6 +30,12 @@ export default function ChapterManager({
   const [sortBy, setSortBy] = useState<'order' | 'status' | 'word_count'>('order');
   const [selectedChapters, setSelectedChapters] = useState<number[]>([]);
 
+  // 获取章节的实际编号（基于顺序而不是ID）
+  const getChapterNumber = (chapterId: number) => {
+    const index = chapters.findIndex(c => c.id === chapterId);
+    return index + 1;
+  };
+
   // 获取章节状态
   const getChapterStatus = (chapter: Chapter) => {
     if (!chapter.summary || chapter.summary.trim() === '') {
@@ -205,7 +211,7 @@ export default function ChapterManager({
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
                         <h4 className="font-medium text-gray-800 mb-1">
-                          第{chapter.id}章
+                          第{getChapterNumber(chapter.id)}章
                         </h4>
                         <p className="text-sm text-gray-600 line-clamp-2">
                           {chapter.title || '未命名'}
@@ -320,7 +326,7 @@ export default function ChapterManager({
                           />
                         </td>
                         <td className="px-4 py-3 text-sm font-medium text-gray-800">
-                          第{chapter.id}章
+                          第{getChapterNumber(chapter.id)}章
                         </td>
                         <td className="px-4 py-3 text-sm text-gray-600">
                           {chapter.title || '未命名'}
@@ -376,7 +382,7 @@ export default function ChapterManager({
                       <div className="flex items-center justify-between">
                         <div>
                           <h4 className="font-medium text-gray-800">
-                            第{chapter.id}章 {chapter.title || '未命名'}
+                            第{getChapterNumber(chapter.id)}章 {chapter.title || '未命名'}
                           </h4>
                           <p className="text-sm text-gray-600 mt-1">
                             {chapter.summary || '暂无简介'}

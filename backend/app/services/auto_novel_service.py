@@ -39,7 +39,7 @@ class AutoNovelGenerationService:
         progress_callback: Optional[Callable] = None
     ) -> Dict[str, Any]:
         """
-        完整的自动小说生成流程
+        完整的自动小说生成流程 - 使用智能体协调器
         
         Args:
             db: 数据库会话
@@ -52,6 +52,7 @@ class AutoNovelGenerationService:
             包含生成结果的字典
         """
         novel = None
+        coordinator = None
         try:
             logger.info(f"开始自动生成小说，想法: {idea}")
             
@@ -60,7 +61,7 @@ class AutoNovelGenerationService:
             config = await self._generate_novel_config(idea)
             
             # 检查配置生成是否成功
-            if not config or not config.get('title'):
+            if not config or not config.get('novel_config', {}).get('basic_settings', {}).get('title'):
                 raise Exception("小说配置生成失败，无法继续")
             
             # 步骤2: 创建小说
@@ -70,19 +71,29 @@ class AutoNovelGenerationService:
             if not novel:
                 raise Exception("小说创建失败，无法继续")
             
-            # 步骤3: 生成结构
-            self._update_progress(progress_callback, 3, "正在生成小说结构...")
-            structure_result = await self._generate_novel_structure(db, novel, target_chapters)
+            # 步骤3: 初始化智能体协调器
+            self._update_progress(progress_callback, 3, "正在初始化智能体协调器...")
+            from ..core.orchestrator.agent_coordinator import AgentCoordinator
+            coordinator = AgentCoordinator(self.llm_service, novel.id)
+            
+            # 使用协调器初始化小说
+            init_result = coordinator.initialize_novel(idea, config)
+            if not init_result.get("status") == "success":
+                raise Exception(f"智能体协调器初始化失败: {init_result.get('message', '未知错误')}")
+            
+            # 步骤4: 生成小说结构
+            self._update_progress(progress_callback, 4, "正在生成小说结构...")
+            structure_result = await self._generate_novel_structure_with_coordinator(db, novel, coordinator, target_chapters)
             
             if not structure_result or "error" in structure_result:
                 raise Exception(f"小说结构生成失败: {structure_result.get('error', '未知错误')}")
             
-            # 步骤4: 生成所有章节
-            self._update_progress(progress_callback, 4, "正在生成所有章节...")
-            chapter_stats = await self._generate_all_chapters(db, novel, auto_create_content, progress_callback)
+            # 步骤5: 使用协调器批量生成章节
+            self._update_progress(progress_callback, 5, "正在使用智能体协调器生成章节...")
+            chapter_stats = await self._generate_chapters_with_coordinator(db, novel, coordinator, target_chapters, auto_create_content, progress_callback)
             
-            # 步骤5: 生成导出文件
-            self._update_progress(progress_callback, 5, "正在生成TXT文件...")
+            # 步骤6: 生成导出文件
+            self._update_progress(progress_callback, 6, "正在生成TXT文件...")
             txt_content = await self._generate_txt_export(db, novel)
             
             logger.info(f"小说 '{novel.title}' 生成完成")
@@ -94,7 +105,7 @@ class AutoNovelGenerationService:
                 "total_chapters": self._count_chapters(novel),
                 "txt_content": txt_content,
                 "message": "小说生成完成",
-                "chapter_stats": chapter_stats  # 添加时间统计信息
+                "chapter_stats": chapter_stats
             }
             
         except Exception as e:
@@ -538,6 +549,200 @@ class AutoNovelGenerationService:
         
         return "\n".join(context_parts)
     
+    async def _generate_novel_structure_with_coordinator(self, db: Session, novel: Novel, coordinator, target_chapters: int):
+        """使用智能体协调器生成小说结构"""
+        logger.info(f"使用智能体协调器生成小说结构，目标章节数: {target_chapters}")
+        
+        try:
+            # 使用协调器的auto_create_novel_section方法来批量创建结构
+            result = coordinator.auto_create_novel_section(novel, target_chapters)
+            
+            if result.get("status") == "success":
+                logger.info("小说结构生成完成")
+                return {"success": True, "actual_chapters": target_chapters}
+            else:
+                return {"error": result.get("message", "结构生成失败")}
+                
+        except Exception as e:
+            logger.error(f"使用协调器生成结构失败: {e}")
+            # 回退到原有方法
+            return await self._generate_novel_structure(db, novel, target_chapters)
+    
+    async def _generate_chapters_with_coordinator(
+        self, 
+        db: Session, 
+        novel: Novel, 
+        coordinator,
+        target_chapters: int,
+        auto_create_content: bool,
+        progress_callback: Optional[Callable] = None
+    ):
+        """使用智能体协调器生成章节"""
+        logger.info("使用智能体协调器生成章节")
+        
+        try:
+            # 重新获取小说数据
+            db.refresh(novel)
+            
+            total_chapters = self._count_chapters(novel)
+            current_chapter = 0
+            
+            # 时间统计
+            chapter_times = []
+            chapter_completion_times = []
+            total_start_time = time.time()
+            
+            for volume in novel.volumes:
+                for arc in volume.arcs:
+                    for chapter in arc.chapters:
+                        current_chapter += 1
+                        chapter_start_time = time.time()
+                        
+                        # 更新进度
+                        progress_msg = f"正在使用智能体协调器生成第{current_chapter}/{total_chapters}章: {chapter.title}"
+                        self._update_progress(progress_callback, 5, progress_msg)
+                        
+                        try:
+                            # 使用协调器创建章节
+                            result = coordinator.create_chapter_with_coordinator(chapter, auto_create_content)
+                            
+                            if result.get("status") == "success":
+                                # 更新章节数据
+                                updated_chapter = result.get("chapter")
+                                if updated_chapter:
+                                    chapter.title = updated_chapter.get("title", chapter.title)
+                                    chapter.summary = updated_chapter.get("summary", chapter.summary)
+                                    if auto_create_content:
+                                        chapter.content = updated_chapter.get("content", chapter.content)
+                                    
+                                    db.commit()
+                                    db.refresh(chapter)
+                            else:
+                                logger.warning(f"协调器生成章节失败，使用传统方法: {result.get('message')}")
+                                # 回退到传统方法
+                                await self._generate_single_chapter_traditional(db, chapter, current_chapter, auto_create_content)
+                                
+                        except Exception as e:
+                            logger.error(f"协调器生成章节 {current_chapter} 失败: {e}")
+                            # 回退到传统方法
+                            await self._generate_single_chapter_traditional(db, chapter, current_chapter, auto_create_content)
+                        
+                        # 记录时间统计
+                        chapter_time = time.time() - chapter_start_time
+                        chapter_times.append(chapter_time)
+                        
+                        completion_time = time.time() - total_start_time
+                        chapter_completion_times.append({
+                            "chapter_number": current_chapter,
+                            "completion_time": completion_time,
+                            "chapter_title": chapter.title
+                        })
+                        
+                        logger.info(f"章节 {current_chapter} 生成完成，耗时 {chapter_time:.2f} 秒")
+                        
+                        # 短暂延迟避免API限制
+                        await asyncio.sleep(0.5)
+            
+            total_time = time.time() - total_start_time
+            logger.info(f"所有章节生成完成，总耗时 {total_time:.2f} 秒")
+            
+            return {
+                "total_time": total_time,
+                "average_time_per_chapter": total_time / total_chapters if total_chapters > 0 else 0,
+                "chapter_times": chapter_times,
+                "chapter_completion_times": chapter_completion_times
+            }
+            
+        except Exception as e:
+            logger.error(f"使用协调器生成章节失败: {e}")
+            # 完全回退到传统方法
+            return await self._generate_all_chapters(db, novel, auto_create_content, progress_callback)
+    
+    async def _generate_single_chapter_traditional(self, db: Session, chapter, chapter_number: int, auto_create_content: bool):
+        """使用传统方法生成单个章节"""
+        # 生成章纲（如果没有）
+        if not chapter.summary or len(chapter.summary.strip()) < 10:
+            from ..core.agents.content import ContentAgent
+            content_agent = ContentAgent(self.llm_service)
+            novel_config = chapter.arc.volume.novel.config or {}
+            
+            context = self._get_chapter_context(db, chapter)
+            
+            raw_response = content_agent.execute_outline_only(
+                summary=f"为第{chapter_number}章生成独特的章节大纲",
+                context=context,
+                language=novel_config.get("language", "Chinese"),
+                existing_title=f"第{chapter_number}章"
+            )
+            
+            from ..utils.json_utils import safe_extract_json_with_fallback
+            fallback_data = {
+                'title': f"第{chapter_number}章",
+                'summary': f"第{chapter_number}章的故事发展"
+            }
+            generated_data = safe_extract_json_with_fallback(raw_response, fallback_data)
+            
+            chapter.title = generated_data.get('title', fallback_data['title'])
+            chapter.summary = generated_data.get('summary', fallback_data['summary'])
+            db.commit()
+            db.refresh(chapter)
+        
+        # 生成正文（如果需要）
+        if auto_create_content and (not chapter.content or len(chapter.content.strip()) < 10):
+            from ..core.agents.content import ContentAgent
+            content_agent = ContentAgent(self.llm_service)
+            novel_config = chapter.arc.volume.novel.config or {}
+            
+            context = self._get_chapter_context(db, chapter)
+            
+            raw_response = content_agent.execute_content_only(
+                summary=chapter.summary,
+                context=context,
+                language=novel_config.get("language", "Chinese"),
+                word_count_min=1000,
+                word_count_max=10000,
+                title=chapter.title
+            )
+            
+            from ..utils.json_utils import safe_extract_json_with_fallback
+            fallback_data = {
+                'content': f"第{chapter_number}章的具体内容"
+            }
+            generated_data = safe_extract_json_with_fallback(raw_response, fallback_data)
+            
+            chapter.content = generated_data.get('content', fallback_data['content'])
+            db.commit()
+            db.refresh(chapter)
+
+    def _get_chapter_context(self, db: Session, chapter):
+        """获取章节上下文"""
+        novel = chapter.arc.volume.novel
+        all_chapters = [
+            ch for volume in novel.volumes 
+            for arc in volume.arcs 
+            for ch in arc.chapters
+        ]
+        
+        context_parts = []
+        context_parts.append(f"小说标题: {novel.title}")
+        context_parts.append(f"核心概念: {novel.high_level_concept}")
+        context_parts.append(f"当前卷: {chapter.arc.volume.title}")
+        context_parts.append(f"当前情节段: {chapter.arc.title}")
+        
+        if chapter.arc.summary:
+            context_parts.append(f"情节段摘要: {chapter.arc.summary}")
+        
+        # 获取前面的章节信息
+        chapter_index = all_chapters.index(chapter) if chapter in all_chapters else len(all_chapters)
+        if chapter_index > 0:
+            context_parts.append("\n=== 前面章节回顾 ===")
+            recent_chapters = all_chapters[max(0, chapter_index-3):chapter_index]
+            for i, ch in enumerate(recent_chapters):
+                chapter_num = chapter_index - len(recent_chapters) + i + 1
+                context_parts.append(f"第{chapter_num}章《{ch.title}》: {ch.summary or '无摘要'}")
+        
+        return "\n".join(context_parts)
+
     def _update_progress(self, callback: Optional[callable], step: int, message: str, stats: Optional[dict] = None):
         """更新进度"""
         if callback:

@@ -273,7 +273,7 @@ export default function PlotPlanning({ novel, onUpdate }: PlotPlanningProps) {
                 >
                   <div className="flex items-center justify-between mb-2">
                     <h6 className="font-medium text-gray-800">
-                      第{chapter.id}章 {chapter.title || '未命名'}
+                      第{selectedVolume?.arcs.flatMap(a => a.chapters).findIndex(c => c.id === chapter.id) + 1}章 {chapter.title || '未命名'}
                     </h6>
                     <button className="text-sm text-blue-600 hover:text-blue-800">
                       编辑

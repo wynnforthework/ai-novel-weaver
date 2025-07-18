@@ -247,12 +247,59 @@ def bulk_create_chapters(db: Session, arc_id: int, config: ChapterBulkCreateConf
 
 def create_chapter_outline(db: Session, arc_id: int, config: ChapterCreateConfig) -> Chapter:
     """
-    创建章节大纲（只有标题和摘要，没有正文）
+    创建章节大纲（只有标题和摘要，没有正文）- 使用智能体协调器
     """
     arc = arc_crud.get_arc(db, arc_id)
     if not arc:
         raise ValueError(f"Arc with id {arc_id} not found.")
 
+    try:
+        # 尝试使用智能体协调器
+        llm_service = LLMService()
+        from ..core.orchestrator.agent_coordinator import AgentCoordinator
+        coordinator = AgentCoordinator(llm_service, arc.volume.novel.id)
+        
+        # 创建临时章节对象用于协调器
+        temp_chapter = ChapterORM(
+            title=config.title or "",
+            summary=config.summary or "",
+            content="",
+            arc_id=arc_id
+        )
+        
+        # 使用协调器创建章节大纲
+        result = coordinator.create_chapter_with_coordinator(temp_chapter, auto_create_content=False)
+        
+        if result.get("status") == "success":
+            chapter_data = result.get("chapter", {})
+            final_title = chapter_data.get("title", config.title or f"第{len(arc.chapters) + 1}章")
+            final_summary = chapter_data.get("summary", config.summary or "章节大纲")
+        else:
+            logger.warning(f"协调器创建章节大纲失败，使用传统方法: {result.get('message')}")
+            # 回退到传统方法
+            return _create_chapter_outline_traditional(db, arc, config)
+            
+    except Exception as e:
+        logger.error(f"使用协调器创建章节大纲失败: {e}")
+        # 回退到传统方法
+        return _create_chapter_outline_traditional(db, arc, config)
+
+    # 创建只有大纲的章节，正文为空
+    new_chapter = ChapterORM(
+        title=final_title,
+        summary=final_summary,
+        content="",  # 正文为空
+        arc_id=arc_id
+    )
+    arc.chapters.append(new_chapter)
+    
+    db.commit()
+    db.refresh(new_chapter)
+    return new_chapter
+
+
+def _create_chapter_outline_traditional(db: Session, arc, config: ChapterCreateConfig) -> Chapter:
+    """传统方法创建章节大纲"""
     llm_service = LLMService()
     content_agent = ContentAgent(llm_service)
 
@@ -291,7 +338,7 @@ def create_chapter_outline(db: Session, arc_id: int, config: ChapterCreateConfig
         title=final_title,
         summary=final_summary,
         content="",  # 正文为空
-        arc_id=arc_id
+        arc_id=arc.id
     )
     arc.chapters.append(new_chapter)
     

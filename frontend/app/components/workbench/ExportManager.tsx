@@ -247,7 +247,7 @@ export default function ExportManager({ novel }: ExportManagerProps) {
                             className="text-blue-600"
                           />
                           <span className="text-sm">
-                            第{chapter.id}章 {chapter.title || '未命名'}
+                            第{novel.volumes.flatMap(v => v.arcs.flatMap(a => a.chapters)).findIndex(c => c.id === chapter.id) + 1}章 {chapter.title || '未命名'}
                             {!chapter.content && <span className="text-gray-400 ml-1">(未完成)</span>}
                           </span>
                         </label>
