@@ -55,7 +55,7 @@ export default function CreativeWorkbenchApp({ initialNovel }: CreativeWorkbench
   useEffect(() => {
     const hasCompletedOnboarding = localStorage.getItem('workbench-onboarding-completed');
     const hasSkippedOnboarding = localStorage.getItem('workbench-onboarding-skipped');
-    
+
     if (!hasCompletedOnboarding && !hasSkippedOnboarding) {
       // 延迟显示引导，让用户先看到界面
       setTimeout(() => {
@@ -109,8 +109,8 @@ export default function CreativeWorkbenchApp({ initialNovel }: CreativeWorkbench
           )}
 
           {/* 主要工作台 */}
-          <CreativeWorkbench 
-            novel={novel} 
+          <CreativeWorkbench
+            novel={novel}
             onNovelUpdate={handleNovelUpdate}
           />
 

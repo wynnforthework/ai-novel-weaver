@@ -84,7 +84,7 @@ export default function ExportManager({ novel }: ExportManagerProps) {
         });
       }, 200);
 
-      const response = await fetch(`/api/v1/novels/${novel.id}/export`, {
+      const response = await fetch(`http://localhost:8000/api/v1/novels/${novel.id}/export`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

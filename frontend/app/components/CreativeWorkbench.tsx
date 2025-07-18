@@ -457,6 +457,7 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                             <PreviewReader
                                 novel={novel}
                                 onChapterSelect={handleChapterSelect}
+                                onExport={() => setShowExportModal(true)}
                             />
                         )}
 

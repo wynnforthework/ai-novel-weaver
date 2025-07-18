@@ -257,3 +257,92 @@ async def get_idea_templates(novel_id: int):
     except Exception as e:
         print(f"获取创意模板失败: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+@router.post("/{novel_id}/export")
+async def export_novel(novel_id: int, export_request: dict, db: Session = Depends(get_db)):
+    """导出小说"""
+    try:
+        # 检查小说是否存在
+        novel = db.query(novel_crud.models.Novel).filter(novel_crud.models.Novel.id == novel_id).first()
+        if not novel:
+            raise HTTPException(status_code=404, detail="Novel not found")
+        
+        # 获取要导出的章节
+        chapter_ids = export_request.get('chapters', [])
+        export_format = export_request.get('format', 'txt')
+        include_outlines = export_request.get('include_outlines', False)
+        include_metadata = export_request.get('include_metadata', True)
+        
+        # 获取章节数据
+        chapters = []
+        if chapter_ids:
+            chapters = db.query(novel_crud.models.Chapter).filter(
+                novel_crud.models.Chapter.id.in_(chapter_ids)
+            ).order_by(novel_crud.models.Chapter.id).all()
+        else:
+            # 如果没有指定章节，导出所有章节
+            volumes = db.query(novel_crud.models.Volume).filter(
+                novel_crud.models.Volume.novel_id == novel_id
+            ).all()
+            for volume in volumes:
+                arcs = db.query(novel_crud.models.Arc).filter(
+                    novel_crud.models.Arc.volume_id == volume.id
+                ).all()
+                for arc in arcs:
+                    arc_chapters = db.query(novel_crud.models.Chapter).filter(
+                        novel_crud.models.Chapter.arc_id == arc.id
+                    ).order_by(novel_crud.models.Chapter.id).all()
+                    chapters.extend(arc_chapters)
+        
+        # 生成导出内容
+        content = []
+        
+        if include_metadata:
+            content.append(f"书名：{novel.title}")
+            content.append(f"简介：{novel.high_level_concept}")
+            content.append("=" * 50)
+            content.append("")
+        
+        for chapter in chapters:
+            content.append(f"第{chapter.id}章 {chapter.title or '未命名'}")
+            content.append("-" * 30)
+            
+            if include_outlines and chapter.summary:
+                content.append("【章节大纲】")
+                content.append(chapter.summary)
+                content.append("")
+            
+            if chapter.content:
+                content.append(chapter.content)
+            else:
+                content.append("（此章节尚未编写内容）")
+            
+            content.append("")
+            content.append("")
+        
+        # 根据格式返回内容
+        export_text = "\n".join(content)
+        
+        if export_format == 'txt':
+            from fastapi.responses import Response
+            return Response(
+                content=export_text.encode('utf-8'),
+                media_type='text/plain; charset=utf-8',
+                headers={
+                    'Content-Disposition': f'attachment; filename="{novel.title}.txt"'
+                }
+            )
+        else:
+            # 其他格式暂时返回文本格式
+            from fastapi.responses import Response
+            return Response(
+                content=export_text.encode('utf-8'),
+                media_type='text/plain; charset=utf-8',
+                headers={
+                    'Content-Disposition': f'attachment; filename="{novel.title}.{export_format}"'
+                }
+            )
+            
+    except Exception as e:
+        print(f"导出小说失败: {e}")
+        raise HTTPException(status_code=500, detail=str(e))

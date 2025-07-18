@@ -47,6 +47,8 @@ export default function Home() {
   const [selectedNovel, setSelectedNovel] = useState<Novel | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
 
   // 从URL参数获取视图模式和小说ID
   const view = searchParams.get('view') || 'list'; // 'list', 'workbench', 'editor'
@@ -117,6 +119,59 @@ export default function Home() {
     console.log('Create chapter for arc:', arcId);
   };
 
+  // 创建新小说
+  const handleCreateNovel = async (novelData: any) => {
+    setIsCreating(true);
+    try {
+      const response = await fetch('http://localhost:8000/api/v1/novels/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(novelData),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to create novel');
+      }
+
+      const newNovel = await response.json();
+      setShowCreateModal(false);
+      fetchNovels(); // 刷新小说列表
+      
+      // 跳转到新创建的小说工作台
+      window.location.href = `/?view=workbench&novelId=${newNovel.id}`;
+    } catch (error) {
+      console.error('Error creating novel:', error);
+      alert('创建小说失败，请重试');
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  // 删除小说
+  const handleDeleteNovel = async (novelId: number) => {
+    if (!confirm('确定要删除这部小说吗？此操作不可恢复。')) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`http://localhost:8000/api/v1/novels/${novelId}`, {
+        method: 'DELETE',
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to delete novel');
+      }
+
+      fetchNovels(); // 刷新小说列表
+      alert('小说已删除');
+    } catch (error) {
+      console.error('Error deleting novel:', error);
+      alert('删除失败，请重试');
+    }
+  };
+
   // 加载状态
   if (isLoading) {
     return (
@@ -155,7 +210,10 @@ export default function Home() {
         <div className="container mx-auto px-4 py-8">
           <div className="flex items-center justify-between mb-8">
             <h1 className="text-3xl font-bold text-gray-800">我的小说</h1>
-            <button className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+            <button 
+              onClick={() => setShowCreateModal(true)}
+              className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+            >
               + 新建小说
             </button>
           </div>
@@ -195,7 +253,7 @@ export default function Home() {
                       </span>
                     </div>
 
-                    <div className="flex space-x-2">
+                    <div className="flex space-x-2 mb-3">
                       <a
                         href={`/?view=workbench&novelId=${novel.id}`}
                         className="flex-1 px-4 py-2 bg-blue-600 text-white text-center rounded hover:bg-blue-700 transition-colors"
@@ -209,12 +267,92 @@ export default function Home() {
                         📝 传统编辑
                       </a>
                     </div>
+                    
+                    <div className="flex justify-end">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteNovel(novel.id);
+                        }}
+                        className="px-3 py-1 text-sm bg-red-100 text-red-600 rounded hover:bg-red-200 transition-colors"
+                      >
+                        🗑️ 删除
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
             </div>
           )}
         </div>
+
+        {/* 新建小说模态框 */}
+        {showCreateModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
+              <h3 className="text-xl font-bold text-gray-800 mb-4">创建新小说</h3>
+              
+              <form onSubmit={(e) => {
+                e.preventDefault();
+                const formData = new FormData(e.target as HTMLFormElement);
+                const novelData = {
+                  title: formData.get('title'),
+                  high_level_concept: formData.get('concept'),
+                  config: {
+                    language: 'zh',
+                    word_count_min: 800,
+                    word_count_max: 1200
+                  }
+                };
+                handleCreateNovel(novelData);
+              }}>
+                <div className="mb-4">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    小说标题 *
+                  </label>
+                  <input
+                    type="text"
+                    name="title"
+                    required
+                    className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                    placeholder="输入您的小说标题..."
+                  />
+                </div>
+
+                <div className="mb-6">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    故事概念 *
+                  </label>
+                  <textarea
+                    name="concept"
+                    required
+                    rows={4}
+                    className="w-full p-3 border border-gray-300 rounded-lg resize-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="简要描述您的故事概念和主要情节..."
+                  />
+                </div>
+
+                <div className="flex space-x-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateModal(false)}
+                    className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded hover:bg-gray-50"
+                    disabled={isCreating}
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isCreating}
+                    className="flex-1 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-400"
+                  >
+                    {isCreating ? '创建中...' : '创建小说'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
       </div>
     );
   }

@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import CharacterSystem from './CharacterSystem';
+import PlotPlanning from './PlotPlanning';
 
 interface Novel {
   id: number;
@@ -166,7 +168,13 @@ export default function NovelDesignCenter({ novel, onNovelUpdate }: NovelDesignC
             </div>
           )}
 
-          {/* 其他部分的内容可以继续添加 */}
+          {activeSection === 'characters' && (
+            <CharacterSystem novel={novel} onUpdate={onNovelUpdate} />
+          )}
+
+          {activeSection === 'plot' && (
+            <PlotPlanning novel={novel} onUpdate={onNovelUpdate} />
+          )}
         </div>
       </div>
     </div>

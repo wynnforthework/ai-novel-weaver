@@ -33,9 +33,10 @@ interface Novel {
 interface PreviewReaderProps {
   novel: Novel;
   onChapterSelect?: (chapterId: number) => void;
+  onExport?: () => void;
 }
 
-export default function PreviewReader({ novel, onChapterSelect }: PreviewReaderProps) {
+export default function PreviewReader({ novel, onChapterSelect, onExport }: PreviewReaderProps) {
   const [readingMode, setReadingMode] = useState<'book' | 'scroll' | 'chapter'>('book');
   const [currentChapterIndex, setCurrentChapterIndex] = useState(0);
   const [fontSize, setFontSize] = useState(16);
@@ -265,6 +266,16 @@ export default function PreviewReader({ novel, onChapterSelect }: PreviewReaderP
                 </button>
               ))}
             </div>
+
+            {/* 导出按钮 */}
+            {onExport && (
+              <button
+                onClick={onExport}
+                className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700"
+              >
+                📤 导出作品
+              </button>
+            )}
 
             {/* 编辑按钮 */}
             {currentChapter && onChapterSelect && (
