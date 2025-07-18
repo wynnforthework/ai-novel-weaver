@@ -121,7 +121,7 @@ class LLMService:
         
         # Initialize the OpenAI client to point to the OpenRouter API
         self.client = openai.OpenAI(
-            base_url="ttps://api.moonshot.cn/v1",
+            base_url="https://api.moonshot.cn/v1",
             # base_url="https://openrouter.ai/api/v1",
             api_key=self.api_key,
             default_headers={
