@@ -225,11 +225,14 @@ class AutoNovelGenerationService:
                     logger.info("小说配置生成成功")
                     return config
                 else:
-                    logger.warning("无法解析配置JSON，使用默认配置")
-                    return default_config
+                    logger.error("无法解析配置JSON，终止生成流程")
+                    raise Exception("配置JSON解析失败，无法继续生成小说")
+            except json.JSONDecodeError as e:
+                logger.error(f"JSON解析失败: {e}")
+                raise Exception(f"配置JSON格式错误，无法继续生成小说: {e}")
             except Exception as e:
                 logger.error(f"解析配置失败: {e}")
-                return default_config
+                raise Exception(f"配置解析失败，无法继续生成小说: {e}")
                 
         except Exception as e:
             logger.error(f"生成小说配置时发生错误: {e}")

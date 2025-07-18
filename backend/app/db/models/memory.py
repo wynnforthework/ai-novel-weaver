@@ -4,7 +4,7 @@
 from sqlalchemy import Column, Integer, String, Text, ForeignKey, JSON, DateTime
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
-from ..base_class import Base
+from ..session import Base
 
 class NovelMemory(Base):
     """小说记忆表，存储整体记忆状态"""
