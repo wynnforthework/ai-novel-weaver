@@ -43,13 +43,14 @@ class AgentCoordinator:
         self.config_architect = ConfigArchitectAgent(llm_service)
         self.config_updater = ConfigUpdaterAgent(llm_service)
     
-    def initialize_novel(self, concept: str, initial_config: Dict) -> Dict:
+    def initialize_novel(self, concept: str, initial_config: Dict, db=None) -> Dict:
         """
         初始化小说创作过程
         
         Args:
             concept: 小说的核心概念
             initial_config: 初始配置
+            db: 数据库会话（可选）
             
         Returns:
             包含初始化结果的字典
@@ -72,7 +73,8 @@ class AgentCoordinator:
             self.memory_manager.set_story_blueprint({"raw_blueprint": blueprint})
         
         # 步骤4: 保存记忆状态
-        self.memory_manager.save_to_db()
+        if db:
+            self.memory_manager.save_to_db(db)
         
         return {
             "status": "success",
@@ -162,12 +164,13 @@ class AgentCoordinator:
         
         return chapter_data
     
-    def analyze_chapter(self, chapter: Chapter) -> Dict:
+    def analyze_chapter(self, chapter: Chapter, db=None) -> Dict:
         """
         分析章节，提取世界状态和角色信息
         
         Args:
             chapter: 章节对象
+            db: 数据库会话（可选）
             
         Returns:
             分析结果
@@ -187,7 +190,8 @@ class AgentCoordinator:
         self.memory_manager.update_character_info(character_updates)
         
         # 步骤4: 保存记忆状态
-        self.memory_manager.save_to_db()
+        if db:
+            self.memory_manager.save_to_db(db)
         
         return {
             "world_state_updates": world_state,

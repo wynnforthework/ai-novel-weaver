@@ -81,7 +81,7 @@ class AutoNovelGenerationService:
             coordinator = AgentCoordinator(self.llm_service, novel.id)
             
             # 使用协调器初始化小说
-            init_result = coordinator.initialize_novel(idea, config)
+            init_result = coordinator.initialize_novel(idea, config, db)
             if not init_result.get("status") == "success":
                 raise Exception(f"智能体协调器初始化失败: {init_result.get('message', '未知错误')}")
             
