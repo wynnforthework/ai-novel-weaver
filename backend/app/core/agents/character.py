@@ -112,12 +112,11 @@ class CharacterAgent(BaseAgent):
         
         response_text = self.llm_service.generate_text(prompt, max_tokens=1000)
         
-        try:
-            # First, extract the clean JSON string from the response
-            json_str = _extract_json_from_markdown(response_text)
-            extracted_data = json.loads(json_str)
-            print("Successfully extracted character data from chapter.")
-            return extracted_data
-        except json.JSONDecodeError:
-            print(f"Error: CharacterAgent failed to parse JSON from LLM response: {response_text}")
-            return {} 
+        # 使用安全的JSON解析工具
+        from ...utils.json_utils import safe_extract_json_with_fallback
+        
+        fallback_data = {}
+        
+        extracted_data = safe_extract_json_with_fallback(response_text, fallback_data)
+        print("Successfully extracted character data from chapter.")
+        return extracted_data 

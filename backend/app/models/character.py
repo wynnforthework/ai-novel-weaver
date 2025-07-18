@@ -2,8 +2,9 @@
 SQLAlchemy models for characters.
 """
 
-from sqlalchemy import Column, Integer, String, Text, ForeignKey, Float
+from sqlalchemy import Column, Integer, String, Text, ForeignKey, Float, DateTime
 from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
 
 from ..db.session import Base
 
@@ -22,6 +23,8 @@ class Character(Base):
     gender = Column(String, nullable=True)
     occupation = Column(String, nullable=True)
     background = Column(Text, nullable=True)
+    # created_at = Column(DateTime(timezone=True), server_default=func.now())
+    # updated_at = Column(DateTime(timezone=True), onupdate=func.now())
     
     # Relationships
     novel = relationship("Novel", backref="characters")

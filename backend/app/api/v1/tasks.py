@@ -198,10 +198,7 @@ async def cancel_task(
 
 @router.post("/auto-novel", response_model=TaskResponse)
 async def create_auto_novel_task(
-    idea: str,
-    target_chapters: int = 50,
-    auto_create_content: bool = True,
-    novel_id: Optional[int] = None,
+    request: AutoNovelRequest,
     background_tasks: BackgroundTasks = BackgroundTasks(),
     db: Session = Depends(get_db),
     llm_service: LLMService = Depends(get_llm_service)
@@ -215,14 +212,14 @@ async def create_auto_novel_task(
     task = task_manager.create_task(
         db=db,
         task_type=TaskType.AUTO_NOVEL,
-        title=f"一键写小说: {idea[:50]}...",
-        description=f"根据想法生成小说: {idea}",
+        title=f"一键写小说: {request.idea[:50]}...",
+        description=f"根据想法生成小说: {request.idea}",
         parameters={
-            "idea": idea,
-            "target_chapters": target_chapters,
-            "auto_create_content": auto_create_content
+            "idea": request.idea,
+            "target_chapters": request.target_chapters,
+            "auto_create_content": request.auto_create_content
         },
-        novel_id=novel_id
+        novel_id=request.novel_id
     )
     
     # 在后台启动任务

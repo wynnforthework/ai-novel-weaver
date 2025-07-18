@@ -162,32 +162,25 @@ class Orchestrator:
             response_format={"type": "json_object"}
         )
         
-        try:
-            # 直接解析JSON响应（因为使用了JSON模式）
-            response_data = json.loads(response_str)
-            summary_text = response_data.get("summary", "一个新的开始...")
-            new_volume = VolumeORM(
-                title=response_data.get("title", f"第 {len(self.novel.volumes) + 1} 卷"),
-                summary=summary_text,
-                blueprint=summary_text, # Populate both fields
-                novel_id=self.novel.id
-            )
-            self.novel.volumes.append(new_volume)
-            print(f"  - Volume '{new_volume.title}' created.")
-            
-        except (json.JSONDecodeError, TypeError) as e:
-            print(f"  - Failed to parse volume data from LLM response: {e}")
-            print(f"  - Raw LLM response: {response_str[:200]}...")  # 显示前200个字符用于调试
-            
-            # Create a default volume if parsing fails
-            fallback_text = "AI在规划新卷时遇到了点麻烦，但故事仍将继续。"
-            new_volume = VolumeORM(
-                title=f"第 {len(self.novel.volumes) + 1} 卷",
-                summary=fallback_text,
-                blueprint=fallback_text, # Populate both fields
-                novel_id=self.novel.id
-            )
-            self.novel.volumes.append(new_volume)
+        # 使用安全的JSON解析工具
+        from ..utils.json_utils import safe_extract_json_with_fallback
+        
+        fallback_data = {
+            "title": f"第 {len(self.novel.volumes) + 1} 卷",
+            "summary": "AI在规划新卷时遇到了点麻烦，但故事仍将继续。"
+        }
+        
+        response_data = safe_extract_json_with_fallback(response_str, fallback_data)
+        summary_text = response_data.get("summary", fallback_data["summary"])
+        
+        new_volume = VolumeORM(
+            title=response_data.get("title", fallback_data["title"]),
+            summary=summary_text,
+            blueprint=summary_text, # Populate both fields
+            novel_id=self.novel.id
+        )
+        self.novel.volumes.append(new_volume)
+        print(f"  - Volume '{new_volume.title}' created.")
             
     def generate_new_arc(self):
         """Generates a new plot arc for the current volume."""
@@ -227,24 +220,29 @@ class Orchestrator:
       "summary": "篇章的详细大纲..."
     }}
 """
-        response_str = self.llm_service.generate_text(prompt)
-        try:
-            response_data = json.loads(response_str)
-            new_arc = ArcORM(
-                title=response_data.get("title", f"篇章 {len(current_volume.arcs) + 1}"),
-                summary=response_data.get("summary", "情节正在展开..."),
-                volume_id=current_volume.id
-            )
-            current_volume.arcs.append(new_arc)
-            print(f"  - Arc '{new_arc.title}' created in Volume '{current_volume.title}'.")
-        except (json.JSONDecodeError, TypeError):
-            print("  - Failed to parse arc data from LLM response.")
-            new_arc = ArcORM(
-                title=f"篇章 {len(current_volume.arcs) + 1}",
-                summary="AI在规划新篇章时遇到了点麻烦，但冒险仍在继续。",
-                volume_id=current_volume.id
-            )
-            current_volume.arcs.append(new_arc)
+        # 使用JSON模式强制返回有效JSON
+        response_str = self.llm_service.generate_text(
+            prompt=prompt,
+            response_format={"type": "json_object"}
+        )
+        
+        # 使用安全的JSON解析工具
+        from ..utils.json_utils import safe_extract_json_with_fallback
+        
+        fallback_data = {
+            "title": f"篇章 {len(current_volume.arcs) + 1}",
+            "summary": "AI在规划新篇章时遇到了点麻烦，但冒险仍在继续。"
+        }
+        
+        response_data = safe_extract_json_with_fallback(response_str, fallback_data)
+        
+        new_arc = ArcORM(
+            title=response_data.get("title", fallback_data["title"]),
+            summary=response_data.get("summary", fallback_data["summary"]),
+            volume_id=current_volume.id
+        )
+        current_volume.arcs.append(new_arc)
+        print(f"  - Arc '{new_arc.title}' created in Volume '{current_volume.title}'.")
 
     def _run_quality_loop(self, chapter_draft: ChapterORM) -> ChapterORM:
         """
@@ -364,29 +362,33 @@ class Orchestrator:
         )
 
         # 4. Parse the response and create a draft Chapter object
-        try:
-            generated_data = json.loads(raw_response)
-            
-            chapter_draft = ChapterORM(
-                title=generated_data.get("title", "Untitled Chapter"),
-                summary=generated_data.get("summary", "No summary provided."),
-                content=generated_data.get("content", "No content generated."),
-                arc_id=arc.id
-            )
-            print(f"  - Draft for chapter '{chapter_draft.title}' generated.")
+        # 使用安全的JSON解析工具
+        from ..utils.json_utils import safe_extract_json_with_fallback
+        
+        fallback_data = {
+            "title": "Untitled Chapter",
+            "summary": "No summary provided.",
+            "content": "No content generated."
+        }
+        
+        generated_data = safe_extract_json_with_fallback(raw_response, fallback_data)
+        
+        chapter_draft = ChapterORM(
+            title=generated_data.get("title", fallback_data["title"]),
+            summary=generated_data.get("summary", fallback_data["summary"]),
+            content=generated_data.get("content", fallback_data["content"]),
+            arc_id=arc.id
+        )
+        print(f"  - Draft for chapter '{chapter_draft.title}' generated.")
 
-            # 5. Run the draft through the quality loop
-            final_chapter = self._run_quality_loop(chapter_draft)
+        # 5. Run the draft through the quality loop
+        final_chapter = self._run_quality_loop(chapter_draft)
 
-            # 6. Add the finalized chapter to the arc
-            arc.chapters.append(final_chapter)
-            print(f"  - Chapter '{final_chapter.title}' finalized and added to arc '{arc.title}'.")
-            
-            return final_chapter
-
-        except (json.JSONDecodeError, TypeError) as e:
-            print(f"  - ERROR: Failed to decode or process LLM response for chapter generation: {e}")
-            return None
+        # 6. Add the finalized chapter to the arc
+        arc.chapters.append(final_chapter)
+        print(f"  - Chapter '{final_chapter.title}' finalized and added to arc '{arc.title}'.")
+        
+        return final_chapter
 
 
     def generate_new_chapter(self):

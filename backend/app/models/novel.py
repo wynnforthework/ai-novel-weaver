@@ -8,6 +8,8 @@ from datetime import datetime
 
 from ..db.session import Base
 
+
+
 class Novel(Base):
     """Novel model."""
     __tablename__ = "novels"
@@ -31,6 +33,7 @@ class Novel(Base):
     # Relationships
     volumes = relationship("Volume", back_populates="novel", cascade="all, delete-orphan")
     novel_config = relationship("NovelConfig", back_populates="novel", uselist=False, cascade="all, delete-orphan")
+    memory = relationship("NovelMemory", uselist=False, cascade="all, delete-orphan", overlaps="novel")  # Added overlaps to silence warning
     # tasks = relationship("Task", back_populates="novel", cascade="all, delete-orphan")  # 暂时注释避免循环依赖
 
 class NovelConfig(Base):

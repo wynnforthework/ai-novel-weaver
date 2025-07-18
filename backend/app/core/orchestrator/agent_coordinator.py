@@ -149,15 +149,15 @@ class AgentCoordinator:
         chapter_content = self.content_agent.execute(chapter_summary, context_str, language, word_count_min, word_count_max, None)
         
         # 解析章节内容
-        try:
-            chapter_data = json.loads(chapter_content)
-        except json.JSONDecodeError:
-            logger.error(f"Error parsing chapter content: {chapter_content}")
-            chapter_data = {
-                "title": "生成失败",
-                "summary": chapter_summary,
-                "content": "章节内容生成失败，请重试。"
-            }
+        from ...utils.json_utils import safe_extract_json_with_fallback
+        
+        fallback_data = {
+            "title": "生成失败",
+            "summary": chapter_summary,
+            "content": "章节内容生成失败，请重试。"
+        }
+        
+        chapter_data = safe_extract_json_with_fallback(chapter_content, fallback_data)
         
         # 步骤4: 将章节摘要添加到记忆管理器
         self.memory_manager.add_chapter_summary(-1, chapter_data.get("title", "未命名章节"), chapter_data.get("summary", chapter_summary))
@@ -237,17 +237,17 @@ class AgentCoordinator:
                     language="Chinese",
                     word_count_min=1000,
                     word_count_max=10000,
-                    title=chapter.title
+                    existing_title=chapter.title
                 )
                 
                 # 尝试解析内容
-                try:
-                    if isinstance(chapter_content, str) and chapter_content.startswith('{'):
-                        content_data = json.loads(chapter_content)
-                        chapter.content = content_data.get('content', chapter_content)
-                    else:
-                        chapter.content = chapter_content
-                except json.JSONDecodeError:
+                from ...utils.json_utils import safe_extract_json_with_fallback
+                
+                if isinstance(chapter_content, str) and chapter_content.startswith('{'):
+                    fallback_data = {"content": chapter_content}
+                    content_data = safe_extract_json_with_fallback(chapter_content, fallback_data)
+                    chapter.content = content_data.get('content', chapter_content)
+                else:
                     chapter.content = chapter_content
             
             # 步骤4: 更新记忆管理器

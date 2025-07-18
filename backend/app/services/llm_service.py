@@ -412,6 +412,18 @@ class LLMService:
                 temperature=0.7,
                 cost_per_1k_tokens=0.008
             ),
+            
+            # Moonshot Models
+            "moonshot-v1-auto": ModelConfig(
+                model_id="moonshot-v1-auto",
+                provider=ModelProvider.MOONSHOTAI,
+                name="Moonshot v1 Auto",
+                description="Moonshot的自动模型，支持长文本生成",
+                strengths=["长文本", "创意写作", "多语言", "内容生成"],
+                max_tokens=8000,  # 更高的token限制
+                temperature=0.7,
+                cost_per_1k_tokens=0.005
+            ),
         }
 
     def get_available_models(self) -> Dict[str, ModelConfig]:
@@ -497,6 +509,9 @@ class LLMService:
         if model_config:
             if max_tokens is None:
                 max_tokens = min(model_config.max_tokens, 4000)
+            else:
+                # 确保不超过模型的最大token限制
+                max_tokens = min(max_tokens, model_config.max_tokens)
             if temperature is None:
                 temperature = model_config.temperature
         else:

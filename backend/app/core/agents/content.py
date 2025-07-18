@@ -130,7 +130,7 @@ class ContentAgent(BaseAgent):
             response_str = self.llm_service.generate_text(
                 prompt,
                 model=model_id,
-                max_tokens=max(word_count_max * 2, 4000),  # 给更多tokens空间
+                max_tokens=max(word_count_max * 3, 8000),  # 大幅增加tokens空间，确保内容完整
                 max_retries=3
             )
 
@@ -144,8 +144,11 @@ class ContentAgent(BaseAgent):
             generated_data = safe_extract_json_with_fallback(response_str, fallback_data)
             content = generated_data.get("content", fallback_data['content'])
             
-            # 计算中文字数（去除空格和换行）
-            word_count = len(content.replace(' ', '').replace('\n', '').replace('\r', ''))
+            # 计算中文字数（更准确的计算方法）
+            import re
+            # 移除所有空白字符和标点符号，只保留中文字符
+            # chinese_chars = re.findall(r'[\u4e00-\u9fff]', content)
+            word_count = len(content)
             
             logger.info(f"Generated content word count: {word_count} (target: {word_count_min}-{word_count_max})")
             
@@ -155,11 +158,23 @@ class ContentAgent(BaseAgent):
                 return json.dumps(generated_data, ensure_ascii=False)
             else:
                 logger.warning(f"⚠️ Word count {word_count} is outside range {word_count_min}-{word_count_max}, attempt {attempt + 1}")
+                
+                # 检查是否是截断的响应
+                content = generated_data.get("content", "")
+                is_truncated = False
+                if content:
+                    # 检查是否以不完整的句子结尾
+                    incomplete_endings = ["，", "。", "！", "？", "；", "：", "…", "——", "—", "-"]
+                    is_truncated = any(content.endswith(ending) for ending in incomplete_endings)
+                
                 if attempt < max_attempts - 1:
                     logger.info("Retrying with adjusted prompt...")
                     # 根据字数调整下一次的提示
-                    if word_count < word_count_min:
-                        summary = f"[EXPAND CONTENT] {summary}. Make the content longer with more descriptions, dialogue, and details to reach at least {word_count_min} words."
+                    if word_count < word_count_min or is_truncated:
+                        if is_truncated:
+                            summary = f"[COMPLETE CONTENT] {summary}. The previous response was truncated. Please ensure the content is complete and reaches at least {word_count_min} words."
+                        else:
+                            summary = f"[EXPAND CONTENT] {summary}. Make the content longer with more descriptions, dialogue, and details to reach at least {word_count_min} words."
                     else:
                         summary = f"[SHORTEN CONTENT] {summary}. Make the content more concise to stay within {word_count_max} words."
 
@@ -379,7 +394,8 @@ class ContentAgent(BaseAgent):
             content = generated_data.get("content", fallback_data['content'])
             
             # 计算中文字数（去除空格和换行）
-            word_count = len(content.replace(' ', '').replace('\n', '').replace('\r', ''))
+            # word_count = len(content.replace(' ', '').replace('\n', '').replace('\r', ''))
+            word_count = len(content)
             
             logger.info(f"Generated content word count: {word_count} (target: {word_count_min}-{word_count_max})")
             

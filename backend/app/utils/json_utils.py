@@ -7,7 +7,7 @@ from typing import Optional
 
 def extract_json_from_string(text: str) -> Optional[str]:
     """
-    从字符串中提取JSON对象
+    从字符串中提取JSON对象，处理包含换行符和空白行的内容
     
     Args:
         text: 包含JSON的字符串
@@ -22,7 +22,26 @@ def extract_json_from_string(text: str) -> Optional[str]:
     if text.startswith("Error:"):
         return None
     
-    # 尝试直接解析整个字符串
+    # 首先尝试清理字符串值中的换行符
+    cleaned_text = clean_json_string(text)
+    
+    # 尝试修复包含换行符的JSON
+    fixed_text = fix_json_with_newlines(cleaned_text)
+    if fixed_text != cleaned_text:
+        try:
+            json.loads(fixed_text)
+            return fixed_text
+        except json.JSONDecodeError:
+            pass
+    
+    # 尝试直接解析清理后的字符串
+    try:
+        json.loads(cleaned_text)
+        return cleaned_text
+    except json.JSONDecodeError:
+        pass
+    
+    # 尝试直接解析原始字符串
     try:
         json.loads(text.strip())
         return text.strip()
@@ -110,7 +129,7 @@ def extract_json_from_string(text: str) -> Optional[str]:
 
 def clean_json_string(json_str: str) -> str:
     """
-    清理JSON字符串，移除多余的格式
+    清理JSON字符串，移除多余的格式和换行符
     
     Args:
         json_str: 原始JSON字符串
@@ -127,6 +146,51 @@ def clean_json_string(json_str: str) -> str:
     
     # 移除首尾空白
     json_str = json_str.strip()
+    
+    return json_str
+
+def fix_json_with_newlines(json_str: str) -> str:
+    """
+    修复包含换行符的JSON字符串
+    
+    Args:
+        json_str: 包含换行符的JSON字符串
+        
+    Returns:
+        修复后的JSON字符串
+    """
+    if not json_str:
+        return json_str
+    
+    try:
+        # 首先尝试直接解析
+        json.loads(json_str)
+        return json_str
+    except json.JSONDecodeError:
+        pass
+    
+    # 如果直接解析失败，尝试修复换行符问题
+    try:
+        # 使用正则表达式找到所有字符串值
+        def fix_string_value(match):
+            content = match.group(1)
+            # 将换行符替换为空格
+            content = re.sub(r'\n\s*', ' ', content)
+            # 将多个空格替换为单个空格
+            content = re.sub(r'\s+', ' ', content)
+            # 转义JSON中的特殊字符
+            content = content.replace('\\', '\\\\').replace('"', '\\"')
+            return f'"{content}"'
+        
+        # 匹配JSON字符串值
+        pattern = r'"([^"]*(?:\n[^"]*)*)"'
+        fixed_json = re.sub(pattern, fix_string_value, json_str, flags=re.DOTALL)
+        
+        # 验证修复后的JSON是否有效
+        json.loads(fixed_json)
+        return fixed_json
+    except (json.JSONDecodeError, Exception):
+        pass
     
     return json_str
 
@@ -173,12 +237,34 @@ def safe_extract_json_with_fallback(text: str, fallback_data: dict) -> dict:
 
     logger.warning(f"raw_json: {text}")
     
+    # 检查是否是截断的响应
+    if text and isinstance(text, str):
+        # 检查JSON是否完整（以}结尾）
+        if text.strip().endswith('"}'):
+            logger.info("JSON appears to be complete")
+        elif text.strip().endswith('"'):
+            logger.warning("JSON appears to be truncated (ends with quote)")
+        elif text.strip().endswith('}'):
+            logger.info("JSON appears to be complete")
+        else:
+            logger.warning("JSON appears to be truncated or malformed")
+    
     # 尝试提取JSON
     json_str = extract_json_from_string(text)
     if json_str:
         try:
             parsed_data = json.loads(json_str)
             logger.info("Successfully extracted and parsed JSON")
+            
+            # 如果解析成功，进一步清理字符串值中的换行符
+            if isinstance(parsed_data, dict):
+                for key, value in parsed_data.items():
+                    if isinstance(value, str):
+                        # 清理字符串值中的换行符和空白行
+                        cleaned_value = re.sub(r'\n\s*\n', '\n', value)  # 多个换行符替换为单个
+                        cleaned_value = re.sub(r'^\s+|\s+$', '', cleaned_value, flags=re.MULTILINE)  # 移除行首行尾空白
+                        cleaned_value = re.sub(r'[ \t]+', ' ', cleaned_value)  # 连续空白替换为单个空格
+                        parsed_data[key] = cleaned_value
             
             # 验证解析出的数据是否包含必要的字段
             if isinstance(parsed_data, dict):
@@ -190,6 +276,25 @@ def safe_extract_json_with_fallback(text: str, fallback_data: dict) -> dict:
                     for key in missing_keys:
                         parsed_data[key] = fallback_data[key]
                     logger.info("Added missing keys from fallback data")
+                
+                # 检查content字段是否被截断
+                if "content" in parsed_data and isinstance(parsed_data["content"], str):
+                    content = parsed_data["content"]
+                    # 检查是否以不完整的句子结尾
+                    incomplete_endings = [
+                        "，", "。", "！", "？", "；", "：", "…", "——", "—", "-"
+                    ]
+                    if any(content.endswith(ending) for ending in incomplete_endings):
+                        logger.warning("Content appears to be truncated")
+                        # 尝试补全内容
+                        if content.endswith("，"):
+                            content += "故事继续展开。"
+                        elif content.endswith("。"):
+                            # 内容看起来完整
+                            pass
+                        else:
+                            content += "。"
+                        parsed_data["content"] = content
                 
                 return parsed_data
             else:

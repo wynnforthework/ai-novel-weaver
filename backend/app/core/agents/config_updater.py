@@ -59,35 +59,30 @@ class ConfigUpdaterAgent(BaseAgent):
 """
         full_prompt = f"{system_prompt}\n\nUser instruction: {prompt}"
 
+        # 使用安全的JSON解析工具
+        from ...utils.json_utils import safe_extract_json_with_fallback
+        
+        # Attempt to get a structured response from the LLM
+        response_str = self.llm_service.generate_text(
+            prompt=full_prompt,
+            model="openai/gpt-4o",
+            max_tokens=4000
+        )
+
+        fallback_data = {
+            "ai_reasoning": "抱歉，我在处理您的请求时遇到了一个内部错误，无法更新配置。",
+            "updated_config": current_config_str
+        }
+        
+        # 使用安全的JSON解析
+        response_data = safe_extract_json_with_fallback(response_str, fallback_data)
+
+        if "updated_config" not in response_data or "ai_reasoning" not in response_data:
+            return fallback_data
+
+        # Validate that the updated_config is valid JSON
         try:
-            # Attempt to get a structured response from the LLM
-            response_str = self.llm_service.generate_text(
-                prompt=full_prompt,
-                model="openai/gpt-4o",
-                max_tokens=4000
-            )
-
-            # The LLM is expected to return a JSON string. Let's parse it.
-            response_data = json.loads(response_str)
-
-            if "updated_config" not in response_data or "ai_reasoning" not in response_data:
-                 raise ValueError("LLM response did not contain the required keys.")
-
-            # Validate that the updated_config is valid JSON
             json.loads(response_data["updated_config"])
-            
             return response_data
-
-        except (json.JSONDecodeError, ValueError) as e:
-            print(f"Error processing LLM response: {e}")
-            # Fallback for when the LLM fails to return valid JSON
-            return {
-                "ai_reasoning": "抱歉，我在处理您的请求时遇到了一个内部错误，无法更新配置。",
-                "updated_config": current_config_str
-            }
-        except Exception as e:
-            print(f"An unexpected error occurred in ConfigUpdaterAgent: {e}")
-            return {
-                "ai_reasoning": "抱歉，发生了一个意外错误。",
-                "updated_config": current_config_str
-            } 
+        except json.JSONDecodeError:
+            return fallback_data 

@@ -96,7 +96,8 @@ class GenericImproveAgent(BaseAgent):
             )
             
             # 验证生成的内容字数
-            word_count = len(improved_content.replace(' ', '').replace('\n', '').replace('\r', ''))
+            # word_count = len(improved_content.replace(' ', '').replace('\n', '').replace('\r', ''))
+            word_count = len(improved_content)
             
             print(f"Generated improved content word count: {word_count} (target: {word_count_min}-{word_count_max})")
             

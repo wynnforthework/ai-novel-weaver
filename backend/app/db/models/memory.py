@@ -21,7 +21,7 @@ class NovelMemory(Base):
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
     # 关系
-    novel = relationship("Novel", back_populates="memory")
+    novel = relationship("Novel", overlaps="memory")  # Added overlaps to silence warning
     recent_chapters = relationship("RecentChapterMemory", back_populates="novel_memory", cascade="all, delete-orphan")
 
 class RecentChapterMemory(Base):

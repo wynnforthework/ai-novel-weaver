@@ -212,7 +212,7 @@ class TaskManager:
         
         # 创建进度回调函数
         def progress_callback(step: int, message: str, stats: Dict = None):
-            progress = min(int((step / 6) * 100), 100)
+            progress = min(int((step / 5) * 100), 100)
             self.update_task_status(
                 db, task.task_id, TaskStatus.RUNNING, 
                 progress, message, stats

@@ -121,36 +121,41 @@ def create_new_chapter(db: Session, arc_id: int, config: ChapterCreateConfig) ->
         existing_title=config.title
     )
 
-    try:
-        generated_data = json.loads(raw_response)
-        
-        final_title = config.title or generated_data.get('title')
-        if not final_title:
-            total_chapters = sum(len(a.chapters) for v in arc.volume.novel.volumes for a in v.arcs)
-            final_title = f"第 {total_chapters + 1} 章"
+    # 使用安全的JSON解析工具
+    from ..utils.json_utils import safe_extract_json_with_fallback
+    
+    # 准备fallback数据
+    total_chapters = sum(len(a.chapters) for v in arc.volume.novel.volumes for a in v.arcs)
+    fallback_data = {
+        'title': config.title or f"第 {total_chapters + 1} 章",
+        'summary': config.summary or 'AI generated summary.',
+        'content': 'Error: AI did not return content.'
+    }
+    
+    generated_data = safe_extract_json_with_fallback(raw_response, fallback_data)
+    
+    final_title = config.title or generated_data.get('title')
+    if not final_title:
+        final_title = f"第 {total_chapters + 1} 章"
 
-        final_summary = config.summary or generated_data.get('summary', 'AI generated summary.')
-        final_content = generated_data.get('content', 'Error: AI did not return content.')
+    final_summary = config.summary or generated_data.get('summary', 'AI generated summary.')
+    final_content = generated_data.get('content', 'Error: AI did not return content.')
 
-        # Create the ORM object and append it to the arc's chapter list
-        # This is the correct way to create a new chapter within the session
-        new_chapter = ChapterORM(
-            title=final_title,
-            summary=final_summary,
-            content=final_content,
-            arc_id=arc_id
-        )
-        arc.chapters.append(new_chapter)
-        
-        db.commit()
-        # After commit, the new_chapter object is expired. We need to refresh it
-        # to get the newly assigned ID and other default values.
-        db.refresh(new_chapter)
-        return new_chapter
-
-    except (json.JSONDecodeError, KeyError) as e:
-        print(f"Error processing LLM response in chapter_service: {e}")
-        raise ValueError("Failed to create chapter due to invalid AI response.")
+    # Create the ORM object and append it to the arc's chapter list
+    # This is the correct way to create a new chapter within the session
+    new_chapter = ChapterORM(
+        title=final_title,
+        summary=final_summary,
+        content=final_content,
+        arc_id=arc_id
+    )
+    arc.chapters.append(new_chapter)
+    
+    db.commit()
+    # After commit, the new_chapter object is expired. We need to refresh it
+    # to get the newly assigned ID and other default values.
+    db.refresh(new_chapter)
+    return new_chapter
 
 
 def _get_context_for_regenerate_chapter(db: Session, chapter: ChapterORM) -> str:
@@ -205,21 +210,25 @@ def regenerate_chapter_content(db: Session, chapter_id: int, config: ChapterRege
         existing_title=config.title or str(chapter.title)
     )
 
-    try:
-        generated_data = json.loads(raw_response)
-        
-        chapter.title = config.title or generated_data.get('title', chapter.title) # type: ignore
-        chapter.summary = summary_for_regen # type: ignore
-        chapter.content = generated_data.get('content', chapter.content) # type: ignore
-        chapter.version += 1 # type: ignore
-        
-        db.commit()
-        db.refresh(chapter)
-        return chapter
-    except (json.JSONDecodeError, KeyError) as e:
-        print(f"Error processing LLM response in regenerate_chapter_content: {e}")
-        db.rollback()
-        return None
+    # 使用安全的JSON解析工具
+    from ..utils.json_utils import safe_extract_json_with_fallback
+    
+    fallback_data = {
+        'title': config.title or chapter.title,
+        'summary': summary_for_regen,
+        'content': chapter.content
+    }
+    
+    generated_data = safe_extract_json_with_fallback(raw_response, fallback_data)
+    
+    chapter.title = config.title or generated_data.get('title', chapter.title) # type: ignore
+    chapter.summary = summary_for_regen # type: ignore
+    chapter.content = generated_data.get('content', chapter.content) # type: ignore
+    chapter.version += 1 # type: ignore
+    
+    db.commit()
+    db.refresh(chapter)
+    return chapter
 
 def create_chapter_outline(db: Session, arc_id: int, config: ChapterCreateConfig) -> Chapter:
     """

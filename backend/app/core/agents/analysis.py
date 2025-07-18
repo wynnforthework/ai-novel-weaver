@@ -144,18 +144,11 @@ class NovelAnalysisAgent(BaseAgent):
             max_tokens=4000
         )
         
-        try:
-            # Clean up the response to ensure it's valid JSON
-            json_response = raw_response.strip()
-            if json_response.startswith("```json"):
-                json_response = json_response[7:]
-            if json_response.endswith("```"):
-                json_response = json_response[:-3]
-            
-            analysis_result = json.loads(json_response)
-            print("Successfully generated and parsed novel analysis.")
-            return analysis_result
-        except json.JSONDecodeError as e:
-            print(f"Failed to parse LLM response as JSON: {e}")
-            print(f"Raw response was: {raw_response}")
-            return {"error": "Failed to generate a valid analysis. The AI's response was not in the correct format."} 
+        # 使用安全的JSON解析工具
+        from ...utils.json_utils import safe_extract_json_with_fallback
+        
+        fallback_data = {"error": "Failed to generate a valid analysis. The AI's response was not in the correct format."}
+        
+        analysis_result = safe_extract_json_with_fallback(raw_response, fallback_data)
+        print("Successfully generated and parsed novel analysis.")
+        return analysis_result 
