@@ -46,11 +46,20 @@ export default function IdeaIncubator({ novelId, onIdeaExpanded }: IdeaIncubator
       });
 
       if (!response.ok) {
-        throw new Error('Failed to expand idea');
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.detail || `HTTP ${response.status}: ${response.statusText}`);
       }
 
       const result = await response.json();
-      setExpandedContent(result);
+      // 检查返回结果的结构
+      if (result.success && result.expanded_content) {
+        setExpandedContent(result.expanded_content);
+      } else if (result.expanded_content) {
+        // 兼容直接返回扩展内容的情况
+        setExpandedContent(result.expanded_content);
+      } else {
+        throw new Error('返回数据格式不正确');
+      }
     } catch (error) {
       console.error('Error expanding idea:', error);
       alert('创意扩展失败，请重试');

@@ -97,3 +97,8 @@ class Novel(NovelBase):
 class NovelDeleteResponse(BaseModel):
     message: str
     novel_id: int 
+
+class IdeaExpansionRequest(BaseModel):
+    idea: str
+    genre: Optional[str] = None
+    style: Optional[str] = None

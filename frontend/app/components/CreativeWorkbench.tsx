@@ -76,6 +76,7 @@ enum CreativeStage {
 }
 
 export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWorkbenchProps) {
+    console.log('CreativeWorkbench rendered with novel:', novel.id, novel.title);
     const router = useRouter();
     const [currentStage, setCurrentStage] = useState<CreativeStage>(CreativeStage.CONTENT_CREATION);
     const [leftPanelCollapsed, setLeftPanelCollapsed] = useState(false);
@@ -103,7 +104,7 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
             }))
         )
     );
-
+    console.log('All chapters for novel', novel.id, ':', allChapters.length);
     // 创作阶段配置
     const stageConfig = {
         [CreativeStage.IDEA_INCUBATION]: {

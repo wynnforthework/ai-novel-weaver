@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 import asyncio
 
-from ...schemas.novel import Novel, NovelCreate, NovelConfig, NovelDeleteResponse
+from ...schemas.novel import Novel, NovelCreate, NovelConfig, NovelDeleteResponse, IdeaExpansionRequest
 from ...crud import novel as novel_crud
 from ...db.session import SessionLocal
 from ...services import novel_service
@@ -11,6 +11,9 @@ from ...services.llm_service import LLMService
 from ...agents.orchestrator import PipelineOrchestrator
 from ...agents.base import AgentContext
 from fastapi.concurrency import run_in_threadpool
+
+from ...services.idea_expansion_service import IdeaExpansionService
+from pydantic import BaseModel
 
 router = APIRouter()
 
@@ -216,3 +219,41 @@ def read_novels_simple(skip: int = 0, limit: int = 100, db: Session = Depends(ge
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to retrieve novels: {str(e)}"
         ) 
+
+@router.post("/{novel_id}/expand-idea")
+async def expand_idea(novel_id: int,request: IdeaExpansionRequest,db: Session = Depends(get_db)
+):
+    """扩展创意想法"""
+    try:
+        # 检查小说是否存在
+        novel = db.query(novel_crud.models.Novel).filter(novel_crud.models.Novel.id==novel_id).first()
+        if not novel:
+            raise HTTPException(status_code=404, detail="Novel not found")
+        
+        # 创建服务实例
+        service = IdeaExpansionService()
+        
+        # 扩展创意
+        result = await service.expand_idea(
+            idea=request.idea,
+            genre=request.genre,
+            style=request.style,
+            novel_id=novel_id
+        )
+        
+        return result
+        
+    except Exception as e:
+        print(f"创意扩展失败: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@router.get("/{novel_id}/idea-templates")
+async def get_idea_templates(novel_id: int):
+    """获取创意模板"""
+    try:
+        service = IdeaExpansionService()
+        templates = await service.get_idea_templates()
+        return {"templates": templates}
+    except Exception as e:
+        print(f"获取创意模板失败: {e}")
+        raise HTTPException(status_code=500, detail=str(e))

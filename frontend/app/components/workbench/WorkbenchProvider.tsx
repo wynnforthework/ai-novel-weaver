@@ -32,7 +32,8 @@ type WorkbenchAction =
   | { type: 'SET_AI_THINKING'; payload: boolean }
   | { type: 'TOGGLE_LEFT_PANEL' }
   | { type: 'TOGGLE_RIGHT_PANEL' }
-  | { type: 'SET_THEME'; payload: 'light' | 'dark' };
+  | { type: 'SET_THEME'; payload: 'light' | 'dark' }
+  | { type: 'RESET_STATE' }; // 新增：重置状态
 
 // 初始状态
 const initialState: WorkbenchState = {
@@ -57,7 +58,18 @@ const initialState: WorkbenchState = {
 function workbenchReducer(state: WorkbenchState, action: WorkbenchAction): WorkbenchState {
   switch (action.type) {
     case 'SET_NOVEL':
-      return { ...state, novel: action.payload };
+      return { 
+        ...state, 
+        novel: action.payload,
+        // 切换小说时重置相关状态
+        selectedChapter: null,
+        error: null
+      };
+    case 'RESET_STATE':
+      return {
+        ...initialState,
+        ui: state.ui // 保留UI设置
+      };
     case 'SET_SELECTED_CHAPTER':
       return { ...state, selectedChapter: action.payload };
     case 'SET_CURRENT_STAGE':
@@ -105,6 +117,7 @@ function workbenchReducer(state: WorkbenchState, action: WorkbenchAction): Workb
         ...state,
         ui: { ...state.ui, theme: action.payload }
       };
+      
     default:
       return state;
   }
