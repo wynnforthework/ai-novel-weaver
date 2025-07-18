@@ -75,11 +75,10 @@ export default function NovelDesignCenter({ novel, onNovelUpdate }: NovelDesignC
             <button
               key={section.id}
               onClick={() => setActiveSection(section.id)}
-              className={`w-full text-left p-3 rounded-lg transition-colors ${
-                activeSection === section.id
+              className={`w-full text-left p-3 rounded-lg transition-colors ${activeSection === section.id
                   ? 'bg-blue-50 border border-blue-200 text-blue-700'
                   : 'hover:bg-gray-50 text-gray-700'
-              }`}
+                }`}
             >
               <div className="flex items-center space-x-3">
                 <span className="text-lg">{section.icon}</span>
@@ -95,7 +94,7 @@ export default function NovelDesignCenter({ novel, onNovelUpdate }: NovelDesignC
             <div className="space-y-6">
               <div className="bg-white rounded-lg border border-gray-200 p-6">
                 <h4 className="text-lg font-semibold text-gray-800 mb-4">基本信息</h4>
-                
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -105,7 +104,7 @@ export default function NovelDesignCenter({ novel, onNovelUpdate }: NovelDesignC
                       type="text"
                       value={novelData.config?.novel_config?.basic_settings?.title || novelData.title}
                       onChange={(e) => setNovelData({
-                        ...novelData, 
+                        ...novelData,
                         title: e.target.value,
                         config: {
                           ...novelData.config,
@@ -130,7 +129,7 @@ export default function NovelDesignCenter({ novel, onNovelUpdate }: NovelDesignC
                       type="text"
                       value={novelData.config?.novel_config?.basic_settings?.writing_style || ''}
                       onChange={(e) => setNovelData({
-                        ...novelData, 
+                        ...novelData,
                         config: {
                           ...novelData.config,
                           novel_config: {
@@ -151,10 +150,10 @@ export default function NovelDesignCenter({ novel, onNovelUpdate }: NovelDesignC
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       叙述视角
                     </label>
-                    <select 
+                    <select
                       value={novelData.config?.novel_config?.basic_settings?.narrative_perspective || ''}
                       onChange={(e) => setNovelData({
-                        ...novelData, 
+                        ...novelData,
                         config: {
                           ...novelData.config,
                           novel_config: {
@@ -184,7 +183,7 @@ export default function NovelDesignCenter({ novel, onNovelUpdate }: NovelDesignC
                       type="text"
                       value={novelData.config?.novel_config?.basic_settings?.central_theme || ''}
                       onChange={(e) => setNovelData({
-                        ...novelData, 
+                        ...novelData,
                         config: {
                           ...novelData.config,
                           novel_config: {
@@ -209,7 +208,7 @@ export default function NovelDesignCenter({ novel, onNovelUpdate }: NovelDesignC
                       type="number"
                       value={novelData.config?.novel_config?.basic_settings?.total_word_count || ''}
                       onChange={(e) => setNovelData({
-                        ...novelData, 
+                        ...novelData,
                         config: {
                           ...novelData.config,
                           novel_config: {
@@ -234,7 +233,7 @@ export default function NovelDesignCenter({ novel, onNovelUpdate }: NovelDesignC
                       type="number"
                       value={novelData.config?.novel_config?.basic_settings?.chapter_word_count || ''}
                       onChange={(e) => setNovelData({
-                        ...novelData, 
+                        ...novelData,
                         config: {
                           ...novelData.config,
                           novel_config: {
@@ -258,7 +257,7 @@ export default function NovelDesignCenter({ novel, onNovelUpdate }: NovelDesignC
                   </label>
                   <textarea
                     value={novelData.high_level_concept}
-                    onChange={(e) => setNovelData({...novelData, high_level_concept: e.target.value})}
+                    onChange={(e) => setNovelData({ ...novelData, high_level_concept: e.target.value })}
                     className="w-full h-32 p-3 border border-gray-300 rounded-lg resize-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -274,7 +273,7 @@ export default function NovelDesignCenter({ novel, onNovelUpdate }: NovelDesignC
             <div className="bg-white rounded-lg border border-gray-200 p-6">
               <h4 className="text-lg font-semibold text-gray-800 mb-4">世界观设定</h4>
               <p className="text-gray-600 mb-4">构建您故事世界的规则、背景和设定</p>
-              
+
               <div className="space-y-6">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -284,7 +283,7 @@ export default function NovelDesignCenter({ novel, onNovelUpdate }: NovelDesignC
                     type="text"
                     value={novelData.config?.novel_config?.world_building?.era_setting || ''}
                     onChange={(e) => setNovelData({
-                      ...novelData, 
+                      ...novelData,
                       config: {
                         ...novelData.config,
                         novel_config: {
@@ -308,7 +307,7 @@ export default function NovelDesignCenter({ novel, onNovelUpdate }: NovelDesignC
                   <textarea
                     value={novelData.config?.novel_config?.world_building?.social_structure || ''}
                     onChange={(e) => setNovelData({
-                      ...novelData, 
+                      ...novelData,
                       config: {
                         ...novelData.config,
                         novel_config: {
@@ -330,7 +329,7 @@ export default function NovelDesignCenter({ novel, onNovelUpdate }: NovelDesignC
                     力量体系
                   </label>
                   <textarea
-                    value={typeof novelData.config?.novel_config?.world_building?.power_system === 'object' 
+                    value={typeof novelData.config?.novel_config?.world_building?.power_system === 'object'
                       ? JSON.stringify(novelData.config.novel_config.world_building.power_system, null, 2)
                       : novelData.config?.novel_config?.world_building?.power_system || ''}
                     onChange={(e) => {
@@ -342,7 +341,7 @@ export default function NovelDesignCenter({ novel, onNovelUpdate }: NovelDesignC
                         // 如果不是有效JSON，保持为字符串
                       }
                       setNovelData({
-                        ...novelData, 
+                        ...novelData,
                         config: {
                           ...novelData.config,
                           novel_config: {
@@ -365,11 +364,11 @@ export default function NovelDesignCenter({ novel, onNovelUpdate }: NovelDesignC
                     特殊规则
                   </label>
                   <textarea
-                    value={Array.isArray(novelData.config?.novel_config?.world_building?.special_rules) 
+                    value={Array.isArray(novelData.config?.novel_config?.world_building?.special_rules)
                       ? novelData.config.novel_config.world_building.special_rules.join('\n')
                       : novelData.config?.novel_config?.world_building?.special_rules || ''}
                     onChange={(e) => setNovelData({
-                      ...novelData, 
+                      ...novelData,
                       config: {
                         ...novelData.config,
                         novel_config: {

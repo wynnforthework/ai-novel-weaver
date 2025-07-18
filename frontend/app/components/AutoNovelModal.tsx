@@ -98,7 +98,7 @@ function ChapterTimeline({ completionTimes, totalElapsedTime }: TimelineProps) {
 interface AutoNovelModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onComplete: (novelId: number) => void;
+  onNovelCreated: (newNovel: { id: number; title: string }) => void;
 }
 
 interface GenerationProgress {
@@ -139,7 +139,7 @@ interface GenerationProgress {
   };
 }
 
-export default function AutoNovelModal({ isOpen, onClose, onComplete }: AutoNovelModalProps) {
+export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: AutoNovelModalProps) {
   const [idea, setIdea] = useState('');
   const [targetChapters, setTargetChapters] = useState(50);
   const [autoCreateContent, setAutoCreateContent] = useState(true);
@@ -513,7 +513,10 @@ export default function AutoNovelModal({ isOpen, onClose, onComplete }: AutoNove
                   </button>
                   <button
                     onClick={() => {
-                      onComplete(progress.result!.novel_id!);
+                      onNovelCreated({
+                        id: progress.result!.novel_id!,
+                        title: progress.result!.novel_title!
+                      });
                       handleClose();
                     }}
                     className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 font-medium"
