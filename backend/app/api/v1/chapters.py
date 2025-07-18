@@ -65,14 +65,6 @@ def create_chapter_content(chapter_id: int, config: ChapterCreateConfig, db: Ses
         )
     return updated_chapter
 
-@router.post("/arcs/{arc_id}/bulk-create-chapters", response_model=List[Chapter])
-def create_chapters_in_bulk(arc_id: int, config: ChapterBulkCreateConfig, db: Session = Depends(get_db)):
-    try:
-        new_chapters = chapter_service.bulk_create_chapters(db=db, arc_id=arc_id, config=config)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-    return new_chapters
-
 @router.get("/{chapter_id}", response_model=Chapter)
 def read_chapter(chapter_id: int, db: Session = Depends(get_db)):
     db_chapter = chapter_crud.get_chapter(db, chapter_id=chapter_id)

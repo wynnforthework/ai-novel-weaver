@@ -221,30 +221,6 @@ def regenerate_chapter_content(db: Session, chapter_id: int, config: ChapterRege
         db.rollback()
         return None
 
-def bulk_create_chapters(db: Session, arc_id: int, config: ChapterBulkCreateConfig) -> List[Chapter]:
-    created_chapters = []
-    for i in range(config.count):
-        print(f"Creating chapter {i + 1} of {config.count}...")
-        
-        # For subsequent chapters, we don't pass the summary to encourage continuation
-        current_summary = config.summary if i == 0 else ""
-        
-        new_chapter_config = ChapterCreateConfig(
-            title=f"{config.title} - Part {i + 1}" if config.title else None,
-            summary=current_summary,
-            word_count_min=config.word_count_min,
-            word_count_max=config.word_count_max
-        )
-        
-        new_chapter = create_new_chapter(db, arc_id, new_chapter_config)
-        if new_chapter:
-            created_chapters.append(new_chapter)
-        else:
-            print(f"Stopping bulk creation due to failure on chapter {i+1}.")
-            break
-            
-    return created_chapters 
-
 def create_chapter_outline(db: Session, arc_id: int, config: ChapterCreateConfig) -> Chapter:
     """
     创建章节大纲（只有标题和摘要，没有正文）- 使用智能体协调器
