@@ -113,14 +113,16 @@ class LLMService:
         # Load environment variables from the specified .env file
         load_dotenv(dotenv_path=dotenv_path)
         
-        self.api_key = os.getenv("OPENROUTER_API_KEY")
+        self.api_key = os.getenv("MOONSHOT_API_KEY")
+        # self.api_key = os.getenv("OPENROUTER_API_KEY")
         if not self.api_key:
             raise ValueError("OPENROUTER_API_KEY not found in environment variables. "
                              "Please set it in the backend/.env file.")
         
         # Initialize the OpenAI client to point to the OpenRouter API
         self.client = openai.OpenAI(
-            base_url="https://openrouter.ai/api/v1",
+            base_url="ttps://api.moonshot.cn/v1",
+            # base_url="https://openrouter.ai/api/v1",
             api_key=self.api_key,
             default_headers={
                 "HTTP-Referer": "http://localhost:3000", # Can be your app's URL
@@ -534,8 +536,21 @@ class LLMService:
                 last_error = e
                 logger.warning(f"LLM API call failed on attempt {attempt + 1}: {str(e)}")
                 
+                # 检查是否是速率限制错误 (429)
+                if "429" in str(e) or "rate" in str(e).lower() and "limit" in str(e).lower():
+                    logger.warning(f"Rate limit hit on attempt {attempt + 1}")
+                    if attempt < max_retries - 1:
+                        wait_time = min(60, 5 * (2 ** attempt))  # 指数退避，最大60秒
+                        logger.info(f"Rate limited, waiting {wait_time} seconds before retry...")
+                        time.sleep(wait_time)
+                        continue
+                    else:
+                        # 如果是最后一次尝试，返回特殊错误信息
+                        logger.error("Rate limit exceeded after all retries")
+                        return "Error: API rate limit exceeded. Please try again later."
+                
                 # 检查是否是超时错误
-                if "timeout" in str(e).lower() or "timed out" in str(e).lower():
+                elif "timeout" in str(e).lower() or "timed out" in str(e).lower():
                     logger.warning(f"Request timed out on attempt {attempt + 1}")
                     if attempt < max_retries - 1:
                         wait_time = 2 ** attempt
@@ -543,10 +558,10 @@ class LLMService:
                         time.sleep(wait_time)
                         continue
                 else:
-                    # 对于非超时错误，也进行重试但等待时间更短
+                    # 对于其他错误，也进行重试但等待时间更短
                     if attempt < max_retries - 1:
-                        logger.info(f"Retrying in 1 second...")
-                        time.sleep(1)
+                        logger.info(f"Retrying in 2 seconds...")
+                        time.sleep(2)
                         continue
         
         # 所有重试都失败了
