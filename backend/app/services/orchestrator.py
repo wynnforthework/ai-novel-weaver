@@ -156,8 +156,14 @@ class Orchestrator:
     }}
 """
 
-        response_str = self.llm_service.generate_text(prompt)
+        # 使用JSON模式强制返回有效JSON
+        response_str = self.llm_service.generate_text(
+            prompt=prompt,
+            response_format={"type": "json_object"}
+        )
+        
         try:
+            # 直接解析JSON响应（因为使用了JSON模式）
             response_data = json.loads(response_str)
             summary_text = response_data.get("summary", "一个新的开始...")
             new_volume = VolumeORM(
@@ -168,8 +174,11 @@ class Orchestrator:
             )
             self.novel.volumes.append(new_volume)
             print(f"  - Volume '{new_volume.title}' created.")
+            
         except (json.JSONDecodeError, TypeError) as e:
             print(f"  - Failed to parse volume data from LLM response: {e}")
+            print(f"  - Raw LLM response: {response_str[:200]}...")  # 显示前200个字符用于调试
+            
             # Create a default volume if parsing fails
             fallback_text = "AI在规划新卷时遇到了点麻烦，但故事仍将继续。"
             new_volume = VolumeORM(

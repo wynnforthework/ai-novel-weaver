@@ -463,7 +463,8 @@ class LLMService:
 
     def generate_text(self, prompt: str, model: Optional[str] = None, 
                      task_type: Optional[TaskType] = None, max_tokens: Optional[int] = None,
-                     temperature: Optional[float] = None, max_retries: int = 3) -> str:
+                     temperature: Optional[float] = None, max_retries: int = 3,
+                     response_format: Optional[dict] = None) -> str:
         """
         Generates text using the specified model via OpenRouter.
 
@@ -508,17 +509,25 @@ class LLMService:
         last_error = None
         for attempt in range(max_retries):
             try:
-                # 设置更长的超时时间
-                response = self.client.chat.completions.create(
-                    model=model,
-                    messages=[
+                # 构建请求参数
+                request_params = {
+                    "model": model,
+                    "messages": [
                         {"role": "system", "content": "You are a world-class novelist and writing assistant."},
                         {"role": "user", "content": prompt}
                     ],
-                    max_tokens=max_tokens,
-                    temperature=temperature,
-                    timeout=120.0  # 增加超时时间到120秒
-                )
+                    "max_tokens": max_tokens,
+                    "temperature": temperature,
+                    "timeout": 120.0  # 增加超时时间到120秒
+                }
+                
+                # 如果指定了response_format，添加到请求参数中
+                if response_format:
+                    request_params["response_format"] = response_format
+                    logger.info(f"Using response format: {response_format}")
+                
+                # 设置更长的超时时间
+                response = self.client.chat.completions.create(**request_params)
                 
                 content = response.choices[0].message.content
                 if content is None:

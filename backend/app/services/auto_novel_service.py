@@ -11,7 +11,7 @@ import time
 
 from sqlalchemy.orm import Session
 from ..db.models.novel import Novel
-from ..services.llm_service import LLMService
+from ..services.llm_service import LLMService, TaskType
 from ..services.novel_structure_service import NovelStructureService
 from ..services.chapter_service import create_chapter_outline, create_chapter_content
 from ..services.novel_service import kickstart_novel
@@ -198,9 +198,9 @@ class AutoNovelGenerationService:
                 }
             }
         
-            # 使用ConfigArchitectAgent生成配置
+            # 使用ConfigArchitectAgent生成配置，强制JSON格式
             command = f"""
-请根据以下想法生成完整的小说配置：
+请根据以下想法生成完整的小说配置JSON：
 
 想法：{idea}
 
@@ -209,12 +209,43 @@ class AutoNovelGenerationService:
 2. 构建合适的世界观和背景设定
 3. 设计主要角色和冲突
 4. 确定写作风格和叙述视角
-5. 生成完整的小说配置JSON
+5. 必须返回有效的JSON格式
 
-请生成一个完整且逻辑自洽的小说配置。
+请严格按照以下JSON结构返回配置，不要包含任何其他文本：
+{{
+  "novel_config": {{
+    "basic_settings": {{
+      "title": "小说标题",
+      "total_word_count": 1000000,
+      "genre": "小说类型",
+      "theme": "主题",
+      "style": "写作风格"
+    }},
+    "world_building": {{
+      "setting": "世界观设定",
+      "time_period": "时代背景",
+      "location": "主要地点"
+    }},
+    "characters": {{
+      "protagonist": {{
+        "name": "主角姓名",
+        "description": "主角描述"
+      }}
+    }},
+    "plot_structure": {{
+      "main_conflict": "主要冲突",
+      "resolution": "解决方案"
+    }}
+  }}
+}}
 """
             
-            response = self.config_architect.execute(command, default_config)
+            # 使用JSON模式强制返回有效JSON
+            response = self.llm_service.generate_text(
+                prompt=command,
+                task_type=TaskType.CREATIVE_WRITING,
+                response_format={"type": "json_object"}
+            )
             
             # 检查响应是否包含错误信息
             if "Error:" in response or "rate limit" in response.lower():
@@ -222,17 +253,13 @@ class AutoNovelGenerationService:
                 raise Exception(f"配置生成失败，可能是API限制: {response}")
             
             try:
-                # 尝试解析JSON响应
-                json_str = extract_json_from_string(response)
-                if json_str:
-                    config = json.loads(json_str)
-                    logger.info("小说配置生成成功")
-                    return config
-                else:
-                    logger.error("无法解析配置JSON，终止生成流程")
-                    raise Exception("配置JSON解析失败，无法继续生成小说")
+                # 直接解析JSON响应（因为使用了JSON模式）
+                config = json.loads(response)
+                logger.info("小说配置生成成功")
+                return config
             except json.JSONDecodeError as e:
                 logger.error(f"JSON解析失败: {e}")
+                logger.error(f"原始响应: {response[:500]}...")  # 显示前500个字符用于调试
                 raise Exception(f"配置JSON格式错误，无法继续生成小说: {e}")
             except Exception as e:
                 logger.error(f"解析配置失败: {e}")
