@@ -182,9 +182,11 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
     }
 
     setIsGenerating(true);
+    setError(null);
 
     try {
-      const response = await fetch('http://localhost:8000/api/v1/auto-novel/generate', {
+      // 使用新的任务API
+      const response = await fetch('http://localhost:8000/api/v1/tasks/auto-novel', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -201,17 +203,11 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
         throw new Error(errorData.detail || '启动生成失败');
       }
 
-      const result = await response.json();
-
-      // 从响应消息中提取任务ID
-      const taskIdMatch = result.message.match(/任务ID: ([a-f0-9-]+)/);
-      if (taskIdMatch) {
-        setTaskId(taskIdMatch[1]);
-        // 开始轮询进度
-        pollProgress(taskIdMatch[1]);
-      } else {
-        throw new Error('无法获取任务ID');
-      }
+      const taskData = await response.json();
+      setTaskId(taskData.task_id);
+      
+      // 开始轮询任务状态
+      pollTaskStatus(taskData.task_id);
 
     } catch (error) {
       console.error('生成失败:', error);
@@ -220,13 +216,34 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
     }
   };
 
-  // 轮询进度
-  const pollProgress = async (taskId: string) => {
+  // 轮询任务状态
+  const pollTaskStatus = async (taskId: string) => {
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/auto-novel/progress/${taskId}`);
+      const response = await fetch(`http://localhost:8000/api/v1/tasks/${taskId}`);
 
       if (response.ok) {
-        const progressData: GenerationProgress = await response.json();
+        const taskData = await response.json();
+        
+        // 转换任务数据为进度数据格式
+        const progressData: GenerationProgress = {
+          step: Math.floor((taskData.progress / 100) * 5),
+          message: taskData.current_step || '处理中...',
+          completed: taskData.status === 'completed' || taskData.status === 'failed',
+          result: taskData.status === 'completed' ? {
+            success: true,
+            novel_id: taskData.result?.novel_id,
+            novel_title: taskData.result?.novel_title,
+            total_chapters: taskData.result?.total_chapters,
+            txt_content: taskData.result?.txt_content,
+            message: taskData.result?.message || '生成完成',
+            chapter_stats: taskData.result?.chapter_stats
+          } : taskData.status === 'failed' ? {
+            success: false,
+            error: taskData.error_message || '未知错误',
+            message: '生成失败'
+          } : undefined
+        };
+        
         setProgress(progressData);
 
         if (progressData.completed) {
@@ -238,7 +255,10 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
             
             // 通知父组件
             if (onNovelCreated) {
-              onNovelCreated();
+              onNovelCreated({
+                id: progressData.result.novel_id,
+                title: progressData.result.novel_title || '未命名小说'
+              });
             }
             
             // 2秒后自动跳转到创作台
@@ -249,17 +269,20 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
             // 生成失败
             setError(`生成失败: ${progressData.result?.error || '未知错误'}`);
           }
-        } else {
+        } else if (taskData.status === 'running' || taskData.status === 'pending') {
           // 继续轮询
-          setTimeout(() => pollProgress(taskId), 2000);
+          setTimeout(() => pollTaskStatus(taskId), 3000);
+        } else if (taskData.status === 'cancelled') {
+          setError('任务已被取消');
+          setIsGenerating(false);
         }
       } else {
-        console.error('获取进度失败');
-        setTimeout(() => pollProgress(taskId), 2000);
+        console.error('获取任务状态失败');
+        setTimeout(() => pollTaskStatus(taskId), 5000);
       }
     } catch (error) {
-      console.error('轮询进度失败:', error);
-      setTimeout(() => pollProgress(taskId), 2000);
+      console.error('轮询任务状态失败:', error);
+      setTimeout(() => pollTaskStatus(taskId), 5000);
     }
   };
 

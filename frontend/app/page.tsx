@@ -6,6 +6,7 @@ import CreativeWorkbenchApp from './components/CreativeWorkbenchApp';
 import NovelView from './components/NovelView';
 import TopNavigation from './components/TopNavigation'; // 添加这行导入
 import AutoNovelModal from './components/AutoNovelModal';
+import TaskManager from './components/TaskManager';
 
 // 现有的接口定义保持不变
 interface Novel {
@@ -51,6 +52,7 @@ export default function Home() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [showAutoNovelModal, setShowAutoNovelModal] = useState(false);
+  const [showTaskManager, setShowTaskManager] = useState(false);
 
   // 从URL参数获取视图模式和小说ID
   const view = searchParams.get('view') || 'list'; // 'list', 'workbench', 'editor'
@@ -214,6 +216,16 @@ export default function Home() {
             <h1 className="text-3xl font-bold text-gray-800">我的小说</h1>
             <div className="flex space-x-3">
               <button
+                onClick={() => setShowTaskManager(!showTaskManager)}
+                className={`px-4 py-2 rounded transition-colors ${
+                  showTaskManager 
+                    ? 'bg-green-600 text-white hover:bg-green-700' 
+                    : 'bg-gray-600 text-white hover:bg-gray-700'
+                }`}
+              >
+                📋 任务管理
+              </button>
+              <button
                 onClick={() => setShowAutoNovelModal(true)}
                 className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
               >
@@ -227,6 +239,20 @@ export default function Home() {
               </button>
             </div>
           </div>
+
+          {/* 任务管理面板 */}
+          {showTaskManager && (
+            <div className="mb-8 bg-white rounded-lg shadow-md p-6">
+              <TaskManager 
+                onTaskCompleted={(task) => {
+                  // 当任务完成时刷新小说列表
+                  if (task.task_type === 'auto_novel' && task.result?.novel_id) {
+                    fetchNovels();
+                  }
+                }}
+              />
+            </div>
+          )}
 
           {novels.length === 0 ? (
             <div className="text-center py-12">

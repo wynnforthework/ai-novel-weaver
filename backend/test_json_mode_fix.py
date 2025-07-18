@@ -113,8 +113,8 @@ if __name__ == "__main__":
         test1_success = await test_json_mode()
         
         # 等待一段时间避免速率限制
-        logger.info("等待30秒避免API速率限制...")
-        await asyncio.sleep(30)
+        logger.info("等待10秒避免API速率限制...")
+        await asyncio.sleep(10)
         
         # 测试2: 配置生成
         test2_success = await test_config_generation()

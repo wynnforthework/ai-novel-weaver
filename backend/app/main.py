@@ -42,6 +42,10 @@ api_router.include_router(llm_models.router, prefix="/llm", tags=["LLM Models"])
 api_router.include_router(auto_novel.router, prefix="/auto-novel", tags=["Auto Novel"])
 api_router.include_router(visualizations.router, prefix="/visualizations", tags=["Visualizations"])
 
+# 导入任务API
+from .api.v1 import tasks
+api_router.include_router(tasks.router, prefix="/tasks", tags=["Tasks"])
+
 app.include_router(api_router, prefix="/api/v1")
 
 @app.get("/", tags=["Root"])
