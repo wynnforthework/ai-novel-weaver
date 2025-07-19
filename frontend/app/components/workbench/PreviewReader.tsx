@@ -61,7 +61,19 @@ export default function PreviewReader({ novel, onChapterSelect, onExport }: Prev
 
   // 获取章节的实际编号（基于顺序而不是ID）
   const getChapterNumber = (chapterId: number) => {
-    const index = allChapters.findIndex(c => c.id === chapterId);
+    // 按照章节在小说中的实际顺序排序，然后找到索引
+    const sortedChapters = [...allChapters].sort((a, b) => {
+      // 首先按卷排序，然后按弧线排序，最后按章节ID排序
+      if (a.volumeId !== b.volumeId) {
+        return a.volumeId - b.volumeId;
+      }
+      if (a.arcId !== b.arcId) {
+        return a.arcId - b.arcId;
+      }
+      return a.id - b.id;
+    });
+    
+    const index = sortedChapters.findIndex(c => c.id === chapterId);
     return index + 1;
   };
 

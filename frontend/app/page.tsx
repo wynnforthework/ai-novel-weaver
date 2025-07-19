@@ -296,12 +296,6 @@ export default function Home() {
                       >
                         🚀 创作工作台
                       </a>
-                      <a
-                        href={`/?view=editor&novelId=${novel.id}`}
-                        className="flex-1 px-4 py-2 bg-gray-600 text-white text-center rounded hover:bg-gray-700 transition-colors"
-                      >
-                        📝 传统编辑
-                      </a>
                     </div>
 
                     <div className="flex justify-end">

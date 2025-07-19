@@ -2,19 +2,19 @@ from fastapi import FastAPI, APIRouter
 from fastapi.middleware.cors import CORSMiddleware
 
 from .db.session import engine
+# 导入所有模型以确保正确的关系映射
 from .db.models import memory as memory_model # Import memory models first
 from .models import novel as novel_model  # Import directly from models
 # from .models import character as character_model  # Import character models
 from .db.models import inspiration as inspiration_model # Import the new model
 from .db.models import task as task_model # Import task models
 
+# 确保所有模型都被导入到同一个Base中
+from .db.session import Base
+
 # This creates the database tables based on our models.
 # It should be called once when the application starts.
-memory_model.Base.metadata.create_all(bind=engine)
-novel_model.Base.metadata.create_all(bind=engine)
-# character_model.Base.metadata.create_all(bind=engine)
-inspiration_model.Base.metadata.create_all(bind=engine)
-task_model.Base.metadata.create_all(bind=engine)
+Base.metadata.create_all(bind=engine)
 
 
 from .api.v1 import novels, chapters, workspace, database, pipeline, novel_structure, llm_models, auto_novel

@@ -229,50 +229,48 @@ def regenerate_chapter_content(db: Session, chapter_id: int, config: ChapterRege
     db.refresh(chapter)
     return chapter
 
-async def create_chapter_outline(db: Session, arc_id: int, config: ChapterCreateConfig) -> Chapter:
+def create_chapter_outline(db: Session, arc_id: int, config: ChapterCreateConfig) -> Chapter:
     """
-    创建章节大纲（只有标题和摘要，没有正文）- 使用智能体协调器流水线
+    创建章节大纲（只有标题和摘要，没有正文）- 简化版本
     """
     arc = arc_crud.get_arc(db, arc_id)
     if not arc:
         raise ValueError(f"Arc with id {arc_id} not found.")
 
     try:
-        # 使用智能体协调器流水线
+        # 使用简化的方法创建章节大纲
         llm_service = LLMService()
-        from ..core.orchestrator.agent_coordinator import AgentCoordinator
-        coordinator = AgentCoordinator(llm_service, arc.volume.novel.id)
+        content_agent = ContentAgent(llm_service)
         
-        # 创建临时章节对象用于协调器
-        temp_chapter = ChapterORM(
-            title=config.title or "",
-            summary=config.summary or "",
-            content="",
-            arc_id=arc_id
+        context = _get_context_for_new_chapter(db, arc)
+        novel_config = arc.volume.novel.config or {}
+        
+        # 生成章节大纲
+        raw_response = content_agent.execute_outline_only(
+            summary=config.summary or "继续故事发展",
+            context=context,
+            language=novel_config.get("language", "Chinese"),
+            existing_title=config.title
         )
         
-        # 使用流水线模式创建章节（只生成大纲，不生成内容）
-        result = await coordinator.create_chapter_with_pipeline(
-            temp_chapter, 
-            arc.volume.novel,
-            language=arc.volume.novel.config.get("language", "Chinese") if arc.volume.novel.config else "Chinese",
-            word_count_min=0,  # 设置为0表示只生成大纲
-            word_count_max=0
-        )
-
-        if result.get("status") == "success":
-            chapter_data = result.get("chapter", {})
-            final_title = chapter_data.get("title", config.title or f"第{len(arc.chapters) + 1}章")
-            final_summary = chapter_data.get("summary", config.summary or "章节大纲")
-        else:
-            error_msg = f"流水线创建章节大纲失败: {result.get('message', 'Unknown error')}"
-            logger.error(error_msg)
-            raise ValueError(error_msg)
-            
+        # 使用安全的JSON解析工具
+        total_chapters = sum(len(a.chapters) for v in arc.volume.novel.volumes for a in v.arcs)
+        fallback_data = {
+            'title': config.title or f"第 {total_chapters + 1} 章",
+            'summary': config.summary or '章节大纲'
+        }
+        
+        generated_data = safe_extract_json_with_fallback(raw_response, fallback_data)
+        
+        final_title = config.title or generated_data.get('title', f"第 {total_chapters + 1} 章")
+        final_summary = config.summary or generated_data.get('summary', '章节大纲')
+        
     except Exception as e:
-        error_msg = f"使用流水线创建章节大纲失败: {str(e)}"
-        logger.error(error_msg)
-        raise ValueError(error_msg)
+        # 如果AI生成失败，使用默认值
+        logger.warning(f"AI生成章节大纲失败，使用默认值: {str(e)}")
+        total_chapters = sum(len(a.chapters) for v in arc.volume.novel.volumes for a in v.arcs)
+        final_title = config.title or f"第 {total_chapters + 1} 章"
+        final_summary = config.summary or "章节大纲"
 
     # 创建只有大纲的章节，正文为空
     new_chapter = ChapterORM(

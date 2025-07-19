@@ -466,6 +466,43 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                                             </div>
                                         </button>
                                     ))}
+                                    
+                                    {/* 添加可视化图表和角色资料到创作流程 */}
+                                    <div className="border-t border-gray-200 mt-4 pt-4">
+                                        <h4 className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-3">
+                                            辅助工具
+                                        </h4>
+                                        <button
+                                            onClick={() => setCurrentStage('visualization' as CreativeStage)}
+                                            className={`w-full text-left p-3 rounded-lg mb-2 transition-colors ${currentStage === 'visualization'
+                                                    ? 'bg-blue-50 border border-blue-200 text-blue-700'
+                                                    : 'hover:bg-gray-50 text-gray-700'
+                                                }`}
+                                        >
+                                            <div className="flex items-center space-x-3">
+                                                <span className="text-lg">📊</span>
+                                                <div className="flex-1">
+                                                    <div className="font-medium">可视化图表</div>
+                                                    <div className="text-xs text-gray-500 mt-1">数据分析与图表展示</div>
+                                                </div>
+                                            </div>
+                                        </button>
+                                        <button
+                                            onClick={() => setCurrentStage('character_profiles' as CreativeStage)}
+                                            className={`w-full text-left p-3 rounded-lg mb-2 transition-colors ${currentStage === 'character_profiles'
+                                                    ? 'bg-blue-50 border border-blue-200 text-blue-700'
+                                                    : 'hover:bg-gray-50 text-gray-700'
+                                                }`}
+                                        >
+                                            <div className="flex items-center space-x-3">
+                                                <span className="text-lg">👥</span>
+                                                <div className="flex-1">
+                                                    <div className="font-medium">角色资料</div>
+                                                    <div className="text-xs text-gray-500 mt-1">角色设定与关系管理</div>
+                                                </div>
+                                            </div>
+                                        </button>
+                                    </div>
                                 </div>
 
                                 {/* 最近编辑章节 */}
@@ -568,180 +605,30 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                             />
                         )}
 
-                    </div>
-                </div>
+                        {currentStage === 'visualization' && (
+                            <div className="h-full overflow-y-auto p-6">
+                                <VisualizationView novel={novel} />
+                            </div>
+                        )}
 
-                {/* 右侧栏 - 辅助工具与AI助手 */}
-                <div className={`bg-white border-l border-gray-200 transition-all duration-300 ${rightPanelCollapsed ? 'w-12' : 'w-80'
-                    }`}>
-                    {/* 折叠按钮 */}
-                    <div className="h-12 border-b border-gray-200 flex items-center justify-between px-4">
-                        <button
-                            onClick={() => setRightPanelCollapsed(!rightPanelCollapsed)}
-                            className="p-1 hover:bg-gray-100 rounded"
-                        >
-                            {rightPanelCollapsed ? '←' : '→'}
-                        </button>
-                        {!rightPanelCollapsed && <span className="font-medium text-gray-700">AI助手</span>}
-                    </div>
-
-                    {!rightPanelCollapsed && (
-                        <div className="flex flex-col h-full">
-                            {/* AI助手聊天面板 */}
-                            {aiChatOpen && (
-                                <div className="flex-1 flex flex-col border-b border-gray-200">
-                                    <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                                        {aiMessages.length === 0 && (
-                                            <div className="text-center text-gray-500 text-sm">
-                                                <p>👋 你好！我是你的AI创作助手</p>
-                                                <p className="mt-2">我可以帮助你：</p>
-                                                <ul className="mt-2 text-xs space-y-1">
-                                                    <li>• 扩展创意想法</li>
-                                                    <li>• 完善角色设定</li>
-                                                    <li>• 优化情节结构</li>
-                                                    <li>• 修改文本内容</li>
-                                                </ul>
-                                            </div>
-                                        )}
-
-                                        {aiMessages.map((message, index) => (
-                                            <div
-                                                key={index}
-                                                className={`p-3 rounded-lg ${message.role === 'user'
-                                                        ? 'bg-blue-100 text-blue-800 ml-4'
-                                                        : 'bg-gray-100 text-gray-800 mr-4'
-                                                    }`}
-                                            >
-                                                <div className="text-sm whitespace-pre-wrap">
-                                                    {message.content}
-                                                </div>
-                                            </div>
-                                        ))}
-
-                                        {isAiThinking && (
-                                            <div className="bg-gray-100 text-gray-800 mr-4 p-3 rounded-lg">
-                                                <div className="flex items-center space-x-2">
-                                                    <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-gray-600"></div>
-                                                    <span className="text-sm">AI正在思考...</span>
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    <div className="p-4 border-t border-gray-100">
-                                        <div className="flex space-x-2">
-                                            <input
-                                                type="text"
-                                                value={aiInput}
-                                                onChange={(e) => setAiInput(e.target.value)}
-                                                onKeyPress={(e) => e.key === 'Enter' && handleAiChat()}
-                                                className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded focus:ring-2 focus:ring-blue-500"
-                                                placeholder="输入你的问题..."
-                                            />
-                                            <button
-                                                onClick={handleAiChat}
-                                                disabled={isAiThinking || !aiInput.trim()}
-                                                className="px-3 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-400"
-                                            >
-                                                发送
-                                            </button>
+                        {currentStage === 'character_profiles' && (
+                            <div className="h-full overflow-y-auto p-6">
+                                <div className="max-w-4xl mx-auto">
+                                    <h2 className="text-2xl font-bold text-gray-800 mb-6">角色资料管理</h2>
+                                    <div className="bg-white rounded-lg shadow-md p-6">
+                                        <div className="text-center text-gray-500 py-12">
+                                            <div className="text-6xl mb-4">👥</div>
+                                            <h3 className="text-xl font-semibold mb-2">角色资料功能开发中</h3>
+                                            <p className="text-gray-600">
+                                                即将支持角色设定、关系图谱、性格分析等功能
+                                            </p>
                                         </div>
                                     </div>
                                 </div>
-                            )}
-
-                            {/* 小说结构导航 */}
-                            <div className={`${aiChatOpen ? 'h-64' : 'flex-1'} overflow-y-auto p-4`}>
-                                <h4 className="text-sm font-medium text-gray-700 mb-3">小说结构</h4>
-                                <div className="space-y-2">
-                                    {novel.volumes.map((volume) => (
-                                        <div key={volume.id} className="border border-gray-200 rounded">
-                                            <div className="p-2 bg-gray-50 font-medium text-sm">
-                                                📚 {volume.title}
-                                            </div>
-                                            {volume.arcs.map((arc) => (
-                                                <div key={arc.id} className="border-t border-gray-100">
-                                                    <div className="p-2 bg-gray-25 text-sm font-medium text-gray-700">
-                                                        📖 {arc.title}
-                                                    </div>
-                                                    <div className="space-y-1 p-2">
-                                                        {arc.chapters.map((chapter) => (
-                                                            <button
-                                                                key={chapter.id}
-                                                                onClick={() => handleChapterSelect(chapter.id)}
-                                                                className={`block w-full text-left text-xs p-2 rounded transition-colors ${selectedChapterId === chapter.id
-                                                                        ? 'bg-blue-100 text-blue-700'
-                                                                        : 'text-gray-600 hover:text-blue-600 hover:bg-blue-50'
-                                                                    }`}
-                                                            >
-                                                                <div className="flex items-center justify-between">
-                                                                    <span>第{chapter.id}章 {chapter.title || '未命名'}</span>
-                                                                    <span className={`w-2 h-2 rounded-full ${chapter.content ? 'bg-green-400' :
-                                                                            chapter.summary ? 'bg-yellow-400' : 'bg-gray-300'
-                                                                        }`}></span>
-                                                                </div>
-                                                            </button>
-                                                        ))}
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    ))}
-                                </div>
                             </div>
+                        )}
 
-                            {/* 快速工具 */}
-                            <div className="p-4 border-t border-gray-100">
-                                <h4 className="text-sm font-medium text-gray-700 mb-3">快速工具</h4>
-                                <div className="space-y-2">
-                                    <button
-                                        onClick={() => {
-                                            // 可以打开可视化面板或切换到可视化视图
-                                            router.push(`/?view=editor&novelId=${novel.id}&visualization=dashboard`);
-                                        }}
-                                        className="w-full text-left p-2 text-sm text-gray-600 hover:bg-gray-50 rounded flex items-center space-x-2"
-                                    >
-                                        <span>📊</span>
-                                        <span>可视化图表</span>
-                                    </button>
-                                    <button
-                                        onClick={() => setCurrentStage(CreativeStage.PREVIEW_READING)}
-                                        className="w-full text-left p-2 text-sm text-gray-600 hover:bg-gray-50 rounded flex items-center space-x-2"
-                                    >
-                                        <span>📝</span>
-                                        <span>预览阅读</span>
-                                    </button>
-                                    <button className="w-full text-left p-2 text-sm text-gray-600 hover:bg-gray-50 rounded flex items-center space-x-2">
-                                        <span>🎯</span>
-                                        <span>角色资料</span>
-                                    </button>
-                                    <button
-                                        onClick={() => {
-                                            // 创建一个模态框来显示导出管理器
-                                            setShowExportModal(true);
-                                        }}
-                                        className="w-full text-left p-2 text-sm text-gray-600 hover:bg-gray-50 rounded flex items-center space-x-2"
-                                    >
-                                        <span>📤</span>
-                                        <span>导出作品</span>
-                                    </button>
-                                </div>
-                            </div>
-
-                        </div>
-                    )}
-
-                    {/* 智能建议 */}
-                    {!aiChatOpen && (
-                    <div className="border-t border-gray-100">
-                        <SmartSuggestions
-                        novel={novel}
-                        currentChapter={selectedChapter}
-                        currentStage={currentStage}
-                        />
                     </div>
-                    )}
-
                 </div>
             </div>
 

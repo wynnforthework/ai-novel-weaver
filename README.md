@@ -1,77 +1,217 @@
-# AI Novel Weaver
+# AI小说编织者
 
-AI Novel Weaver is a web application designed to assist humans in writing novels with the help of AI. It follows a sophisticated, pipeline-based architecture to ensure long-term consistency and high-quality story generation.
+AI小说编织者是一个基于Web的应用程序，旨在通过AI技术协助人类创作小说。它采用复杂的管道式架构，确保长期一致性和高质量的故事生成。
 
-## Project Overview
+## 项目概述
 
-This project is based on the architecture outlined in the "AI 小说创作架构.pdf" document. The core of the system is an Orchestrator-driven loop that automates the creative process, from high-level planning (Volumes and Plot Arcs) to micro-level creation (Chapters).
+本项目基于"AI小说创作架构.pdf"文档中概述的架构设计。系统的核心是一个编排器驱动的循环，自动化创作过程，从高层规划（卷和情节弧线）到微观创作（章节）。
 
-### Key Features
+### 核心功能
 
--   **Automated Writing Pipeline**: A continuous loop of "Generate -> Validate -> Improve" ensures content quality.
--   **Hierarchical Planning**: The system makes automated decisions to generate new volumes, plot arcs, or chapters based on the story's progress.
--   **The Memory Fabric**: A sophisticated memory system maintains long-term story consistency across millions of words. It includes layers for episodic memory, semantic memory, world state, character arcs, plot tracking, and more.
--   **Modular Agent-Based Architecture**: The system is built with a series of specialized AI agents, each responsible for a specific task in the creative process (e.g., `StoryBlueprintAgent`, `ContentAgent`, `WorldStateAgent`).
+-   **自动化写作管道**：持续的"生成 -> 验证 -> 改进"循环确保内容质量
+-   **分层规划**：系统根据故事进展自动决定生成新卷、情节弧线或章节
+-   **记忆织网**：复杂的记忆系统在数百万字的长篇小说中保持故事一致性，包括情节记忆、语义记忆、世界状态、角色弧线、情节跟踪等多个层次
+-   **模块化智能体架构**：系统由一系列专门的AI智能体构建，每个智能体负责创作过程中的特定任务（如`故事蓝图智能体`、`内容智能体`、`世界状态智能体`）
 
-## Tech Stack
+### 最新优化功能
 
--   **Backend**: Python with FastAPI
--   **Frontend**: Next.js (React) with TypeScript
--   **Database**: (To be decided - likely a relational DB like PostgreSQL and a vector DB for semantic search)
--   **AI**: Powered by Large Language Models (LLMs).
+#### 智能体系统优化
+- **智能体提示词优化**：优化了所有智能体的提示词，生成更加引人入胜、情感丰富的内容
+- **中央记忆系统**：统一的记忆管理器，存储和检索世界状态、角色信息等
+- **智能体协调器**：协调各个智能体的工作，确保信息流动和任务分配的合理性
+- **质量控制系统**：自动评估和改进小说内容质量
+- **集成创作管道**：从创意构思到内容改进的完整流程整合
 
-## Getting Started
+#### 智能模型选择系统
+- **任务复杂度分析**：根据任务类型和上下文自动分析复杂度
+- **智能模型选择**：自动选择最适合的AI模型处理不同任务
+- **成本效益优化**：支持预算约束和成本效益比分析
+- **性能监控**：模型使用情况跟踪和性能分析
+- **可视化仪表板**：模型选择决策过程的可视化展示
 
-Follow these instructions to set up and run the project locally.
+#### 记忆持久化与反馈系统
+- **记忆持久化**：将记忆状态保存到数据库，确保重启后数据不丢失
+- **用户反馈整合**：分析用户反馈并整合到创作过程中
+- **学习优化**：从历史反馈中生成学习要点，持续改进创作质量
 
-### Prerequisites
+## 技术栈
 
--   Python 3.8+ and `pip`
--   Node.js 18+ and `npm` (or `yarn`)
+-   **后端**：Python + FastAPI
+-   **前端**：Next.js (React) + TypeScript
+-   **数据库**：SQLite（开发环境）/ PostgreSQL（生产环境）+ 向量数据库（语义搜索）
+-   **AI引擎**：大语言模型（LLMs），支持多种模型提供商
 
-### Backend Setup
+## 快速开始
 
-1.  **Navigate to the backend directory:**
+按照以下说明在本地设置和运行项目。
+
+### 环境要求
+
+-   Python 3.8+ 和 `pip`
+-   Node.js 18+ 和 `npm`（或 `yarn`）
+
+### 后端设置
+
+1.  **进入后端目录：**
     ```bash
     cd backend
     ```
 
-2.  **Create and activate a virtual environment:**
+2.  **创建并激活虚拟环境：**
     ```bash
-    # For Windows
+    # Windows
     python -m venv venv
     .\venv\Scripts\activate
 
-    # For macOS/Linux
+    # macOS/Linux
     python3 -m venv venv
     source venv/bin/activate
     ```
 
-3.  **Install the required Python packages:**
+3.  **安装Python依赖包：**
     ```bash
     pip install -r requirements.txt
     ```
 
-4.  **Run the backend server:**
-    The API will be available at `http://localhost:8000`.
+4.  **配置环境变量：**
+    ```bash
+    # 复制环境变量模板
+    cp .env.example .env
+    # 编辑.env文件，设置API密钥等配置
+    ```
+
+5.  **运行数据库迁移：**
+    ```bash
+    alembic upgrade head
+    ```
+
+6.  **启动后端服务器：**
     ```bash
     uvicorn app.main:app --reload
     ```
+    API将在 `http://localhost:8000` 可用。
 
-### Frontend Setup
+### 前端设置
 
-1.  **Navigate to the frontend directory (from the root):**
+1.  **进入前端目录：**
     ```bash
     cd frontend
     ```
 
-2.  **Install the required Node.js packages:**
+2.  **安装Node.js依赖包：**
     ```bash
     npm install
     ```
 
-3.  **Run the frontend development server:**
-    The web application will be available at `http://localhost:3000`.
+3.  **启动前端开发服务器：**
     ```bash
     npm run dev
-    ``` 
+    ```
+    Web应用将在 `http://localhost:3000` 可用。
+
+## 核心组件
+
+### 1. 中央记忆管理器 (MemoryManager)
+- 存储和更新世界状态信息
+- 管理角色信息和关系
+- 维护章节摘要和故事进度
+- 提供上下文信息给各个智能体
+- 支持记忆状态持久化
+
+### 2. 智能体协调器 (AgentCoordinator)
+- 协调各个智能体的工作流程
+- 管理从创意构思到内容改进的完整流程
+- 确保信息流动和任务分配的合理性
+- 自动选择合适的智能体处理不同任务
+
+### 3. 质量控制器 (QualityController)
+- 评估章节和整本小说质量
+- 自动改进章节内容
+- 提供具体的改进建议
+- 识别并修复常见问题
+
+### 4. 智能模型选择器 (ModelSelector)
+- 分析任务复杂度和上下文
+- 根据任务特征选择最适合的模型
+- 支持预算约束和成本控制
+- 提供详细的选择理由和推荐
+
+### 5. 用户反馈处理器 (FeedbackProcessor)
+- 分析用户对章节和小说的反馈
+- 从反馈历史中生成学习要点
+- 将反馈整合到创作提示中
+- 持续优化创作质量
+
+## 使用指南
+
+### 创建新小说
+1. 点击"新建小说"按钮
+2. 输入小说标题和故事概念
+3. 系统自动生成故事蓝图和基础结构
+
+### 一键写小说
+1. 点击"一键写小说"按钮
+2. 输入创作参数和要求
+3. 系统自动创建小说并生成多个章节
+
+### 章节管理
+1. 在创作工作台中选择"章节管理"
+2. 可以批量创建章节大纲
+3. 支持批量生成章节内容
+4. 提供多种视图模式（网格、列表、时间线）
+
+### 智能模型选择
+- 系统根据任务复杂度自动选择最适合的模型
+- 支持手动配置模型偏好
+- 提供成本控制和预算约束
+- 可视化模型选择决策过程
+
+## 测试
+
+运行功能测试脚本：
+```bash
+python test_novel_features.py
+```
+
+该脚本将测试：
+- 新建章节功能
+- 自动生成功能
+- 一键写小说功能
+- 任务系统功能
+
+## 配置
+
+### 模型配置
+在 `backend/model_config.json` 中配置不同任务类型使用的模型：
+```json
+{
+  "creative_writing": "anthropic/claude-3-sonnet-20240229",
+  "plot_development": "openai/gpt-4o",
+  "character_development": "anthropic/claude-3-haiku-20240307",
+  "dialogue": "openai/gpt-4o-mini",
+  "world_building": "google/gemini-pro-1.5",
+  "editing": "openai/gpt-4o",
+  "analysis": "anthropic/claude-3-opus-20240229"
+}
+```
+
+### 环境变量
+主要环境变量配置：
+- `OPENROUTER_API_KEY`：OpenRouter API密钥
+- `DATABASE_URL`：数据库连接URL
+- `REDIS_URL`：Redis连接URL（可选）
+
+## 注意事项
+
+1. **API密钥**：确保设置正确的API密钥，推荐使用OpenRouter API访问多种模型
+2. **数据库迁移**：添加新功能后需要运行数据库迁移
+3. **成本控制**：智能模型选择和质量控制可能增加API调用，注意成本控制
+4. **内存使用**：处理长篇小说时注意内存使用，建议定期清理不必要的记忆数据
+
+## 贡献
+
+欢迎提交Issue和Pull Request来改进项目。
+
+## 许可证
+
+本项目采用MIT许可证。
