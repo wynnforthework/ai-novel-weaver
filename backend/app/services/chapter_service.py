@@ -266,14 +266,14 @@ async def create_chapter_outline(db: Session, arc_id: int, config: ChapterCreate
             final_title = chapter_data.get("title", config.title or f"第{len(arc.chapters) + 1}章")
             final_summary = chapter_data.get("summary", config.summary or "章节大纲")
         else:
-            logger.warning(f"流水线创建章节大纲失败，使用传统方法: {result.get('message')}")
-            # 回退到传统方法
-            return _create_chapter_outline_traditional(db, arc, config)
+            error_msg = f"流水线创建章节大纲失败: {result.get('message', 'Unknown error')}"
+            logger.error(error_msg)
+            raise ValueError(error_msg)
             
     except Exception as e:
-        logger.error(f"使用流水线创建章节大纲失败: {e}")
-        # 回退到传统方法
-        return _create_chapter_outline_traditional(db, arc, config)
+        error_msg = f"使用流水线创建章节大纲失败: {str(e)}"
+        logger.error(error_msg)
+        raise ValueError(error_msg)
 
     # 创建只有大纲的章节，正文为空
     new_chapter = ChapterORM(
@@ -289,53 +289,7 @@ async def create_chapter_outline(db: Session, arc_id: int, config: ChapterCreate
     return new_chapter
 
 
-def _create_chapter_outline_traditional(db: Session, arc, config: ChapterCreateConfig) -> Chapter:
-    """传统方法创建章节大纲"""
-    llm_service = LLMService()
-    content_agent = ContentAgent(llm_service)
 
-    context = _get_context_for_new_chapter(db, arc)
-    novel_config = arc.volume.novel.config or {}
-
-    # 只生成章纲，不生成正文
-    raw_response = content_agent.execute_outline_only(
-        summary=config.summary or "Continue the story logically.",
-        context=context,
-        language=novel_config.get("language", "Chinese"),
-        existing_title=config.title
-    )
-
-    print(f"Raw LLM response in create_chapter_outline: {repr(raw_response)}")
-    
-    # 准备fallback数据
-    total_chapters = sum(len(a.chapters) for v in arc.volume.novel.volumes for a in v.arcs)
-    next_chapter_number = total_chapters + 1
-    fallback_title = config.title or f"第{next_chapter_number}章"
-    fallback_summary = config.summary or "AI生成章节大纲时遇到了问题，但故事仍将继续。"
-    
-    fallback_data = {
-        'title': fallback_title,
-        'summary': fallback_summary
-    }
-    
-    # 使用安全的JSON解析
-    generated_data = safe_extract_json_with_fallback(raw_response, fallback_data)
-    
-    final_title = config.title or generated_data.get('title', fallback_title)
-    final_summary = config.summary or generated_data.get('summary', fallback_summary)
-
-    # 创建只有大纲的章节，正文为空
-    new_chapter = ChapterORM(
-        title=final_title,
-        summary=final_summary,
-        content="",  # 正文为空
-        arc_id=arc.id
-    )
-    arc.chapters.append(new_chapter)
-    
-    db.commit()
-    db.refresh(new_chapter)
-    return new_chapter
 
 
 def create_chapter_content(db: Session, chapter_id: int, config: ChapterCreateConfig) -> Optional[ChapterORM]:
