@@ -253,7 +253,7 @@ def create_chapter_outline(db: Session, arc_id: int, config: ChapterCreateConfig
         )
         
         # 使用协调器创建章节大纲
-        result = coordinator.create_chapter_with_coordinator(temp_chapter, auto_create_content=False)
+        result = coordinator.create_chapter_with_coordinator(temp_chapter, arc.volume.novel, auto_create_content=False)
         
         if result.get("status") == "success":
             chapter_data = result.get("chapter", {})

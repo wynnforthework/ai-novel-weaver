@@ -199,7 +199,7 @@ class AgentCoordinator:
             "character_updates": character_updates
         }
     
-    def create_chapter_with_coordinator(self, chapter,novel: Novel, auto_create_content: bool = True) -> Dict:
+    def create_chapter_with_coordinator(self, chapter:Chapter,novel: Novel, auto_create_content: bool = True) -> Dict:
         """
         使用协调器创建章节（包括大纲和内容）
         

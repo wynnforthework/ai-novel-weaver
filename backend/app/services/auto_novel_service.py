@@ -646,7 +646,7 @@ class AutoNovelGenerationService:
                         
                         try:
                             # 使用协调器创建章节
-                            result = coordinator.create_chapter_with_coordinator(chapter, auto_create_content)
+                            result = coordinator.create_chapter_with_coordinator(chapter, novel, auto_create_content)
                             
                             if result.get("status") == "success":
                                 # 更新章节数据
