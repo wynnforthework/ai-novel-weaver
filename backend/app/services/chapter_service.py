@@ -15,7 +15,6 @@ from ..core.memory.semantic import SemanticLayer
 from ..core.memory.memory_manager import MemoryManager
 from ..core.orchestrator.agent_coordinator import AgentCoordinator
 from ..core.quality.quality_controller import QualityController
-from ..services.orchestrator import Orchestrator
 from ..utils.json_utils import safe_extract_json_with_fallback
 
 logger = logging.getLogger(__name__)
