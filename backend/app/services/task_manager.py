@@ -212,7 +212,8 @@ class TaskManager:
         
         # 创建进度回调函数
         def progress_callback(step: int, message: str, stats: Dict = None):
-            progress = min(int((step / 5) * 100), 100)
+            # 更新进度计算逻辑，总共7个步骤
+            progress = min(int((step / 7) * 100), 100)
             self.update_task_status(
                 db, task.task_id, TaskStatus.RUNNING, 
                 progress, message, stats
@@ -280,6 +281,22 @@ class TaskManager:
         # 更新数据库状态
         self.update_task_status(db, task_id, TaskStatus.CANCELLED)
         logger.info(f"Cancelled task {task_id}")
+    
+    def delete_task(self, db: Session, task_id: str):
+        """删除任务"""
+        task = self.get_task(db, task_id)
+        if not task:
+            logger.error(f"Task {task_id} not found")
+            return
+        
+        # 删除相关的任务日志
+        db.query(TaskLog).filter(TaskLog.task_id == task_id).delete()
+        
+        # 删除任务
+        db.delete(task)
+        db.commit()
+        
+        logger.info(f"Deleted task {task_id}")
     
     def cleanup_old_tasks(self, db: Session, days: int = 7):
         """清理旧任务"""

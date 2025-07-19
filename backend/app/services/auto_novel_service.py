@@ -102,6 +102,13 @@ class AutoNovelGenerationService:
             self._update_progress(progress_callback, 6, "正在生成TXT文件...")
             txt_content = await self._generate_txt_export(db, novel)
             
+            # 步骤7: 完成任务
+            self._update_progress(progress_callback, 7, "小说生成完成！", {
+                "total_chapters": self._count_chapters(novel),
+                "novel_title": novel.title,
+                "completion_status": "success"
+            })
+            
             logger.info(f"小说 '{novel.title}' 生成完成")
             
             # 确保TXT内容被正确返回

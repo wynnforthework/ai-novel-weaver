@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 
 // 任务状态枚举
 export enum TaskStatus {
@@ -48,27 +48,29 @@ export default function TaskManager({ novelId, onTaskCompleted }: TaskManagerPro
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // 获取任务列表
-  const fetchTasks = async () => {
+  // 获取任务列表 - 简化版本，避免循环依赖
+  const fetchTasks = useCallback(async () => {
     try {
+      setError(null);
       const params = new URLSearchParams();
       if (novelId) {
         params.append('novel_id', novelId.toString());
       }
       
-      const response = await fetch(`http://localhost:8000/api/v1/tasks?${params}`);
+      const response = await fetch(`http://localhost:8000/api/v1/tasks/?${params}`);
       if (!response.ok) {
         throw new Error('获取任务列表失败');
       }
       
       const data = await response.json();
-      setTasks(data.tasks);
+      setTasks(data.tasks || []);
     } catch (err) {
+      console.error('获取任务列表失败:', err);
       setError(err instanceof Error ? err.message : '未知错误');
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [novelId]);
 
   // 取消任务
   const cancelTask = async (taskId: string) => {
@@ -85,6 +87,28 @@ export default function TaskManager({ novelId, onTaskCompleted }: TaskManagerPro
       fetchTasks();
     } catch (err) {
       setError(err instanceof Error ? err.message : '取消任务失败');
+    }
+  };
+
+  // 删除任务
+  const deleteTask = async (taskId: string) => {
+    if (!confirm('确定要删除这个任务吗？此操作不可恢复。')) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`http://localhost:8000/api/v1/tasks/${taskId}`, {
+        method: 'DELETE'
+      });
+      
+      if (!response.ok) {
+        throw new Error('删除任务失败');
+      }
+      
+      // 刷新任务列表
+      fetchTasks();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '删除任务失败');
     }
   };
 
@@ -142,24 +166,62 @@ export default function TaskManager({ novelId, onTaskCompleted }: TaskManagerPro
     }
   };
 
-  // 定期刷新任务状态
+  // 初始加载和定期刷新任务状态
   useEffect(() => {
-    fetchTasks();
-    
-    const interval = setInterval(() => {
-      fetchTasks();
-    }, 3000); // 每3秒刷新一次
-    
-    return () => clearInterval(interval);
-  }, [novelId]);
+    let interval: NodeJS.Timeout;
+    let isMounted = true;
 
-  // 检查任务完成
-  useEffect(() => {
-    tasks.forEach(task => {
-      if (task.status === TaskStatus.COMPLETED && onTaskCompleted) {
-        onTaskCompleted(task);
+    // 定义内部的获取任务函数，避免外部依赖
+    const loadTasks = async () => {
+      if (!isMounted) return;
+      
+      try {
+        setError(null);
+        const params = new URLSearchParams();
+        if (novelId) {
+          params.append('novel_id', novelId.toString());
+        }
+        
+        const response = await fetch(`http://localhost:8000/api/v1/tasks/?${params}`);
+        if (!response.ok) {
+          throw new Error('获取任务列表失败');
+        }
+        
+        const data = await response.json();
+        setTasks(data.tasks || []);
+      } catch (err) {
+        console.error('获取任务列表失败:', err);
+        setError(err instanceof Error ? err.message : '未知错误');
+      } finally {
+        setIsLoading(false);
       }
-    });
+    };
+
+    // 立即加载一次
+    loadTasks();
+    
+    // 设置定时器 - 简单的定期刷新策略
+    interval = setInterval(() => {
+      if (isMounted) {
+        loadTasks();
+      }
+    }, 5000); // 每5秒刷新一次，减少频率
+    
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, [novelId]); // 只依赖外部props
+
+  // 检查任务完成 - 使用useCallback优化
+  useEffect(() => {
+    if (tasks.length > 0 && onTaskCompleted) {
+      tasks.forEach(task => {
+        if (task.status === TaskStatus.COMPLETED) {
+          onTaskCompleted(task);
+        }
+      });
+    }
   }, [tasks, onTaskCompleted]);
 
   if (isLoading) {
@@ -284,6 +346,15 @@ export default function TaskManager({ novelId, onTaskCompleted }: TaskManagerPro
                     className="text-sm bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700"
                   >
                     取消
+                  </button>
+                )}
+                
+                {(task.status === TaskStatus.COMPLETED || task.status === TaskStatus.FAILED || task.status === TaskStatus.CANCELLED) && (
+                  <button
+                    onClick={() => deleteTask(task.task_id)}
+                    className="text-sm bg-gray-600 text-white px-3 py-1 rounded hover:bg-gray-700"
+                  >
+                    删除
                   </button>
                 )}
               </div>

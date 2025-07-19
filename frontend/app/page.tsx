@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import CreativeWorkbenchApp from './components/CreativeWorkbenchApp';
 import NovelView from './components/NovelView';
@@ -85,7 +85,7 @@ export default function Home() {
     }
   }, [novelId, novels]);
 
-  const fetchNovels = async () => {
+  const fetchNovels = React.useCallback(async () => {
     try {
       setIsLoading(true);
       console.log('Fetching novels...');
@@ -107,7 +107,7 @@ export default function Home() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [selectedNovel]);
 
   const handleNovelUpdate = () => {
     fetchNovels();
@@ -216,14 +216,14 @@ export default function Home() {
             <h1 className="text-3xl font-bold text-gray-800">我的小说</h1>
             <div className="flex space-x-3">
               <button
-                onClick={() => setShowTaskManager(!showTaskManager)}
+                onClick={() => setShowTaskManager(prev => !prev)}
                 className={`px-4 py-2 rounded transition-colors ${
                   showTaskManager 
                     ? 'bg-green-600 text-white hover:bg-green-700' 
                     : 'bg-gray-600 text-white hover:bg-gray-700'
                 }`}
               >
-                📋 任务管理
+                📋 任务管理 {showTaskManager ? '(已开启)' : ''}
               </button>
               <button
                 onClick={() => setShowAutoNovelModal(true)}
@@ -244,12 +244,12 @@ export default function Home() {
           {showTaskManager && (
             <div className="mb-8 bg-white rounded-lg shadow-md p-6">
               <TaskManager 
-                onTaskCompleted={(task) => {
+                onTaskCompleted={React.useCallback((task) => {
                   // 当任务完成时刷新小说列表
                   if (task.task_type === 'auto_novel' && task.result?.novel_id) {
                     fetchNovels();
                   }
-                }}
+                }, [fetchNovels])}
               />
             </div>
           )}

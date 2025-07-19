@@ -196,6 +196,30 @@ async def cancel_task(
     
     return {"message": "任务已取消"}
 
+@router.delete("/{task_id}")
+async def delete_task(
+    task_id: str,
+    db: Session = Depends(get_db)
+):
+    """删除任务"""
+    task = task_manager.get_task(db, task_id)
+    if not task:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="任务不存在"
+        )
+    
+    # 只能删除已完成、失败或已取消的任务
+    if task.status in [TaskStatus.PENDING, TaskStatus.RUNNING]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="不能删除正在运行或等待中的任务，请先取消任务"
+        )
+    
+    task_manager.delete_task(db, task_id)
+    
+    return {"message": "任务已删除"}
+
 @router.post("/auto-novel", response_model=TaskResponse)
 async def create_auto_novel_task(
     request: AutoNovelRequest,
