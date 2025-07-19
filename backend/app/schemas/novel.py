@@ -48,7 +48,7 @@ class VolumeBase(BaseModel):
 class NovelBase(BaseModel):
     title: str
     high_level_concept: str
-    config: NovelConfig = Field(default_factory=NovelConfig)
+    config: Optional[Dict[str, Any]] = None
 
 
 # --- Create Schemas ---

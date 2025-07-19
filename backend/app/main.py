@@ -30,7 +30,16 @@ app = FastAPI(
 # CORS (Cross-Origin Resource Sharing)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],  # Allows the Next.js frontend
+    allow_origins=[
+        "http://localhost:3000",  # Next.js default port
+        "http://localhost:3001",  # Alternative Next.js port
+        "http://localhost:3002",  # Alternative Next.js port
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:3001", 
+        "http://127.0.0.1:3002",
+        "tauri://localhost",      # Tauri app
+        "https://tauri.localhost", # Tauri app HTTPS
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
