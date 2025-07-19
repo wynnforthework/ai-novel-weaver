@@ -810,13 +810,46 @@ class AgentCoordinator:
             'language': language
         })
         
-        quality_analysis = self.analyze_novel_quality(mock_novel)
+        # 步骤4: 整体质量分析（汇总各章节质量并进行全局分析）
+        chapter_quality_scores = []
+        total_quality_passed = 0
+        
+        for chapter_info in chapters:
+            if chapter_info.get("quality_passed", False):
+                total_quality_passed += 1
+            
+            # 从流水线结果中提取质量分数
+            pipeline_result = chapter_info.get("pipeline_result", {})
+            validation_results = pipeline_result.get("validation_results", {})
+            if isinstance(validation_results, dict):
+                avg_score = validation_results.get("average_score", 0.0)
+                chapter_quality_scores.append(avg_score)
+        
+        # 计算整体质量指标
+        overall_chapter_quality = sum(chapter_quality_scores) / len(chapter_quality_scores) if chapter_quality_scores else 0.0
+        quality_pass_rate = total_quality_passed / len(chapters) if chapters else 0.0
+        
+        # 只有在需要更详细的全局分析时才调用 analyze_novel_quality
+        detailed_analysis = None
+        if overall_chapter_quality < 0.8 or quality_pass_rate < 0.8:
+            logger.info("整体质量较低，进行详细的全局质量分析")
+            detailed_analysis = self.analyze_novel_quality(mock_novel)
+        else:
+            logger.info("各章节质量良好，跳过详细的全局分析")
         
         return {
             "initialization": init_result,
             "arc_outline": arc_outline,
             "chapters": chapters,
-            "quality_analysis": quality_analysis
+            "quality_summary": {
+                "overall_chapter_quality": overall_chapter_quality,
+                "quality_pass_rate": quality_pass_rate,
+                "total_chapters": len(chapters),
+                "chapters_passed": total_quality_passed,
+                "individual_scores": chapter_quality_scores
+            },
+            "detailed_analysis": detailed_analysis,
+            "recommendations": self._generate_novel_recommendations(chapters, overall_chapter_quality, quality_pass_rate)
         }
 
 
@@ -1239,3 +1272,57 @@ class AgentCoordinator:
                 "status": "error",
                 "message": str(e)
             }
+    def _generate_novel_recommendations(self, chapters: List[Dict], overall_quality: float, pass_rate: float) -> List[str]:
+        """
+        基于章节质量生成小说改进建议
+        
+        Args:
+            chapters: 章节列表
+            overall_quality: 整体质量分数
+            pass_rate: 质量通过率
+            
+        Returns:
+            改进建议列表
+        """
+        recommendations = []
+        
+        # 基于整体质量给出建议
+        if overall_quality < 0.6:
+            recommendations.append("整体内容质量较低，建议重新审视故事结构和写作风格")
+        elif overall_quality < 0.8:
+            recommendations.append("内容质量中等，建议加强情节连贯性和角色刻画")
+        else:
+            recommendations.append("内容质量良好，可以考虑进一步优化细节")
+        
+        # 基于通过率给出建议
+        if pass_rate < 0.5:
+            recommendations.append("大部分章节未通过质量检查，建议全面重写")
+        elif pass_rate < 0.8:
+            recommendations.append("部分章节需要改进，建议重点修改未通过的章节")
+        else:
+            recommendations.append("大部分章节质量达标，可以进行发布准备")
+        
+        # 分析具体问题
+        failed_chapters = [ch for ch in chapters if not ch.get("quality_passed", False)]
+        if failed_chapters:
+            recommendations.append(f"有 {len(failed_chapters)} 个章节需要重点关注和改进")
+        
+        # 分析常见问题
+        common_issues = []
+        for chapter in chapters:
+            pipeline_result = chapter.get("pipeline_result", {})
+            validation_results = pipeline_result.get("validation_results", {})
+            if isinstance(validation_results, dict):
+                gate_results = validation_results.get("gate_results", {})
+                for gate_name, gate_result in gate_results.items():
+                    if not gate_result.get("passed", False):
+                        common_issues.append(gate_name)
+        
+        # 统计最常见的问题
+        from collections import Counter
+        issue_counts = Counter(common_issues)
+        for issue, count in issue_counts.most_common(3):
+            if count > 1:
+                recommendations.append(f"多个章节在 {issue} 方面存在问题，建议统一改进")
+        
+        return recommendations
