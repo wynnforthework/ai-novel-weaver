@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import CreativeWorkbenchApp from './components/CreativeWorkbenchApp';
 import NovelView from './components/NovelView';
 import TopNavigation from './components/TopNavigation'; // 添加这行导入
 import AutoNovelModal from './components/AutoNovelModal';
 import TaskManager from './components/TaskManager';
+import { PlatformProvider } from './components/platform/PlatformProvider';
 
 // 现有的接口定义保持不变
 interface Novel {
@@ -43,7 +44,7 @@ interface Chapter {
   version: number;
 }
 
-export default function Home() {
+function HomeContent() {
   const searchParams = useSearchParams();
   const [novels, setNovels] = useState<Novel[]>([]);
   const [selectedNovel, setSelectedNovel] = useState<Novel | null>(null);
@@ -210,7 +211,8 @@ export default function Home() {
   // 小说列表视图
   if (view === 'list' || !selectedNovel) {
     return (
-      <div className="min-h-screen bg-gray-50">
+      <PlatformProvider>
+        <div className="min-h-screen bg-gray-50">
         <div className="container mx-auto px-4 py-8">
           <div className="flex items-center justify-between mb-8">
             <h1 className="text-3xl font-bold text-gray-800">我的小说</h1>
@@ -244,7 +246,7 @@ export default function Home() {
           {showTaskManager && (
             <div className="mb-8 bg-white rounded-lg shadow-md p-6">
               <TaskManager 
-                onTaskCompleted={React.useCallback((task) => {
+                onTaskCompleted={React.useCallback((task: any) => {
                   // 当任务完成时刷新小说列表
                   if (task.task_type === 'auto_novel' && task.result?.novel_id) {
                     fetchNovels();
@@ -398,70 +400,92 @@ export default function Home() {
           />
         )}
       </div>
+      </PlatformProvider>
     );
   }
 
   // 创作工作台视图 - 不需要额外导航，因为工作台有自己的导航
   if (view === 'workbench' && selectedNovel) {
     return (
-      <div className="min-h-screen bg-gray-50">
-        {/* 添加顶部导航 */}
-        <TopNavigation
-          currentView="workbench"
-          novelId={selectedNovel.id.toString()}
-          novelTitle={selectedNovel.title}
-        />
-
-        {/* 创作工作台 */}
-        <div style={{ height: 'calc(100vh - 60px)' }}> {/* 减去导航栏高度 */}
-          <CreativeWorkbenchApp
-            key={selectedNovel.id} // 关键：添加key属性强制重新渲染
-            initialNovel={selectedNovel}
+      <PlatformProvider>
+        <div className="min-h-screen bg-gray-50">
+          {/* 添加顶部导航 */}
+          <TopNavigation
+            currentView="workbench"
+            novelId={selectedNovel.id.toString()}
+            novelTitle={selectedNovel.title}
           />
+
+          {/* 创作工作台 */}
+          <div style={{ height: 'calc(100vh - 60px)' }}> {/* 减去导航栏高度 */}
+            <CreativeWorkbenchApp
+              key={selectedNovel.id} // 关键：添加key属性强制重新渲染
+              initialNovel={selectedNovel}
+            />
+          </div>
         </div>
-      </div>
+      </PlatformProvider>
     );
   }
 
   // 传统编辑器视图（保持现有功能）
   if (view === 'editor' && selectedNovel) {
     return (
-      <div className="min-h-screen bg-gray-50">
-        <div className="container mx-auto px-4 py-8">
-          <div className="mb-4">
-            <a
-              href="/?view=list"
-              className="inline-flex items-center text-blue-600 hover:text-blue-800"
-            >
-              ← 返回小说列表
-            </a>
-          </div>
+      <PlatformProvider>
+        <div className="min-h-screen bg-gray-50">
+          <div className="container mx-auto px-4 py-8">
+            <div className="mb-4">
+              <a
+                href="/?view=list"
+                className="inline-flex items-center text-blue-600 hover:text-blue-800"
+              >
+                ← 返回小说列表
+              </a>
+            </div>
 
-          <NovelView
-            key={selectedNovel.id} // 添加key属性
-            novel={selectedNovel}
-            onNovelUpdate={handleNovelUpdate}
-            onSelectChapter={handleSelectChapter}
-            onCreateChapter={handleCreateChapter}
-            isSubmitting={false}
-          />
+            <NovelView
+              key={selectedNovel.id} // 添加key属性
+              novel={selectedNovel}
+              onNovelUpdate={handleNovelUpdate}
+              onSelectChapter={handleSelectChapter}
+              onCreateChapter={handleCreateChapter}
+              isSubmitting={false}
+            />
+          </div>
         </div>
-      </div>
+      </PlatformProvider>
     );
   }
 
   // 默认返回小说列表
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <div className="text-center">
-        <h2 className="text-2xl font-bold text-gray-800 mb-4">选择一个小说开始创作</h2>
-        <a
-          href="/?view=list"
-          className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-        >
-          查看小说列表
-        </a>
+    <PlatformProvider>
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold text-gray-800 mb-4">选择一个小说开始创作</h2>
+          <a
+            href="/?view=list"
+            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+          >
+            查看小说列表
+          </a>
+        </div>
       </div>
-    </div>
+    </PlatformProvider>
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">加载中...</p>
+        </div>
+      </div>
+    }>
+      <HomeContent />
+    </Suspense>
   );
 }

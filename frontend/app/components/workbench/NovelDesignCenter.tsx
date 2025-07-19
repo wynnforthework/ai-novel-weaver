@@ -2,11 +2,34 @@ import React, { useState, useEffect } from 'react';
 import CharacterSystem from './CharacterSystem';
 import PlotPlanning from './PlotPlanning';
 
+interface Volume {
+  id: number;
+  title: string;
+  blueprint: string;
+  arcs: Arc[];
+}
+
+interface Arc {
+  id: number;
+  title: string;
+  summary: string;
+  chapters: Chapter[];
+}
+
+interface Chapter {
+  id: number;
+  title: string;
+  summary: string;
+  content: string;
+  version: number;
+}
+
 interface Novel {
   id: number;
   title: string;
   high_level_concept: string;
   config: any;
+  volumes: Volume[];
 }
 
 interface NovelDesignCenterProps {

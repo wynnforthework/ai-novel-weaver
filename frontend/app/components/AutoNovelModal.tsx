@@ -263,7 +263,9 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
             
             // 2秒后自动跳转到创作台
             setTimeout(() => {
-              window.location.href = `/workbench/${progressData.result.novel_id}`;
+              if (progressData.result?.novel_id) {
+                window.location.href = `/workbench/${progressData.result.novel_id}`;
+              }
             }, 2000);
           } else {
             // 生成失败

@@ -72,7 +72,9 @@ enum CreativeStage {
     NOVEL_DESIGN = 'novel_design',
     CHAPTER_MANAGEMENT = 'chapter_management',
     CONTENT_CREATION = 'content_creation',
-    PREVIEW_READING = 'preview_reading'
+    PREVIEW_READING = 'preview_reading',
+    VISUALIZATION = 'visualization',
+    CHARACTER_PROFILES = 'character_profiles'
 }
 
 export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWorkbenchProps) {
@@ -131,6 +133,16 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
             title: '作品预览',
             icon: '👁️',
             description: '阅读预览与最终检查'
+        },
+        [CreativeStage.VISUALIZATION]: {
+            title: '可视化图表',
+            icon: '📊',
+            description: '数据分析与图表展示'
+        },
+        [CreativeStage.CHARACTER_PROFILES]: {
+            title: '角色资料',
+            icon: '👥',
+            description: '角色设定与关系管理'
         }
     };
 
@@ -473,8 +485,8 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                                             辅助工具
                                         </h4>
                                         <button
-                                            onClick={() => setCurrentStage('visualization' as CreativeStage)}
-                                            className={`w-full text-left p-3 rounded-lg mb-2 transition-colors ${currentStage === 'visualization'
+                                            onClick={() => setCurrentStage(CreativeStage.VISUALIZATION)}
+                                            className={`w-full text-left p-3 rounded-lg mb-2 transition-colors ${currentStage === CreativeStage.VISUALIZATION
                                                     ? 'bg-blue-50 border border-blue-200 text-blue-700'
                                                     : 'hover:bg-gray-50 text-gray-700'
                                                 }`}
@@ -488,8 +500,8 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                                             </div>
                                         </button>
                                         <button
-                                            onClick={() => setCurrentStage('character_profiles' as CreativeStage)}
-                                            className={`w-full text-left p-3 rounded-lg mb-2 transition-colors ${currentStage === 'character_profiles'
+                                            onClick={() => setCurrentStage(CreativeStage.CHARACTER_PROFILES)}
+                                            className={`w-full text-left p-3 rounded-lg mb-2 transition-colors ${currentStage === CreativeStage.CHARACTER_PROFILES
                                                     ? 'bg-blue-50 border border-blue-200 text-blue-700'
                                                     : 'hover:bg-gray-50 text-gray-700'
                                                 }`}
@@ -605,13 +617,13 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                             />
                         )}
 
-                        {currentStage === 'visualization' && (
+                        {currentStage === CreativeStage.VISUALIZATION && (
                             <div className="h-full overflow-y-auto p-6">
-                                <VisualizationView novel={novel} />
+                                <VisualizationView novel={novel} onNovelUpdate={onNovelUpdate} />
                             </div>
                         )}
 
-                        {currentStage === 'character_profiles' && (
+                        {currentStage === CreativeStage.CHARACTER_PROFILES && (
                             <div className="h-full overflow-y-auto p-6">
                                 <div className="max-w-4xl mx-auto">
                                     <h2 className="text-2xl font-bold text-gray-800 mb-6">角色资料管理</h2>
