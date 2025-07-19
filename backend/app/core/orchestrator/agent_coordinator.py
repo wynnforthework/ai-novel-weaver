@@ -1,6 +1,11 @@
-from typing import Dict, List, Any, Optional, Tuple
+from typing import Dict, List, Any, Optional, Tuple, Callable
 import logging
 import json
+import asyncio
+from enum import Enum
+from dataclasses import dataclass
+from datetime import datetime
+
 from ...db.models.novel import Novel, Volume, Arc, Chapter
 from ..memory.memory_manager import MemoryManager
 from ..agents.blueprint import StoryBlueprintAgent
@@ -14,11 +19,120 @@ from ..agents.planning import PlanningEvaluationAgent
 from ..agents.improve import GenericImproveAgent
 from ..agents.config_architect import ConfigArchitectAgent
 from ..agents.config_updater import ConfigUpdaterAgent
+from ..validators.world_consistency import WorldConsistencyValidator
+from ..validators.voice_consistency import VoiceConsistencyValidator
+from ..validators.logic_validator import LogicValidator
+from ..validators.generic_validator import GenericValidator
+from ..agents.timeline import TimelineAgent
+from ..agents.foreshadow import ForeshadowTrackerAgent
+from ..agents.voice import VoiceAgent
+from ..agents.reader_engagement import ReaderEngagementAgent
+from ..agents.style_monitor import StyleMonitorAgent
+from ..agents.simulated_reader import SimulatedReaderAgent
 from ...services.llm_service import LLMService
-from ...services.orchestrator import Orchestrator
 
 logger = logging.getLogger(__name__)
 
+
+class PipelineStage(Enum):
+    """流水线阶段"""
+    BLUEPRINT = "blueprint"
+    ARC_OUTLINE = "arc_outline"
+    CHAPTER_SUMMARY = "chapter_summary"
+    CHAPTER_CONTENT = "chapter_content"
+    VALIDATION = "validation"
+    IMPROVEMENT = "improvement"
+    MEMORY_UPDATE = "memory_update"
+    EVALUATION = "evaluation"
+
+
+@dataclass
+class PipelineStep:
+    """流水线步骤"""
+    stage: PipelineStage
+    agent_name: Optional[str]
+    required_inputs: List[str]
+    outputs: List[str]
+    parallel_allowed: bool = False
+    max_retries: int = 3
+
+
+@dataclass
+class AgentResult:
+    """代理执行结果"""
+    success: bool
+    content: Any
+    feedback: str
+    score: Optional[float] = None
+    metadata: Optional[Dict[str, Any]] = None
+
+
+class QualityGate:
+    """质量闸门"""
+    
+    def __init__(self, name: str, validators: List[str], threshold: float = 0.7):
+        self.name = name
+        self.validators = validators  # 验证器名称列表
+        self.threshold = threshold
+        self.logger = logging.getLogger(f"quality_gate.{name}")
+    
+    async def evaluate(self, content: Any, coordinator: 'AgentCoordinator') -> Dict[str, Any]:
+        """评估内容质量"""
+        results = {}
+        scores = []
+        
+        for validator_name in self.validators:
+            try:
+                validator = getattr(coordinator, validator_name, None)
+                if validator:
+                    # 执行验证器
+                    if hasattr(validator, 'validate'):
+                        result = await validator.validate(content)
+                    else:
+                        # 如果是普通代理，使用execute方法
+                        result = validator.execute(content)
+                    
+                    # 包装结果
+                    if isinstance(result, dict):
+                        agent_result = AgentResult(
+                            success=result.get('success', True),
+                            content=result,
+                            feedback=result.get('feedback', ''),
+                            score=result.get('score', 0.8)
+                        )
+                    else:
+                        agent_result = AgentResult(
+                            success=True,
+                            content=result,
+                            feedback='验证完成',
+                            score=0.8
+                        )
+                    
+                    results[validator_name] = agent_result
+                    if agent_result.score is not None:
+                        scores.append(agent_result.score)
+                        
+            except Exception as e:
+                self.logger.error(f"验证器 {validator_name} 执行失败: {e}")
+                results[validator_name] = AgentResult(
+                    success=False,
+                    content=None,
+                    feedback=f"验证器执行失败: {e}",
+                    score=0.0
+                )
+        
+        # 计算平均分数
+        avg_score = sum(scores) / len(scores) if scores else 0.0
+        passed = avg_score >= self.threshold
+        
+        return {
+            "passed": passed,
+            "average_score": avg_score,
+            "threshold": self.threshold,
+            "validator_results": results,
+            "evaluated_at": datetime.now().isoformat()
+        }
+    
 class AgentCoordinator:
     """
     智能体协调器，负责协调各个智能体的工作，确保信息流动和任务分配的合理性。
@@ -31,18 +145,158 @@ class AgentCoordinator:
         self.novel_id = novel_id
         self.memory_manager = MemoryManager(novel_id)
         
-        # 初始化各个智能体
-        self.blueprint_agent = StoryBlueprintAgent(llm_service)
-        self.arc_agent = ArcOutlineAgent(llm_service)
-        self.summary_agent = SummaryAgent(llm_service)
-        self.content_agent = ContentAgent(llm_service)
-        self.world_state_agent = WorldStateAgent(llm_service)
-        self.character_agent = CharacterAgent(llm_service)
-        self.analysis_agent = NovelAnalysisAgent(llm_service)
-        self.planning_agent = PlanningEvaluationAgent(llm_service)
-        self.improve_agent = GenericImproveAgent(llm_service)
-        self.config_architect = ConfigArchitectAgent(llm_service)
-        self.config_updater = ConfigUpdaterAgent(llm_service)
+        # 流水线状态
+        self.current_stage = None
+        self.execution_history: List[Dict[str, Any]] = []
+        self.pipeline_steps: List[PipelineStep] = []
+        self.quality_gates: Dict[str, QualityGate] = {}
+        
+        # 初始化所有智能体
+        self._initialize_agents()
+        
+        # 设置质量闸门
+        self._setup_quality_gates()
+        
+        # 设置流水线
+        self._setup_pipeline()
+    
+    def _initialize_agents(self):
+        """初始化所有智能体"""
+        # 规划类代理
+        self.blueprint_agent = StoryBlueprintAgent(self.llm_service)
+        self.arc_agent = ArcOutlineAgent(self.llm_service)
+        self.planning_agent = PlanningEvaluationAgent(self.llm_service)
+        
+        # 创作类代理
+        self.summary_agent = SummaryAgent(self.llm_service)
+        self.content_agent = ContentAgent(self.llm_service)
+        self.improve_agent = GenericImproveAgent(self.llm_service)
+        
+        # 校验类代理
+        self.generic_validator = GenericValidator(self.llm_service)
+        self.world_consistency_validator = WorldConsistencyValidator(self.llm_service)
+        self.voice_consistency_validator = VoiceConsistencyValidator(self.llm_service)
+        self.logic_validator = LogicValidator(self.llm_service)
+        
+        # 记忆管理代理
+        self.world_state_agent = WorldStateAgent(self.llm_service)
+        self.character_agent = CharacterAgent(self.llm_service)
+        self.timeline_agent = TimelineAgent(self.llm_service)
+        self.foreshadow_agent = ForeshadowTrackerAgent(self.llm_service)
+        self.voice_agent = VoiceAgent(self.llm_service)
+        
+        # 评估类代理
+        self.reader_engagement_agent = ReaderEngagementAgent(self.llm_service)
+        self.style_monitor_agent = StyleMonitorAgent(self.llm_service)
+        self.simulated_reader_agent = SimulatedReaderAgent(self.llm_service)
+        self.analysis_agent = NovelAnalysisAgent(self.llm_service)
+        
+        # 配置类代理
+        self.config_architect = ConfigArchitectAgent(self.llm_service)
+        self.config_updater = ConfigUpdaterAgent(self.llm_service)
+    
+    def _setup_quality_gates(self):
+        """设置质量闸门"""
+        # 内容质量闸门
+        content_gate = QualityGate(
+            name="content_quality",
+            validators=["generic_validator", "logic_validator"],
+            threshold=0.7
+        )
+        self.quality_gates[content_gate.name] = content_gate
+        
+        # 世界一致性闸门
+        world_gate = QualityGate(
+            name="world_consistency",
+            validators=["world_consistency_validator"],
+            threshold=0.8
+        )
+        self.quality_gates[world_gate.name] = world_gate
+        
+        # 角色声音一致性闸门
+        voice_gate = QualityGate(
+            name="voice_consistency",
+            validators=["voice_consistency_validator"],
+            threshold=0.8
+        )
+        self.quality_gates[voice_gate.name] = voice_gate
+        
+        # 读者参与度闸门
+        engagement_gate = QualityGate(
+            name="reader_engagement",
+            validators=["reader_engagement_agent"],
+            threshold=0.6
+        )
+        self.quality_gates[engagement_gate.name] = engagement_gate
+    
+    def _setup_pipeline(self):
+        """设置流水线步骤"""
+        self.pipeline_steps = [
+            # 1. 生成故事蓝图
+            PipelineStep(
+                stage=PipelineStage.BLUEPRINT,
+                agent_name="blueprint_agent",
+                required_inputs=["concept", "config"],
+                outputs=["blueprint"]
+            ),
+            
+            # 2. 生成弧线大纲
+            PipelineStep(
+                stage=PipelineStage.ARC_OUTLINE,
+                agent_name="arc_agent",
+                required_inputs=["blueprint"],
+                outputs=["arc_outline"]
+            ),
+            
+            # 3. 生成章节摘要
+            PipelineStep(
+                stage=PipelineStage.CHAPTER_SUMMARY,
+                agent_name="summary_agent",
+                required_inputs=["arc_outline", "memory_context"],
+                outputs=["chapter_summary"]
+            ),
+            
+            # 4. 生成章节内容
+            PipelineStep(
+                stage=PipelineStage.CHAPTER_CONTENT,
+                agent_name="content_agent",
+                required_inputs=["chapter_summary", "memory_context"],
+                outputs=["chapter_content"]
+            ),
+            
+            # 5. 内容校验（并行）
+            PipelineStep(
+                stage=PipelineStage.VALIDATION,
+                agent_name=None,  # 由质量闸门处理
+                required_inputs=["chapter_content"],
+                outputs=["validation_results"],
+                parallel_allowed=True
+            ),
+            
+            # 6. 内容改进（如果需要）
+            PipelineStep(
+                stage=PipelineStage.IMPROVEMENT,
+                agent_name="improve_agent",
+                required_inputs=["chapter_content", "validation_results"],
+                outputs=["improved_content"]
+            ),
+            
+            # 7. 记忆更新
+            PipelineStep(
+                stage=PipelineStage.MEMORY_UPDATE,
+                agent_name=None,  # 由多个记忆代理处理
+                required_inputs=["chapter_content"],
+                outputs=["updated_memory"]
+            ),
+            
+            # 8. 最终评估
+            PipelineStep(
+                stage=PipelineStage.EVALUATION,
+                agent_name="reader_engagement_agent",
+                required_inputs=["chapter_content"],
+                outputs=["evaluation_results"]
+            )
+        ]
     
     def initialize_novel(self, concept: str, initial_config: Dict, db=None) -> Dict:
         """
@@ -232,31 +486,65 @@ class AgentCoordinator:
             
             # 步骤3: 生成章节内容（如果需要）
             if auto_create_content and (not chapter.content or len(chapter.content.strip()) < 10):
-                # chapter_content = self.content_agent.execute(
-                #     chapter.summary,
-                #     context_str,
-                #     language="Chinese",
-                #     word_count_min=1000,
-                #     word_count_max=10000,
-                #     existing_title=chapter.title
-                # )
-                orchestrator = Orchestrator(novel, self.llm_service)
-                chapter = orchestrator.generate_new_chapter()
-                if chapter is None:
-                    return {
-                        "status": "error",
-                        "message": "Failed to generate chapter content"
-                    }
-                
+                chapter_content = self.content_agent.execute(
+                    chapter.summary,
+                    context_str,
+                    language="Chinese",
+                    word_count_min=1000,
+                    word_count_max=10000,
+                    existing_title=chapter.title
+                )
+    
+    def create_chapter(self, arc: Arc, language: str, word_count_min: int, word_count_max: int) -> Dict:
+        """
+        创建章节
+        
+        Args:
+            arc: 情节弧线对象
+            language: 语言
+            word_count_min: 最小字数
+            word_count_max: 最大字数
+            
+        Returns:
+            包含章节内容的字典
+        """
+        logger.info(f"Creating chapter for arc: {arc.title}")
+        
+        # 步骤1: 获取用于章节创作的上下文
+        context = self.memory_manager.get_context_for_chapter_creation()
+        context_str = json.dumps(context)
+        
+        # 步骤2: 使用SummaryAgent生成章节大纲
+        chapter_summary = self.summary_agent.execute(self.memory_manager.current_arc_outline, context_str)
+        
+        # 步骤3: 使用ContentAgent创建章节内容
+        chapter_content = self.content_agent.execute(chapter_summary, context_str, language, word_count_min, word_count_max, None)
+        
+        # 解析章节内容
+        from ...utils.json_utils import safe_extract_json_with_fallback
+        
+        fallback_data = {
+            "title": "生成失败",
+            "summary": chapter_summary,
+            "content": "章节内容生成失败，请重试。"
+        }
+        
+        chapter_data = safe_extract_json_with_fallback(chapter_content, fallback_data)
+        
+        # 步骤4: 将章节摘要添加到记忆管理器
+        self.memory_manager.add_chapter_summary(-1, chapter_data.get("title", "未命名章节"), chapter_data.get("summary", chapter_summary))
+        
+        return chapter_data
+    
                 # 尝试解析内容
-                # from ...utils.json_utils import safe_extract_json_with_fallback
+                from ...utils.json_utils import safe_extract_json_with_fallback
                 
-                # if isinstance(chapter_content, str) and chapter_content.startswith('{'):
-                #     fallback_data = {"content": chapter_content}
-                #     content_data = safe_extract_json_with_fallback(chapter_content, fallback_data)
-                #     chapter.content = content_data.get('content', chapter_content)
-                # else:
-                #     chapter.content = chapter_content
+                if isinstance(chapter_content, str) and chapter_content.startswith('{'):
+                    fallback_data = {"content": chapter_content}
+                    content_data = safe_extract_json_with_fallback(chapter_content, fallback_data)
+                    chapter.content = content_data.get('content', chapter_content)
+                else:
+                    chapter.content = chapter_content
             
             # 步骤4: 更新记忆管理器
             self.memory_manager.add_chapter_summary(
@@ -414,7 +702,7 @@ class AgentCoordinator:
         
         return update_result
     
-    def auto_create_novel(self, concept: str, config: Dict, target_chapters: int = 3) -> Dict:
+    async def auto_create_novel(self, concept: str, config: Dict, target_chapters: int = 3) -> Dict:
         """
         自动创建小说（简化版，用于演示）
         
@@ -454,24 +742,64 @@ class AgentCoordinator:
             'title': '第一个情节弧线'
         })
         
+        # 创建模拟Novel对象
+        mock_novel = type('obj', (object,), {
+            'id': 1,
+            'title': '自动生成的小说',
+            'concept': concept,
+            'volumes': [mock_volume],
+            'language': language
+        })
+        
         for i in range(target_chapters):
-            chapter_data = self.create_chapter(mock_arc, language, word_count_min, word_count_max)
-            
-            # 创建模拟Chapter对象用于分析
+            # 创建模拟Chapter对象
             mock_chapter = type('obj', (object,), {
                 'id': i + 1,
-                'title': chapter_data.get("title", f"第{i+1}章"),
-                'content': chapter_data.get("content", ""),
-                'summary': chapter_data.get("summary", "")
+                'title': f"第{i+1}章",
+                'content': "",
+                'summary': ""
             })
             
-            # 分析章节
-            analysis = self.analyze_chapter(mock_chapter)
+            # 使用流水线模式创建章节
+            pipeline_result = await self.create_chapter_with_pipeline(
+                mock_chapter, 
+                mock_novel, 
+                language=language,
+                word_count_min=word_count_min,
+                word_count_max=word_count_max
+            )
             
-            chapters.append({
-                "chapter_data": chapter_data,
-                "analysis": analysis
-            })
+            if pipeline_result["status"] == "success":
+                chapter_data = pipeline_result["chapter"]
+                
+                # 更新模拟章节对象
+                mock_chapter.title = chapter_data.get("title", f"第{i+1}章")
+                mock_chapter.content = chapter_data.get("content", "")
+                mock_chapter.summary = chapter_data.get("summary", "")
+                
+                # 分析章节（如果还没有在流水线中完成）
+                analysis = self.analyze_chapter(mock_chapter)
+                
+                chapters.append({
+                    "chapter_data": chapter_data,
+                    "analysis": analysis,
+                    "pipeline_result": pipeline_result.get("pipeline_result", {}),
+                    "quality_passed": pipeline_result.get("quality_passed", False)
+                })
+            else:
+                # 如果流水线创建失败，记录错误
+                logger.error(f"流水线创建第{i+1}章失败: {pipeline_result.get('message', 'Unknown error')}")
+                chapters.append({
+                    "chapter_data": {
+                        "title": f"第{i+1}章 (创建失败)",
+                        "content": "",
+                        "summary": ""
+                    },
+                    "analysis": {},
+                    "pipeline_result": pipeline_result,
+                    "quality_passed": False,
+                    "error": pipeline_result.get("message", "Unknown error")
+                })
         
         # 步骤4: 分析整体质量
         # 注意：在实际实现中，这里应该使用真实的Novel对象
@@ -490,3 +818,424 @@ class AgentCoordinator:
             "chapters": chapters,
             "quality_analysis": quality_analysis
         }
+
+
+    # ==================== 流水线执行方法 ====================
+    
+    async def execute_pipeline_step(self, step: PipelineStep, inputs: Dict[str, Any]) -> AgentResult:
+        """执行流水线步骤"""
+        logger.info(f"执行流水线步骤: {step.stage.value}")
+        
+        if not step.agent_name:
+            # 特殊步骤处理
+            if step.stage == PipelineStage.VALIDATION:
+                return await self._handle_validation_step(inputs)
+            elif step.stage == PipelineStage.MEMORY_UPDATE:
+                return await self._handle_memory_update_step(inputs)
+            else:
+                return AgentResult(
+                    success=False,
+                    content=None,
+                    feedback=f"未找到Agent: {step.stage.value}"
+                )
+        
+        # 检查必需输入
+        missing_inputs = [inp for inp in step.required_inputs if inp not in inputs]
+        if missing_inputs:
+            return AgentResult(
+                success=False,
+                content=None,
+                feedback=f"缺少必需输入: {missing_inputs}"
+            )
+        
+        # 获取代理
+        agent = getattr(self, step.agent_name, None)
+        if not agent:
+            return AgentResult(
+                success=False,
+                content=None,
+                feedback=f"未找到代理: {step.agent_name}"
+            )
+        
+        # 执行代理
+        try:
+            if step.stage == PipelineStage.BLUEPRINT:
+                result = agent.execute(inputs.get("concept", ""))
+            elif step.stage == PipelineStage.ARC_OUTLINE:
+                result = agent.execute(inputs.get("blueprint", ""), json.dumps(inputs.get("memory_context", {})))
+            elif step.stage == PipelineStage.CHAPTER_SUMMARY:
+                result = agent.execute(inputs.get("arc_outline", ""), json.dumps(inputs.get("memory_context", {})))
+            elif step.stage == PipelineStage.CHAPTER_CONTENT:
+                result = agent.execute(
+                    inputs.get("chapter_summary", ""),
+                    json.dumps(inputs.get("memory_context", {})),
+                    inputs.get("language", "Chinese"),
+                    inputs.get("word_count_min", 1000),
+                    inputs.get("word_count_max", 3000),
+                    inputs.get("existing_title")
+                )
+            elif step.stage == PipelineStage.IMPROVEMENT:
+                result = agent.execute(
+                    inputs.get("chapter_content", ""),
+                    inputs.get("chapter_summary", ""),
+                    inputs.get("feedback", []),
+                    inputs.get("language", "Chinese"),
+                    inputs.get("word_count_min", 1000),
+                    inputs.get("word_count_max", 3000)
+                )
+            elif step.stage == PipelineStage.EVALUATION:
+                result = agent.execute(inputs.get("chapter_content", ""))
+            else:
+                result = agent.execute(inputs)
+            
+            # 记录执行历史
+            self.execution_history.append({
+                "stage": step.stage.value,
+                "agent": step.agent_name,
+                "success": True,
+                "executed_at": datetime.now().isoformat(),
+                "feedback": "执行成功"
+            })
+            
+            return AgentResult(
+                success=True,
+                content=result,
+                feedback="执行成功"
+            )
+            
+        except Exception as e:
+            logger.error(f"执行代理 {step.agent_name} 失败: {e}")
+            
+            # 记录执行历史
+            self.execution_history.append({
+                "stage": step.stage.value,
+                "agent": step.agent_name,
+                "success": False,
+                "executed_at": datetime.now().isoformat(),
+                "feedback": str(e)
+            })
+            
+            return AgentResult(
+                success=False,
+                content=None,
+                feedback=str(e)
+            )
+    
+    async def _handle_validation_step(self, inputs: Dict[str, Any]) -> AgentResult:
+        """处理校验步骤"""
+        content = inputs.get("chapter_content")
+        if not content:
+            return AgentResult(success=False, content=None, feedback="缺少章节内容")
+        
+        # 并行运行所有质量闸门
+        validation_tasks = []
+        for gate_name, gate in self.quality_gates.items():
+            validation_tasks.append(gate.evaluate(content, self))
+        
+        validation_results = await asyncio.gather(*validation_tasks, return_exceptions=True)
+        
+        # 汇总结果
+        all_results = {}
+        overall_passed = True
+        
+        for gate_name, result in zip(self.quality_gates.keys(), validation_results):
+            if isinstance(result, Exception):
+                all_results[gate_name] = {"passed": False, "error": str(result)}
+                overall_passed = False
+            elif isinstance(result, dict):
+                all_results[gate_name] = result
+                if not result.get("passed", False):
+                    overall_passed = False
+            else:
+                all_results[gate_name] = {"passed": False, "error": "Invalid result type"}
+                overall_passed = False
+        
+        return AgentResult(
+            success=True,
+            content={
+                "overall_passed": overall_passed,
+                "gate_results": all_results
+            },
+            feedback="校验完成" if overall_passed else "校验未通过"
+        )
+    
+    async def _handle_memory_update_step(self, inputs: Dict[str, Any]) -> AgentResult:
+        """处理记忆更新步骤"""
+        content = inputs.get("chapter_content")
+        if not content:
+            return AgentResult(success=False, content=None, feedback="缺少章节内容")
+        
+        # 并行更新所有记忆层
+        memory_agents = [
+            "world_state_agent",
+            "character_agent", 
+            "timeline_agent",
+            "foreshadow_agent",
+            "voice_agent"
+        ]
+        
+        update_tasks = []
+        for agent_name in memory_agents:
+            agent = getattr(self, agent_name, None)
+            if agent:
+                try:
+                    # 创建模拟章节对象
+                    mock_chapter = type('obj', (object,), {
+                        'content': content,
+                        'title': inputs.get('title', '未命名章节'),
+                        'summary': inputs.get('chapter_summary', '')
+                    })
+                    
+                    if agent_name == "character_agent":
+                        existing_characters = list(self.memory_manager.characters.keys())
+                        task = asyncio.create_task(asyncio.to_thread(agent.execute, mock_chapter, existing_characters))
+                    else:
+                        task = asyncio.create_task(asyncio.to_thread(agent.execute, mock_chapter))
+                    
+                    update_tasks.append((agent_name, task))
+                except Exception as e:
+                    logger.error(f"创建记忆更新任务失败 {agent_name}: {e}")
+        
+        # 等待所有任务完成
+        all_results = {}
+        overall_success = True
+        
+        for agent_name, task in update_tasks:
+            try:
+                result = await task
+                all_results[agent_name] = {
+                    "success": True,
+                    "result": result,
+                    "feedback": "更新成功"
+                }
+                
+                # 更新记忆管理器
+                if agent_name == "world_state_agent":
+                    self.memory_manager.update_world_state(result)
+                elif agent_name == "character_agent":
+                    self.memory_manager.update_character_info(result)
+                    
+            except Exception as e:
+                logger.error(f"记忆更新失败 {agent_name}: {e}")
+                all_results[agent_name] = {
+                    "success": False,
+                    "error": str(e),
+                    "feedback": f"更新失败: {e}"
+                }
+                overall_success = False
+        
+        return AgentResult(
+            success=overall_success,
+            content=all_results,
+            feedback="记忆更新完成" if overall_success else "记忆更新部分失败"
+        )
+    
+    async def run_quality_gate(self, gate_name: str, content: Any) -> Dict[str, Any]:
+        """运行质量闸门"""
+        if gate_name not in self.quality_gates:
+            raise ValueError(f"未找到质量闸门: {gate_name}")
+        
+        gate = self.quality_gates[gate_name]
+        return await gate.evaluate(content, self)
+    
+    async def execute_full_pipeline(self, inputs: Dict[str, Any]) -> AgentResult:
+        """执行完整的流水线"""
+        pipeline_data = inputs.copy()
+        
+        for step in self.pipeline_steps:
+            self.current_stage = step.stage
+            result = await self.execute_pipeline_step(step, pipeline_data)
+            
+            if not result.success:
+                self.current_stage = None
+                return result
+            
+            # 将结果添加到流水线数据中
+            for output in step.outputs:
+                if output in ["blueprint", "arc_outline", "chapter_summary", "chapter_content", 
+                             "validation_results", "improved_content", "updated_memory", "evaluation_results"]:
+                    pipeline_data[output] = result.content
+        
+        self.current_stage = None
+        return AgentResult(
+            success=True,
+            content=pipeline_data,
+            feedback="完整流水线执行成功"
+        )
+    
+    async def generate_chapter_with_quality_loop(self, inputs: Dict[str, Any], max_iterations: int = 3) -> AgentResult:
+        """生成章节的完整质量闭环"""
+        current_iteration = 0
+        
+        while current_iteration < max_iterations:
+            logger.info(f"开始第 {current_iteration + 1} 次质量闭环")
+            
+            # 执行完整的流水线
+            pipeline_result = await self.execute_full_pipeline(inputs)
+            
+            if pipeline_result.success:
+                validation_results = pipeline_result.content.get("validation_results", {})
+                
+                # 检查是否通过所有质量闸门
+                if isinstance(validation_results, dict) and validation_results.get("overall_passed", False):
+                    logger.info("章节生成成功通过所有质量闸门")
+                    return pipeline_result
+                else:
+                    logger.info("质量闸门未通过，开始改进")
+                    # 为下一次迭代准备反馈
+                    if isinstance(validation_results, dict):
+                        feedback = []
+                        gate_results = validation_results.get("gate_results", {})
+                        for gate_name, gate_result in gate_results.items():
+                            if not gate_result.get("passed", False):
+                                feedback.append(f"{gate_name}: {gate_result.get('feedback', '质量不达标')}")
+                        inputs["feedback"] = feedback
+                    
+                    current_iteration += 1
+            else:
+                logger.error(f"流水线执行失败: {pipeline_result.feedback}")
+                return pipeline_result
+        
+        # 达到最大迭代次数
+        logger.warning("达到最大迭代次数，返回最后一次结果")
+        return pipeline_result
+    
+    def get_pipeline_status(self) -> Dict[str, Any]:
+        """获取流水线状态"""
+        # 计算进度
+        total_stages = len(self.pipeline_steps)
+        completed_stages = len([h for h in self.execution_history if h.get("success")])
+        progress = completed_stages / total_stages if total_stages > 0 else 0.0
+        
+        # 获取已完成和剩余的阶段
+        completed_stage_names = [h.get("stage") for h in self.execution_history if h.get("success")]
+        all_stage_names = [step.stage.value for step in self.pipeline_steps]
+        remaining_stages = [stage for stage in all_stage_names if stage not in completed_stage_names]
+        
+        # 确定当前状态
+        current_status = "idle"
+        if self.current_stage:
+            current_status = "running"
+        elif len(self.execution_history) > 0:
+            last_execution = self.execution_history[-1]
+            if last_execution.get("success"):
+                current_status = "completed" if progress >= 1.0 else "idle"
+            else:
+                current_status = "failed"
+        
+        return {
+            "novel_id": self.novel_id,
+            "status": current_status,
+            "current_stage": self.current_stage.value if self.current_stage else None,
+            "progress": progress,
+            "stages_completed": completed_stage_names,
+            "stages_remaining": remaining_stages,
+            "error_message": None,
+            "execution_history": self.execution_history[-10:],  # 最近10条记录
+            "started_at": self.execution_history[0].get("executed_at") if self.execution_history else None,
+            "registered_agents": [
+                "blueprint_agent", "arc_agent", "summary_agent", "content_agent",
+                "world_state_agent", "character_agent", "timeline_agent", "foreshadow_agent", "voice_agent",
+                "reader_engagement_agent", "style_monitor_agent", "simulated_reader_agent", "analysis_agent",
+                "improve_agent", "config_architect", "config_updater"
+            ],
+            "quality_gates": list(self.quality_gates.keys()),
+            "pipeline_steps": [step.stage.value for step in self.pipeline_steps]
+        }
+    
+    # ==================== 新的流水线接口方法 ====================
+    
+    async def create_chapter_with_pipeline(self, chapter: Chapter, novel: Novel, 
+                                         language: str = "Chinese", 
+                                         word_count_min: int = 1000, 
+                                         word_count_max: int = 3000) -> Dict:
+        """
+        使用流水线模式创建章节
+        
+        Args:
+            chapter: 章节对象
+            novel: 小说对象
+            language: 语言
+            word_count_min: 最小字数
+            word_count_max: 最大字数
+            
+        Returns:
+            创建结果
+        """
+        logger.info(f"使用流水线模式创建章节: {chapter.title}")
+        
+        try:
+            # 准备输入数据
+            inputs = {
+                "concept": novel.concept or "继续故事发展",
+                "config": {
+                    "language": language,
+                    "word_count_min": word_count_min,
+                    "word_count_max": word_count_max
+                },
+                "memory_context": self.memory_manager.get_context_for_chapter_creation(),
+                "language": language,
+                "word_count_min": word_count_min,
+                "word_count_max": word_count_max,
+                "existing_title": chapter.title
+            }
+            
+            # 如果已有弧线大纲，跳过前面的步骤
+            if self.memory_manager.current_arc_outline:
+                inputs["arc_outline"] = self.memory_manager.current_arc_outline
+            
+            # 执行质量闭环
+            result = await self.generate_chapter_with_quality_loop(inputs)
+            
+            if result.success:
+                # 更新章节对象
+                content_data = result.content
+                
+                if "chapter_content" in content_data:
+                    chapter_content = content_data["chapter_content"]
+                    
+                    # 解析章节内容
+                    from ...utils.json_utils import safe_extract_json_with_fallback
+                    
+                    if isinstance(chapter_content, str) and chapter_content.startswith('{'):
+                        fallback_data = {"content": chapter_content}
+                        parsed_content = safe_extract_json_with_fallback(chapter_content, fallback_data)
+                        chapter.content = parsed_content.get('content', chapter_content)
+                        if 'title' in parsed_content and not chapter.title:
+                            chapter.title = parsed_content['title']
+                    else:
+                        chapter.content = chapter_content
+                
+                if "chapter_summary" in content_data:
+                    chapter.summary = content_data["chapter_summary"]
+                
+                # 更新记忆管理器
+                self.memory_manager.add_chapter_summary(
+                    chapter.id, 
+                    chapter.title, 
+                    chapter.summary
+                )
+                
+                return {
+                    "status": "success",
+                    "chapter": {
+                        "title": chapter.title,
+                        "summary": chapter.summary,
+                        "content": chapter.content
+                    },
+                    "pipeline_result": content_data,
+                    "quality_passed": content_data.get("validation_results", {}).get("overall_passed", False)
+                }
+            else:
+                return {
+                    "status": "error",
+                    "message": result.feedback,
+                    "pipeline_result": result.content
+                }
+                
+        except Exception as e:
+            logger.error(f"流水线创建章节失败: {e}")
+            return {
+                "status": "error",
+                "message": str(e)
+            }

@@ -7,7 +7,10 @@ class ValidationResult(BaseModel):
     A standard data structure for returning the result of a validation check.
     """
     passed: bool
-    reason: str
+    reason: str = ""
+    score: float = 0.0
+    feedback: str = ""
+    details: dict = {}
 
 class BaseValidator(ABC):
     """

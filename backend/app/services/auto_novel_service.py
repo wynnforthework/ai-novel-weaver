@@ -20,7 +20,7 @@ from ..crud.novel import create_novel
 from ..schemas.novel import NovelCreate, ChapterCreateConfig
 from ..core.agents.config_architect import ConfigArchitectAgent
 from ..utils.json_utils import extract_json_from_string
-from ..services.orchestrator import Orchestrator
+# from ..services.orchestrator import Orchestrator
 
 logger = logging.getLogger(__name__)
 
@@ -646,8 +646,9 @@ class AutoNovelGenerationService:
                         
                         try:
                             # 使用协调器创建章节
-                            result = coordinator.create_chapter_with_coordinator(chapter, novel, auto_create_content)
-                            
+                            # result = coordinator.create_chapter_with_coordinator(chapter, novel, auto_create_content)
+                            result = await coordinator.create_chapter_with_pipeline(chapter, novel)
+
                             if result.get("status") == "success":
                                 # 更新章节数据
                                 updated_chapter = result.get("chapter")
