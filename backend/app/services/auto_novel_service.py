@@ -645,8 +645,14 @@ class AutoNovelGenerationService:
                         self._update_progress(progress_callback, 5, progress_msg)
                         
                         try:
-                            # 使用协调器创建章节
-                            result = coordinator.create_chapter_with_coordinator(chapter, novel, auto_create_content)
+                            # 使用流水线模式创建章节
+                            result = await coordinator.create_chapter_with_pipeline(
+                                chapter, 
+                                novel,
+                                language=novel.config.get("language", "Chinese") if novel.config else "Chinese",
+                                word_count_min=novel.config.get("word_count_min", 1000) if novel.config else 1000,
+                                word_count_max=novel.config.get("word_count_max", 3000) if novel.config else 3000
+                            )
 
                             if result.get("status") == "success":
                                 # 更新章节数据
