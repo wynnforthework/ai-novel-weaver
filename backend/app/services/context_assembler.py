@@ -54,3 +54,10 @@ class ContextAssembler:
                     # other metadata can be added here
                 })
         return snippets 
+
+    def update(self, chapter_content: str) -> None:
+        """
+        Updates the context assembler with new information from a completed chapter.
+        """
+        for layer in self.memory_layers:
+            layer.update(chapter_content)

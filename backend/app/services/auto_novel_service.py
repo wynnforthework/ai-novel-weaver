@@ -9,16 +9,18 @@ import asyncio
 from datetime import datetime
 import time
 
+from ..core.orchestrator.agent_coordinator import AgentCoordinator
 from sqlalchemy.orm import Session
 from ..db.models.novel import Novel
 from ..services.llm_service import LLMService, TaskType
 from ..services.novel_structure_service import NovelStructureService
 from ..services.chapter_service import create_chapter_outline, create_chapter_content
-from ..services.novel_service import kickstart_novel
+# from ..services.novel_service import kickstart_novel
 from ..crud.novel import create_novel
 from ..schemas.novel import NovelCreate, ChapterCreateConfig
 from ..core.agents.config_architect import ConfigArchitectAgent
 from ..utils.json_utils import extract_json_from_string
+from ..services.orchestrator import Orchestrator
 
 logger = logging.getLogger(__name__)
 
@@ -294,7 +296,9 @@ class AutoNovelGenerationService:
         novel = create_novel(db, novel_data)
         
         # 启动小说（生成初始卷和情节段）
-        updated_novel = kickstart_novel(db, novel)
+        # updated_novel = kickstart_novel(db, novel)
+        orchestrator = Orchestrator(novel, self.llm_service)
+        updated_novel = orchestrator.kickstart_novel()
         
         db.commit()
         db.refresh(updated_novel)
@@ -610,7 +614,7 @@ class AutoNovelGenerationService:
         self, 
         db: Session, 
         novel: Novel, 
-        coordinator,
+        coordinator : AgentCoordinator,
         target_chapters: int,
         auto_create_content: bool,
         progress_callback: Optional[Callable] = None

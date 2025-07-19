@@ -15,6 +15,7 @@ from ..agents.improve import GenericImproveAgent
 from ..agents.config_architect import ConfigArchitectAgent
 from ..agents.config_updater import ConfigUpdaterAgent
 from ...services.llm_service import LLMService
+from ...services.orchestrator import Orchestrator
 
 logger = logging.getLogger(__name__)
 
@@ -198,7 +199,7 @@ class AgentCoordinator:
             "character_updates": character_updates
         }
     
-    def create_chapter_with_coordinator(self, chapter, auto_create_content: bool = True) -> Dict:
+    def create_chapter_with_coordinator(self, chapter,novel: Novel, auto_create_content: bool = True) -> Dict:
         """
         使用协调器创建章节（包括大纲和内容）
         
@@ -231,24 +232,31 @@ class AgentCoordinator:
             
             # 步骤3: 生成章节内容（如果需要）
             if auto_create_content and (not chapter.content or len(chapter.content.strip()) < 10):
-                chapter_content = self.content_agent.execute(
-                    chapter.summary,
-                    context_str,
-                    language="Chinese",
-                    word_count_min=1000,
-                    word_count_max=10000,
-                    existing_title=chapter.title
-                )
+                # chapter_content = self.content_agent.execute(
+                #     chapter.summary,
+                #     context_str,
+                #     language="Chinese",
+                #     word_count_min=1000,
+                #     word_count_max=10000,
+                #     existing_title=chapter.title
+                # )
+                orchestrator = Orchestrator(novel, self.llm_service)
+                chapter = orchestrator.generate_new_chapter()
+                if chapter is None:
+                    return {
+                        "status": "error",
+                        "message": "Failed to generate chapter content"
+                    }
                 
                 # 尝试解析内容
-                from ...utils.json_utils import safe_extract_json_with_fallback
+                # from ...utils.json_utils import safe_extract_json_with_fallback
                 
-                if isinstance(chapter_content, str) and chapter_content.startswith('{'):
-                    fallback_data = {"content": chapter_content}
-                    content_data = safe_extract_json_with_fallback(chapter_content, fallback_data)
-                    chapter.content = content_data.get('content', chapter_content)
-                else:
-                    chapter.content = chapter_content
+                # if isinstance(chapter_content, str) and chapter_content.startswith('{'):
+                #     fallback_data = {"content": chapter_content}
+                #     content_data = safe_extract_json_with_fallback(chapter_content, fallback_data)
+                #     chapter.content = content_data.get('content', chapter_content)
+                # else:
+                #     chapter.content = chapter_content
             
             # 步骤4: 更新记忆管理器
             self.memory_manager.add_chapter_summary(

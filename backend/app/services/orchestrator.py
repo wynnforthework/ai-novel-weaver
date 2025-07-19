@@ -319,7 +319,7 @@ class Orchestrator:
         return self.novel
 
 
-    def generate_new_chapter_for_arc(self, arc: ArcORM, config_override: Optional[ChapterCreateConfig] = None) -> ChapterORM | None:
+    def generate_new_chapter_for_arc(self, arc: ArcORM, config_override: Optional[ChapterCreateConfig] = None) -> ChapterORM:
         """
         Generates a new chapter for a given arc, applying an optional configuration override.
         """
@@ -384,6 +384,8 @@ class Orchestrator:
         # 5. Run the draft through the quality loop
         final_chapter = self._run_quality_loop(chapter_draft)
 
+        self.context_assembler.update(final_chapter.content)
+
         # 6. Add the finalized chapter to the arc
         arc.chapters.append(final_chapter)
         print(f"  - Chapter '{final_chapter.title}' finalized and added to arc '{arc.title}'.")
@@ -391,17 +393,17 @@ class Orchestrator:
         return final_chapter
 
 
-    def generate_new_chapter(self):
+    def generate_new_chapter(self) -> ChapterORM | None:
         """
         Finds the last arc in the novel and generates a new chapter for it.
         This is a high-level convenience method.
         """
         if not self.novel.volumes or not self.novel.volumes[-1].arcs:
             print("No arcs available to add a chapter to. Please generate a volume and arc first.")
-            return
+            return None
 
         last_arc = self.novel.volumes[-1].arcs[-1]
-        self.generate_new_chapter_for_arc(last_arc)
+        return self.generate_new_chapter_for_arc(last_arc)
 
 # The following code was related to a previous implementation and is no longer used.
 # It is commented out to resolve linting errors and can be safely removed.

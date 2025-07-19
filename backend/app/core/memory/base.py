@@ -24,7 +24,7 @@ class MemoryLayer(ABC):
         pass
 
     @abstractmethod
-    def update(self, chapter_content: str, metadata: Dict[str, Any]) -> None:
+    def update(self, chapter_content: str) -> None:
         """
         Updates the memory layer with new information from a completed chapter.
         """
