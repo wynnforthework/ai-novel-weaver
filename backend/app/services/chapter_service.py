@@ -230,16 +230,16 @@ def regenerate_chapter_content(db: Session, chapter_id: int, config: ChapterRege
     db.refresh(chapter)
     return chapter
 
-def create_chapter_outline(db: Session, arc_id: int, config: ChapterCreateConfig) -> Chapter:
+async def create_chapter_outline(db: Session, arc_id: int, config: ChapterCreateConfig) -> Chapter:
     """
-    创建章节大纲（只有标题和摘要，没有正文）- 使用智能体协调器
+    创建章节大纲（只有标题和摘要，没有正文）- 使用智能体协调器流水线
     """
     arc = arc_crud.get_arc(db, arc_id)
     if not arc:
         raise ValueError(f"Arc with id {arc_id} not found.")
 
     try:
-        # 尝试使用智能体协调器
+        # 使用智能体协调器流水线
         llm_service = LLMService()
         from ..core.orchestrator.agent_coordinator import AgentCoordinator
         coordinator = AgentCoordinator(llm_service, arc.volume.novel.id)
@@ -252,21 +252,26 @@ def create_chapter_outline(db: Session, arc_id: int, config: ChapterCreateConfig
             arc_id=arc_id
         )
         
-        # 使用协调器创建章节大纲
-        # result = coordinator.create_chapter_with_coordinator(temp_chapter, arc.volume.novel, auto_create_content=False)
-        result = await coordinator.create_chapter_with_pipeline(temp_chapter, arc.volume.novel)
+        # 使用流水线模式创建章节（只生成大纲，不生成内容）
+        result = await coordinator.create_chapter_with_pipeline(
+            temp_chapter, 
+            arc.volume.novel,
+            language=arc.volume.novel.config.get("language", "Chinese") if arc.volume.novel.config else "Chinese",
+            word_count_min=0,  # 设置为0表示只生成大纲
+            word_count_max=0
+        )
 
         if result.get("status") == "success":
             chapter_data = result.get("chapter", {})
             final_title = chapter_data.get("title", config.title or f"第{len(arc.chapters) + 1}章")
             final_summary = chapter_data.get("summary", config.summary or "章节大纲")
         else:
-            logger.warning(f"协调器创建章节大纲失败，使用传统方法: {result.get('message')}")
+            logger.warning(f"流水线创建章节大纲失败，使用传统方法: {result.get('message')}")
             # 回退到传统方法
             return _create_chapter_outline_traditional(db, arc, config)
             
     except Exception as e:
-        logger.error(f"使用协调器创建章节大纲失败: {e}")
+        logger.error(f"使用流水线创建章节大纲失败: {e}")
         # 回退到传统方法
         return _create_chapter_outline_traditional(db, arc, config)
 
@@ -374,9 +379,9 @@ def create_chapter_content(db: Session, chapter_id: int, config: ChapterCreateCo
     db.refresh(chapter)
     return chapter 
 
-def create_chapter_with_coordinator(db: Session, arc_id: int, config: ChapterCreateConfig) -> Dict[str, Any]:
+async def create_chapter_with_coordinator(db: Session, arc_id: int, config: ChapterCreateConfig) -> Dict[str, Any]:
     """
-    使用智能体协调器创建章节，包括质量控制和自动改进
+    使用智能体协调器流水线创建章节，包括完整的质量控制和自动改进
     """
     arc = arc_crud.get_arc(db, arc_id)
     if not arc:
@@ -385,10 +390,80 @@ def create_chapter_with_coordinator(db: Session, arc_id: int, config: ChapterCre
     novel = arc.volume.novel
     novel_config = novel.config or {}
     
-    # 初始化智能体协调器和质量控制器
+    # 初始化智能体协调器
     llm_service = LLMService()
     coordinator = AgentCoordinator(llm_service, novel.id)
-    quality_controller = QualityController(llm_service)
+    
+    # 获取语言和字数设置
+    language = novel_config.get("language", "Chinese")
+    word_count_min = config.word_count_min or novel_config.get("word_count_min", 1000)
+    word_count_max = config.word_count_max or novel_config.get("word_count_max", 10000)
+    
+    # 创建临时章节对象用于流水线
+    temp_chapter = ChapterORM(
+        title=config.title or "",
+        summary=config.summary or "",
+        content="",
+        arc_id=arc_id
+    )
+    
+    try:
+        # 步骤1: 使用流水线模式创建章节（包含完整的质量控制）
+        logger.info(f"Creating chapter for arc: {arc.title} using pipeline")
+        pipeline_result = await coordinator.create_chapter_with_pipeline(
+            temp_chapter, 
+            novel,
+            language=language,
+            word_count_min=word_count_min,
+            word_count_max=word_count_max
+        )
+        
+        if pipeline_result.get("status") != "success":
+            raise ValueError(f"Pipeline creation failed: {pipeline_result.get('message', 'Unknown error')}")
+        
+        # 步骤2: 从流水线结果中提取章节数据
+        chapter_data = pipeline_result.get("chapter", {})
+        final_title = config.title or chapter_data.get("title", f"第 {len(arc.chapters) + 1} 章")
+        final_summary = config.summary or chapter_data.get("summary", "AI generated summary.")
+        final_content = chapter_data.get("content", "Error: AI did not return content.")
+        
+        # 步骤3: 创建章节ORM对象
+        new_chapter = ChapterORM(
+            title=final_title,
+            summary=final_summary,
+            content=final_content,
+            arc_id=arc_id
+        )
+        arc.chapters.append(new_chapter)
+        
+        db.commit()
+        db.refresh(new_chapter)
+        
+        # 步骤4: 分析章节（如果流水线中还没有完成）
+        analysis_result = coordinator.analyze_chapter(new_chapter)
+        
+        return {
+            "chapter": new_chapter,
+            "analysis": analysis_result,
+            "pipeline_result": pipeline_result.get("pipeline_result", {}),
+            "quality_passed": pipeline_result.get("quality_passed", False),
+            "quality_assessment": {
+                "pipeline_quality": pipeline_result.get("quality_passed", False),
+                "validation_results": pipeline_result.get("pipeline_result", {}).get("validation_results", {}),
+                "overall_score": pipeline_result.get("pipeline_result", {}).get("validation_results", {}).get("average_score", 0.0)
+            }
+        }
+        
+    except Exception as e:
+        logger.error(f"Pipeline chapter creation failed: {e}")
+        # 回退到传统方法
+        logger.info("Falling back to traditional chapter creation method")
+        return await _create_chapter_traditional_fallback(db, arc, config, coordinator)
+
+
+async def _create_chapter_traditional_fallback(db: Session, arc: ArcORM, config: ChapterCreateConfig, coordinator: AgentCoordinator) -> Dict[str, Any]:
+    """传统方法创建章节的回退方案"""
+    novel_config = arc.volume.novel.config or {}
     
     # 创建模拟Arc对象用于协调器
     mock_arc = type('obj', (object,), {
@@ -401,11 +476,10 @@ def create_chapter_with_coordinator(db: Session, arc_id: int, config: ChapterCre
     word_count_min = config.word_count_min or novel_config.get("word_count_min", 1000)
     word_count_max = config.word_count_max or novel_config.get("word_count_max", 10000)
     
-    # 步骤1: 使用协调器创建章节
-    logger.info(f"Creating chapter for arc: {arc.title} using coordinator")
+    # 使用传统的 create_chapter 方法
     chapter_data = coordinator.create_chapter(mock_arc, language, word_count_min, word_count_max)
     
-    # 步骤2: 创建章节ORM对象
+    # 创建章节ORM对象
     final_title = config.title or chapter_data.get("title", f"第 {len(arc.chapters) + 1} 章")
     final_summary = config.summary or chapter_data.get("summary", "AI generated summary.")
     final_content = chapter_data.get("content", "Error: AI did not return content.")
@@ -414,46 +488,30 @@ def create_chapter_with_coordinator(db: Session, arc_id: int, config: ChapterCre
         title=final_title,
         summary=final_summary,
         content=final_content,
-        arc_id=arc_id
+        arc_id=arc.id
     )
     arc.chapters.append(new_chapter)
     
     db.commit()
     db.refresh(new_chapter)
     
-    # 步骤3: 分析章节，提取世界状态和角色信息
+    # 分析章节
     analysis_result = coordinator.analyze_chapter(new_chapter)
-    
-    # 步骤4: 质量评估和自动改进
-    context = _get_context_for_new_chapter(db, arc)
-    context_dict = {"context": context}
-    
-    quality_result = quality_controller.evaluate_chapter(new_chapter, context_dict)
-    
-    # 如果质量评估结果低于阈值，自动改进
-    if quality_result.get("needs_improvement", False):
-        logger.info(f"Chapter quality needs improvement, auto-improving...")
-        improvement_result = quality_controller.auto_improve_chapter(
-            new_chapter, 
-            context_dict, 
-            language, 
-            word_count_min, 
-            word_count_max
-        )
-        
-        if improvement_result.get("improved", False):
-            # 更新章节内容
-            new_chapter.content = improvement_result["content"]
-            db.commit()
-            db.refresh(new_chapter)
     
     return {
         "chapter": new_chapter,
         "analysis": analysis_result,
-        "quality_assessment": quality_result
+        "pipeline_result": {},
+        "quality_passed": False,  # 传统方法没有质量检查
+        "quality_assessment": {
+            "pipeline_quality": False,
+            "validation_results": {},
+            "overall_score": 0.0,
+            "fallback_used": True
+        }
     }
 
-def auto_create_novel_section(db: Session, novel_id: int, concept: str, chapter_count: int = 3) -> Dict[str, Any]:
+async def auto_create_novel_section(db: Session, novel_id: int, concept: str, chapter_count: int = 3) -> Dict[str, Any]:
     """
     自动创建小说的一个部分，包括情节弧线和多个章节
     """
@@ -509,7 +567,7 @@ def auto_create_novel_section(db: Session, novel_id: int, concept: str, chapter_
         # 为新情节弧线创建章节
         for i in range(chapter_count):
             chapter_config = ChapterCreateConfig()
-            chapter_result = create_chapter_with_coordinator(db, new_arc.id, chapter_config)
+            chapter_result = await create_chapter_with_coordinator(db, new_arc.id, chapter_config)
             results["chapters"].append(chapter_result["chapter"])
     
     elif decision == "GENERATE_NEW_ARC":
@@ -540,7 +598,7 @@ def auto_create_novel_section(db: Session, novel_id: int, concept: str, chapter_
         # 为新情节弧线创建章节
         for i in range(chapter_count):
             chapter_config = ChapterCreateConfig()
-            chapter_result = create_chapter_with_coordinator(db, new_arc.id, chapter_config)
+            chapter_result = await create_chapter_with_coordinator(db, new_arc.id, chapter_config)
             results["chapters"].append(chapter_result["chapter"])
     
     else:  # GENERATE_CHAPTER
@@ -556,7 +614,7 @@ def auto_create_novel_section(db: Session, novel_id: int, concept: str, chapter_
         # 为当前情节弧线创建新章节
         for i in range(chapter_count):
             chapter_config = ChapterCreateConfig()
-            chapter_result = create_chapter_with_coordinator(db, current_arc.id, chapter_config)
+            chapter_result = await create_chapter_with_coordinator(db, current_arc.id, chapter_config)
             results["chapters"].append(chapter_result["chapter"])
     
     return results

@@ -495,49 +495,7 @@ class AgentCoordinator:
                     existing_title=chapter.title
                 )
     
-    def create_chapter(self, arc: Arc, language: str, word_count_min: int, word_count_max: int) -> Dict:
-        """
-        创建章节
-        
-        Args:
-            arc: 情节弧线对象
-            language: 语言
-            word_count_min: 最小字数
-            word_count_max: 最大字数
-            
-        Returns:
-            包含章节内容的字典
-        """
-        logger.info(f"Creating chapter for arc: {arc.title}")
-        
-        # 步骤1: 获取用于章节创作的上下文
-        context = self.memory_manager.get_context_for_chapter_creation()
-        context_str = json.dumps(context)
-        
-        # 步骤2: 使用SummaryAgent生成章节大纲
-        chapter_summary = self.summary_agent.execute(self.memory_manager.current_arc_outline, context_str)
-        
-        # 步骤3: 使用ContentAgent创建章节内容
-        chapter_content = self.content_agent.execute(chapter_summary, context_str, language, word_count_min, word_count_max, None)
-        
-        # 解析章节内容
-        from ...utils.json_utils import safe_extract_json_with_fallback
-        
-        fallback_data = {
-            "title": "生成失败",
-            "summary": chapter_summary,
-            "content": "章节内容生成失败，请重试。"
-        }
-        
-        chapter_data = safe_extract_json_with_fallback(chapter_content, fallback_data)
-        
-        # 步骤4: 将章节摘要添加到记忆管理器
-        self.memory_manager.add_chapter_summary(-1, chapter_data.get("title", "未命名章节"), chapter_data.get("summary", chapter_summary))
-        
-        return chapter_data
-    
-                # 尝试解析内容
-                from ...utils.json_utils import safe_extract_json_with_fallback
+
                 
                 if isinstance(chapter_content, str) and chapter_content.startswith('{'):
                     fallback_data = {"content": chapter_content}
