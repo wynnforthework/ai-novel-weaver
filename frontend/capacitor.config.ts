@@ -16,6 +16,17 @@ const config: CapacitorConfig = {
       resize: 'body' as any,
       style: 'DARK' as any,
       resizeOnFullScreen: true
+    },
+    Share: {
+      enabled: false
+    }
+  },
+  android: {
+    buildOptions: {
+      keystorePath: "C:\\Users\\Administrator\\Documents\\peoplentrepreneurs.keystore",
+      keystorePassword: "123456",
+      keystoreAlias: "people",
+      keystoreAliasPassword: "123456"
     }
   }
 };
