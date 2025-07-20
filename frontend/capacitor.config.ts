@@ -5,7 +5,9 @@ const config: CapacitorConfig = {
   appName: 'AI小说编织者',
   webDir: 'out',
   server: {
-    androidScheme: 'https'
+    androidScheme: 'http',
+    url: 'http://192.168.31.112:3000',
+    cleartext: true
   },
   plugins: {
     StatusBar: {

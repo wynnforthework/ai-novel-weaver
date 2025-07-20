@@ -39,6 +39,9 @@ app.add_middleware(
         "http://127.0.0.1:3002",
         "tauri://localhost",      # Tauri app
         "https://tauri.localhost", # Tauri app HTTPS
+        "http://192.168.31.112:8000",  # 电脑IP地址
+        "capacitor://localhost",  # Capacitor app
+        "*",  # 允许所有来源（仅用于开发环境）
     ],
     allow_credentials=True,
     allow_methods=["*"],

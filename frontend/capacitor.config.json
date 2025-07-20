@@ -3,7 +3,9 @@
 	"appName": "AI小说编织者",
 	"webDir": "out",
 	"server": {
-		"androidScheme": "https"
+		"androidScheme": "http",
+		"url": "http://localhost/direct.html",
+		"cleartext": true
 	},
 	"plugins": {
 		"StatusBar": {
@@ -20,11 +22,11 @@
 		}
 	},
 	"android": {
-	  "buildOptions": {
-		"keystorePath": "C:\\Users\\Administrator\\Documents\\peoplentrepreneurs.keystore",
-		"keystorePassword": "123456",
-		"keystoreAlias": "people",
-		"keystoreAliasPassword": "123456"
-	  }
+		"buildOptions": {
+			"keystorePath": "C:\\Users\\Administrator\\Documents\\peoplentrepreneurs.keystore",
+			"keystorePassword": "123456",
+			"keystoreAlias": "people",
+			"keystoreAliasPassword": "123456"
+		}
 	}
 }
