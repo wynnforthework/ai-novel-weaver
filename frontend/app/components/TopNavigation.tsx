@@ -17,6 +17,12 @@ export default function TopNavigation({ currentView, novelId, novelTitle }: TopN
       href: '/?view=list',
       active: currentView === 'list'
     },
+    {
+      id: 'book_analysis',
+      label: '🔍 一键拆书',
+      href: '/?view=book_analysis',
+      active: currentView === 'book_analysis'
+    },
     ...(novelId ? [
       {
         id: 'workbench',
@@ -43,9 +49,9 @@ export default function TopNavigation({ currentView, novelId, novelTitle }: TopN
           
           <div className="flex space-x-1">
             {navItems.map((item) => (
-              <a
+              <button
                 key={item.id}
-                href={item.href}
+                onClick={() => router.push(item.href)}
                 className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                   item.active
                     ? 'bg-blue-100 text-blue-700'
@@ -53,7 +59,7 @@ export default function TopNavigation({ currentView, novelId, novelTitle }: TopN
                 }`}
               >
                 {item.label}
-              </a>
+              </button>
             ))}
           </div>
         </div>

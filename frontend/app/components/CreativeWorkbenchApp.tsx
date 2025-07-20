@@ -37,11 +37,24 @@ interface Chapter {
   version: number;
 }
 interface CreativeWorkbenchAppProps {
-  initialNovel: Novel;
+  novel: Novel | null;
+  onNovelUpdate: () => void;
+  initialStage?: string;
 }
 
-export default function CreativeWorkbenchApp({ initialNovel }: CreativeWorkbenchAppProps) {
-  const [novel, setNovel] = useState<Novel>(initialNovel);
+enum CreativeStage {
+  IDEA_INCUBATION = 'idea_incubation',
+  BOOK_ANALYSIS = 'book_analysis',
+  // Add more stages as needed
+}
+
+const CreativeWorkbenchApp = ({ novel, onNovelUpdate, initialStage }: CreativeWorkbenchAppProps) => {
+  const [currentStage, setCurrentStage] = useState<CreativeStage>(() => {
+    if (initialStage === 'book_analysis') {
+      return CreativeStage.BOOK_ANALYSIS;
+    }
+    return CreativeStage.IDEA_INCUBATION;
+  });
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 

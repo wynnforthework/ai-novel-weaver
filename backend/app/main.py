@@ -18,6 +18,7 @@ Base.metadata.create_all(bind=engine)
 
 
 from .api.v1 import novels, chapters, workspace, database, pipeline, novel_structure, llm_models, auto_novel
+from .api.v1 import book_analysis
 # from .api.v1 import visualizations
 # from .api.v1 import characters
 
@@ -59,6 +60,7 @@ api_router.include_router(pipeline.router, prefix="/pipeline", tags=["Pipeline"]
 api_router.include_router(novel_structure.router, prefix="/structure", tags=["Novel Structure"])
 api_router.include_router(llm_models.router, prefix="/llm", tags=["LLM Models"])
 api_router.include_router(auto_novel.router, prefix="/auto-novel", tags=["Auto Novel"])
+api_router.include_router(book_analysis.router, prefix="/book-analysis", tags=["Book Analysis"])
 
 # 导入任务API
 from .api.v1 import tasks

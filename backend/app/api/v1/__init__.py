@@ -1,1 +1,1 @@
- 
+from .book_analysis import router as book_analysis_router

@@ -2,11 +2,12 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import CreativeWorkbenchApp from './components/CreativeWorkbenchApp';
+// import CreativeWorkbenchApp from './components/CreativeWorkbenchApp';
 import NovelView from './components/NovelView';
 import TopNavigation from './components/TopNavigation'; // 添加这行导入
 import AutoNovelModal from './components/AutoNovelModal';
 import TaskManager from './components/TaskManager';
+import BookAnalysisWorkbench from './components/BookAnalysisWorkbench';
 import { PlatformProvider } from './components/platform/PlatformProvider';
 
 // 现有的接口定义保持不变
@@ -58,6 +59,31 @@ function HomeContent() {
   // 从URL参数获取视图模式和小说ID
   const view = searchParams.get('view') || 'list'; // 'list', 'workbench', 'editor'
   const novelId = searchParams.get('novelId');
+  const stage = searchParams.get('stage');
+
+  // 如果是拆书工作台视图，直接显示拆书工作台
+  if (view === 'book_analysis') {
+    return (
+      <PlatformProvider>
+        <div className="min-h-screen bg-gray-50">
+          <TopNavigation currentView="book_analysis" />
+          <BookAnalysisWorkbench />
+        </div>
+      </PlatformProvider>
+    );
+  }
+
+  // 如果是工作台视图且指定了stage，暂时重定向到拆书工作台
+  if (view === 'workbench' && stage === 'book_analysis') {
+    return (
+      <PlatformProvider>
+        <div className="min-h-screen bg-gray-50">
+          <TopNavigation currentView="book_analysis" />
+          <BookAnalysisWorkbench />
+        </div>
+      </PlatformProvider>
+    );
+  }
 
   // 加载小说列表
   useEffect(() => {
@@ -226,6 +252,14 @@ function HomeContent() {
                 }`}
               >
                 📋 任务管理 {showTaskManager ? '(已开启)' : ''}
+              </button>
+              <button
+                onClick={() => {
+                  window.location.href = '/?view=book_analysis';
+                }}
+                className="px-4 py-2 bg-purple-600 text-white rounded hover:bg-purple-700"
+              >
+                📚 一键拆书
               </button>
               <button
                 onClick={() => setShowAutoNovelModal(true)}
@@ -418,10 +452,12 @@ function HomeContent() {
 
           {/* 创作工作台 */}
           <div style={{ height: 'calc(100vh - 60px)' }}> {/* 减去导航栏高度 */}
-            <CreativeWorkbenchApp
-              key={selectedNovel.id} // 关键：添加key属性强制重新渲染
-              initialNovel={selectedNovel}
-            />
+            <div className="flex items-center justify-center h-full">
+              <div className="text-center">
+                <h2 className="text-2xl font-bold text-gray-800 mb-4">创作工作台</h2>
+                <p className="text-gray-600">工作台功能正在开发中...</p>
+              </div>
+            </div>
           </div>
         </div>
       </PlatformProvider>

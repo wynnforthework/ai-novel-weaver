@@ -22,6 +22,9 @@ import SmartSuggestions from './workbench/SmartSuggestions';
 import KeyboardShortcuts, { ShortcutHelp } from './workbench/KeyboardShortcuts';
 import EnhancedContextMenu from './workbench/EnhancedContextMenu';
 
+// 导入拆书工作台
+import BookAnalysisWorkbench from './workbench/BookAnalysisWorkbench';
+
 // Types
 interface Novel {
     id: number;
@@ -74,7 +77,8 @@ enum CreativeStage {
     CONTENT_CREATION = 'content_creation',
     PREVIEW_READING = 'preview_reading',
     VISUALIZATION = 'visualization',
-    CHARACTER_PROFILES = 'character_profiles'
+    CHARACTER_PROFILES = 'character_profiles',
+    BOOK_ANALYSIS = 'BOOK_ANALYSIS'
 }
 
 export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWorkbenchProps) {
@@ -143,6 +147,11 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
             title: '角色资料',
             icon: '👥',
             description: '角色设定与关系管理'
+        },
+        [CreativeStage.BOOK_ANALYSIS]: {
+            title: '一键拆书',
+            icon: '📚',
+            description: '分析小说结构'
         }
     };
 
@@ -410,6 +419,17 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                     </button>
                     <button className="px-3 py-1 text-sm bg-gray-600 text-white rounded hover:bg-gray-700">
                         ⚙️ 设置
+                    </button>
+                    <button
+                        onClick={() => setCurrentStage(CreativeStage.BOOK_ANALYSIS)}
+                        className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                            currentStage === CreativeStage.BOOK_ANALYSIS
+                                ? 'bg-purple-100 text-purple-700'
+                                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+                        }`}
+                        title="一键拆书"
+                    >
+                        📚 拆书
                     </button>
                 </div>
             </div>
