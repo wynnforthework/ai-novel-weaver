@@ -1337,13 +1337,34 @@ class AgentCoordinator:
         try:
             import requests
             
+            # 将AgentResult对象转换为可序列化的字典
+            def convert_agent_result(obj):
+                if hasattr(obj, '__dataclass_fields__'):  # 检查是否是dataclass
+                    return {
+                        'success': getattr(obj, 'success', False),
+                        'content': getattr(obj, 'content', None),
+                        'feedback': getattr(obj, 'feedback', ''),
+                        'score': getattr(obj, 'score', None),
+                        'metadata': getattr(obj, 'metadata', {}),
+                        'validation_result': getattr(obj, 'validation_result', None)
+                    }
+                elif isinstance(obj, dict):
+                    return {k: convert_agent_result(v) for k, v in obj.items()}
+                elif isinstance(obj, list):
+                    return [convert_agent_result(item) for item in obj]
+                else:
+                    return obj
+            
+            # 转换result为可序列化格式
+            serializable_result = convert_agent_result(result)
+            
             # 准备执行数据
             execution_data = {
                 f"{step.stage.value}_{step.agent_name}": {
                     "stage": step.stage.value,
                     "agent": step.agent_name,
                     "inputs": inputs,
-                    "result": result,
+                    "result": serializable_result,
                     "executed_at": datetime.now().isoformat(),
                     "success": True
                 }

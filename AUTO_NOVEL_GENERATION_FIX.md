@@ -1051,4 +1051,78 @@ if result.get('success'):
 1. 点击"显示流水线监控"按钮
 2. 看到加载状态提示
 3. 当小说创建完成后，自动显示流水线执行数据
-4. 实时查看所有AI智能体的执行情况 
+4. 实时查看所有AI智能体的执行情况
+
+## 🔧 最新修复 (AgentResult序列化问题)
+
+### 问题描述
+保存流水线执行数据失败: `Object of type AgentResult is not JSON serializable`
+
+### 问题原因
+`AgentResult` 是一个 `@dataclass` 对象，包含无法直接JSON序列化的字段，在保存流水线执行数据时导致序列化错误。
+
+### 修复方案
+
+#### 1. 添加AgentResult序列化转换函数
+```python
+def convert_agent_result(obj):
+    if hasattr(obj, '__dataclass_fields__'):  # 检查是否是dataclass
+        return {
+            'success': getattr(obj, 'success', False),
+            'content': getattr(obj, 'content', None),
+            'feedback': getattr(obj, 'feedback', ''),
+            'score': getattr(obj, 'score', None),
+            'metadata': getattr(obj, 'metadata', {}),
+            'validation_result': getattr(obj, 'validation_result', None)
+        }
+    elif isinstance(obj, dict):
+        return {k: convert_agent_result(v) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [convert_agent_result(item) for item in obj]
+    else:
+        return obj
+```
+
+#### 2. 修改流水线执行数据保存方法
+```python
+def _save_pipeline_execution_data(self, step: PipelineStep, result: Any, inputs: Dict[str, Any]):
+    """保存流水线执行数据到监控系统"""
+    try:
+        import requests
+        
+        # 将AgentResult对象转换为可序列化的字典
+        serializable_result = convert_agent_result(result)
+        
+        # 准备执行数据
+        execution_data = {
+            f"{step.stage.value}_{step.agent_name}": {
+                "stage": step.stage.value,
+                "agent": step.agent_name,
+                "inputs": inputs,
+                "result": serializable_result,  # 使用转换后的结果
+                "executed_at": datetime.now().isoformat(),
+                "success": True
+            }
+        }
+        
+        # 发送到流水线监控API
+        url = f"http://localhost:8000/api/v1/novels/{self.novel_id}/pipeline/update-execution-data"
+        requests.post(url, json=execution_data, timeout=30)
+        
+    except Exception as e:
+        logger.warning(f"保存流水线执行数据失败: {str(e)}")
+```
+
+### 测试验证
+创建了 `test_agent_result_serialization.py` 测试脚本，验证：
+- ✅ AgentResult对象序列化功能
+- ✅ JSON序列化和反序列化
+- ✅ 流水线执行数据保存功能
+- ✅ 复杂数据结构处理
+
+### 修复效果
+修复后：
+1. **序列化成功**：AgentResult对象可以正确转换为JSON格式
+2. **数据完整**：所有字段（success、content、feedback、score、metadata、validation_result）都能正确保存
+3. **流水线监控正常**：前端可以正常显示所有智能体的执行结果
+4. **错误消除**：不再出现"Object of type AgentResult is not JSON serializable"错误 
