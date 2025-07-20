@@ -1,12 +1,14 @@
 apply plugin: 'com.android.application'
 
 android {
+    compileSdkVersion 34
+    buildToolsVersion '30.0.3'
     namespace "com.ainovelweaver.app"
-    compileSdk rootProject.ext.compileSdkVersion
+    compileSdkVersion compileSdkVersion
     defaultConfig {
         applicationId "com.ainovelweaver.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion rootProject.ext.targetSdkVersion
+        targetSdkVersion compileSdk
         versionCode 1
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
