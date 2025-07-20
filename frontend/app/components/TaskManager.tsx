@@ -47,6 +47,7 @@ export default function TaskManager({ novelId, onTaskCompleted }: TaskManagerPro
   const [tasks, setTasks] = useState<Task[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [processedTasks, setProcessedTasks] = useState<Set<string>>(new Set());
 
   // 获取任务列表 - 简化版本，避免循环依赖
   const fetchTasks = useCallback(async () => {
@@ -213,16 +214,22 @@ export default function TaskManager({ novelId, onTaskCompleted }: TaskManagerPro
     };
   }, [novelId]); // 只依赖外部props
 
-  // 检查任务完成 - 使用useCallback优化
+  // 检查任务完成 - 避免重复调用
   useEffect(() => {
     if (tasks.length > 0 && onTaskCompleted) {
-      tasks.forEach(task => {
-        if (task.status === TaskStatus.COMPLETED) {
+      const newCompletedTasks = tasks.filter(task => 
+        task.status === TaskStatus.COMPLETED && 
+        !processedTasks.has(task.task_id)
+      );
+      
+      if (newCompletedTasks.length > 0) {
+        newCompletedTasks.forEach(task => {
           onTaskCompleted(task);
-        }
-      });
+          setProcessedTasks(prev => new Set(Array.from(prev).concat(task.task_id)));
+        });
+      }
     }
-  }, [tasks, onTaskCompleted]);
+  }, [tasks, onTaskCompleted, processedTasks]);
 
   if (isLoading) {
     return (
