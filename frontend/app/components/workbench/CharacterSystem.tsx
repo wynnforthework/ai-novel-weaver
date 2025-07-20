@@ -79,7 +79,7 @@ export default function CharacterSystem({ novel, onUpdate }: CharacterSystemProp
   return (
     <div className="max-w-6xl mx-auto">
       <div className="flex items-center justify-between mb-6">
-        <h3 className="text-2xl font-bold text-gray-800">角色系统</h3>
+        <h3 className="text-2xl font-bold text-gray-800">角色系统与资料管理</h3>
         <div className="flex space-x-3">
           <div className="flex border border-gray-300 rounded-lg">
             <button
@@ -99,6 +99,13 @@ export default function CharacterSystem({ novel, onUpdate }: CharacterSystemProp
               详情视图
             </button>
           </div>
+          <button
+            onClick={() => window.open(`/novels/${novel.id}/characters/profiles`, '_blank')}
+            className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
+            title="查看角色资料详情"
+          >
+            📋 角色资料
+          </button>
           <button
             onClick={() => setShowAddModal(true)}
             className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"

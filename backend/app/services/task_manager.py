@@ -96,7 +96,8 @@ class TaskManager:
         progress: Optional[int] = None,
         current_step: Optional[str] = None,
         result: Optional[Dict[str, Any]] = None,
-        error_message: Optional[str] = None
+        error_message: Optional[str] = None,
+        novel_id: Optional[int] = None
     ):
         """更新任务状态"""
         task = self.get_task(db, task_id)
@@ -113,6 +114,8 @@ class TaskManager:
             task.result = result
         if error_message:
             task.error_message = error_message
+        if novel_id:
+            task.novel_id = novel_id
             
         # 更新时间戳
         if status == TaskStatus.RUNNING and not task.started_at:
@@ -210,14 +213,24 @@ class TaskManager:
         """执行一键写小说任务"""
         from ..services.auto_novel_service import AutoNovelGenerationService
         
+        logger.info(f"🚀 开始执行一键写小说任务: {task.task_id}")
+        logger.info(f"📋 任务参数: {task.parameters}")
+        
         # 创建进度回调函数
         def progress_callback(step: int, message: str, stats: Dict = None):
             # 更新进度计算逻辑，总共7个步骤
             progress = min(int((step / 7) * 100), 100)
-            self.update_task_status(
-                db, task.task_id, TaskStatus.RUNNING, 
-                progress, message, stats
-            )
+            logger.info(f"📊 任务进度更新 - 步骤{step}/7 ({progress}%): {message}")
+            if stats:
+                logger.info(f"📈 进度统计: {stats}")
+            
+            try:
+                self.update_task_status(
+                    db, task.task_id, TaskStatus.RUNNING, 
+                    progress, message, stats
+                )
+            except Exception as e:
+                logger.error(f"❌ 更新任务状态失败: {e}")
         
         try:
             # 获取任务参数
@@ -225,6 +238,10 @@ class TaskManager:
             idea = params.get('idea', '')
             target_chapters = params.get('target_chapters', 50)
             auto_create_content = params.get('auto_create_content', True)
+            
+            logger.info(f"📝 想法: {idea}")
+            logger.info(f"📊 目标章节数: {target_chapters}")
+            logger.info(f"✍️ 自动创建内容: {auto_create_content}")
             
             # 执行小说生成
             auto_novel_service = AutoNovelGenerationService(self.llm_service)
@@ -236,19 +253,29 @@ class TaskManager:
                 progress_callback=progress_callback
             )
             
+            logger.info(f"📋 小说生成结果: {result}")
+            
             # 更新任务结果
             if result.get('success'):
+                logger.info(f"✅ 任务完成: {task.task_id}")
+                # 更新任务的novel_id
+                novel_id = result.get('novel_id')
+                if novel_id:
+                    logger.info(f"📝 更新任务novel_id: {novel_id}")
+                
                 self.update_task_status(
                     db, task.task_id, TaskStatus.COMPLETED, 
-                    100, "小说生成完成", result
+                    100, "小说生成完成", result, novel_id=novel_id
                 )
             else:
+                logger.error(f"❌ 任务失败: {result.get('error', '未知错误')}")
                 self.update_task_status(
                     db, task.task_id, TaskStatus.FAILED,
                     error_message=result.get('error', '未知错误')
                 )
                 
         except Exception as e:
+            logger.error(f"❌ 任务执行异常: {str(e)}", exc_info=True)
             self.update_task_status(
                 db, task.task_id, TaskStatus.FAILED,
                 error_message=str(e)

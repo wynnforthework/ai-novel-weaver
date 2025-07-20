@@ -29,12 +29,6 @@ export default function TopNavigation({ currentView, novelId, novelTitle }: TopN
         label: '🚀 创作工作台',
         href: `/?view=workbench&novelId=${novelId}`,
         active: currentView === 'workbench'
-      },
-      {
-        id: 'editor',
-        label: '📝 传统编辑',
-        href: `/?view=editor&novelId=${novelId}`,
-        active: currentView === 'editor'
       }
     ] : [])
   ];

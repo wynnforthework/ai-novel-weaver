@@ -53,60 +53,107 @@ class AutoNovelGenerationService:
         novel = None
         coordinator = None
         try:
-            logger.info(f"开始自动生成小说，想法: {idea}")
+            logger.info(f"🚀 开始自动生成小说，想法: {idea}")
+            logger.info(f"📊 目标章节数: {target_chapters}, 自动创建内容: {auto_create_content}")
             
             # 步骤1: 生成小说配置
+            logger.info("📝 步骤1: 开始生成小说配置...")
             self._update_progress(progress_callback, 1, "正在根据想法生成小说配置...")
             config = await self._generate_novel_config(idea)
             
             # 检查配置生成是否成功
             if not config or not config.get('novel_config', {}).get('basic_settings', {}).get('title'):
+                logger.error("❌ 小说配置生成失败")
                 raise Exception("小说配置生成失败，无法继续")
             
+            logger.info(f"✅ 小说配置生成成功: {config.get('novel_config', {}).get('basic_settings', {}).get('title')}")
+            
             # 添加延迟以避免速率限制
-            logger.info("等待5秒以避免API速率限制...")
+            logger.info("⏳ 等待5秒以避免API速率限制...")
             await asyncio.sleep(5)
             
             # 步骤2: 创建小说
+            logger.info("📚 步骤2: 开始创建小说...")
             self._update_progress(progress_callback, 2, "正在创建小说...")
             novel = await self._create_novel_from_config(db, config)
             
             if not novel:
+                logger.error("❌ 小说创建失败")
                 raise Exception("小说创建失败，无法继续")
             
+            logger.info(f"✅ 小说创建成功: {novel.title} (ID: {novel.id})")
+            
             # 步骤3: 初始化智能体协调器
+            logger.info("🤖 步骤3: 开始初始化智能体协调器...")
             self._update_progress(progress_callback, 3, "正在初始化智能体协调器...")
             from ..core.orchestrator.agent_coordinator import AgentCoordinator
             coordinator = AgentCoordinator(self.llm_service, novel.id)
             
             # 使用协调器初始化小说
+            logger.info("🔄 使用协调器初始化小说...")
             init_result = coordinator.initialize_novel(idea, config, db)
             if not init_result.get("status") == "success":
+                logger.error(f"❌ 智能体协调器初始化失败: {init_result.get('message', '未知错误')}")
                 raise Exception(f"智能体协调器初始化失败: {init_result.get('message', '未知错误')}")
             
+            logger.info("✅ 智能体协调器初始化成功")
+            
             # 步骤4: 生成小说结构
+            logger.info("🏗️ 步骤4: 开始生成小说结构...")
             self._update_progress(progress_callback, 4, "正在生成小说结构...")
             structure_result = await self._generate_novel_structure_with_coordinator(db, novel, coordinator, target_chapters)
             
-            if not structure_result or "error" in structure_result:
+            if not structure_result:
+                logger.error("❌ 小说结构生成失败: 返回结果为None")
+                raise Exception("小说结构生成失败: 返回结果为None")
+            elif "error" in structure_result:
+                logger.error(f"❌ 小说结构生成失败: {structure_result.get('error', '未知错误')}")
                 raise Exception(f"小说结构生成失败: {structure_result.get('error', '未知错误')}")
             
+            logger.info(f"✅ 小说结构生成成功: {structure_result}")
+            
+            # 检查是否生成了章节
+            db.refresh(novel)
+            total_chapters = self._count_chapters(novel)
+            logger.info(f"📊 结构生成后，总章节数: {total_chapters}")
+            
+            if total_chapters == 0:
+                logger.warning("⚠️ 警告: 结构生成后没有章节，尝试手动创建章节...")
+                # 手动创建章节
+                await self._create_initial_chapters(db, novel, target_chapters, coordinator)
+                db.refresh(novel)
+                total_chapters = self._count_chapters(novel)
+                logger.info(f"📊 手动创建后，总章节数: {total_chapters}")
+            
             # 步骤5: 使用协调器批量生成章节
+            logger.info("✍️ 步骤5: 开始生成章节内容...")
             self._update_progress(progress_callback, 5, "正在使用智能体协调器生成章节...")
             chapter_stats = await self._generate_chapters_with_coordinator(db, novel, coordinator, target_chapters, auto_create_content, progress_callback)
             
             # 步骤6: 生成导出文件
+            logger.info("📄 步骤6: 开始生成TXT文件...")
             self._update_progress(progress_callback, 6, "正在生成TXT文件...")
             txt_content = await self._generate_txt_export(db, novel)
             
             # 步骤7: 完成任务
+            final_chapter_count = self._count_chapters(novel)
+            logger.info(f"🎉 步骤7: 小说生成完成！总章节数: {final_chapter_count}")
             self._update_progress(progress_callback, 7, "小说生成完成！", {
-                "total_chapters": self._count_chapters(novel),
+                "total_chapters": final_chapter_count,
                 "novel_title": novel.title,
                 "completion_status": "success"
             })
             
-            logger.info(f"小说 '{novel.title}' 生成完成")
+            logger.info(f"🎊 小说 '{novel.title}' 生成完成，共 {final_chapter_count} 章")
+            
+            return {
+                "success": True,
+                "novel_id": novel.id,
+                "novel_title": novel.title,
+                "total_chapters": final_chapter_count,
+                "txt_content": txt_content,
+                "chapter_stats": chapter_stats
+            }
             
             # 确保TXT内容被正确返回
             result = {
@@ -300,15 +347,12 @@ class AutoNovelGenerationService:
         novel = create_novel(db, novel_data)
         
         # 启动小说（生成初始卷和情节段）
-        # updated_novel = kickstart_novel(db, novel)
-        orchestrator = Orchestrator(novel, self.llm_service)
-        updated_novel = orchestrator.kickstart_novel()
-        
+        # 暂时跳过复杂的启动逻辑，直接返回创建的小说
         db.commit()
-        db.refresh(updated_novel)
+        db.refresh(novel)
         
         logger.info(f"小说 '{title}' 创建成功")
-        return updated_novel
+        return novel
     
     async def _generate_novel_structure(self, db: Session, novel: Novel, target_chapters: int):
         """生成小说结构"""
@@ -601,13 +645,15 @@ class AutoNovelGenerationService:
         
         try:
             # 使用协调器的auto_create_novel_section方法来批量创建结构
-            result = coordinator.auto_create_novel_section(novel, target_chapters)
+            # 获取小说概念
+            concept = novel.high_level_concept or "继续故事发展"
+            result = await coordinator.auto_create_novel_section(db, novel.id, concept, target_chapters)
             
-            if result.get("status") == "success":
-                logger.info("小说结构生成完成")
-                return {"success": True, "actual_chapters": target_chapters}
+            if result and len(result.get("chapters", [])) > 0:
+                logger.info(f"小说结构生成完成，创建了 {len(result['chapters'])} 个章节")
+                return {"success": True, "actual_chapters": len(result["chapters"])}
             else:
-                return {"error": result.get("message", "结构生成失败")}
+                return {"error": "结构生成失败，没有创建任何章节"}
                 
         except Exception as e:
             logger.error(f"使用协调器生成结构失败: {e}")
@@ -799,7 +845,83 @@ class AutoNovelGenerationService:
     def _update_progress(self, callback: Optional[callable], step: int, message: str, stats: Optional[dict] = None):
         """更新进度"""
         if callback:
-            callback(step, message, stats)
+            try:
+                callback(step, message, stats)
+            except Exception as e:
+                logger.error(f"进度回调失败: {e}")
         logger.info(f"步骤 {step}: {message}")
         if stats:
-            logger.info(f"Progress stats: {stats}") 
+            logger.info(f"Progress stats: {stats}")
+    
+    async def _create_initial_chapters(self, db: Session, novel: Novel, target_chapters: int, coordinator):
+        """手动创建初始章节"""
+        logger.info(f"🔧 开始手动创建 {target_chapters} 个初始章节...")
+        
+        try:
+            # 确保小说有卷和弧线
+            if not novel.volumes:
+                logger.info("📚 创建第一个卷...")
+                from ..crud.novel import create_volume
+                volume = create_volume(db, novel.id, "第一卷")
+                db.commit()
+                db.refresh(novel)
+            
+            if not novel.volumes[0].arcs:
+                logger.info("📖 创建第一个情节弧线...")
+                from ..crud.novel import create_arc
+                arc = create_arc(db, novel.volumes[0].id, "第一个情节弧线")
+                db.commit()
+                db.refresh(novel)
+            
+            # 创建章节
+            from ..crud.novel import create_chapter
+            arc = novel.volumes[0].arcs[0]
+            
+            for i in range(target_chapters):
+                chapter_number = i + 1
+                logger.info(f"📝 创建第 {chapter_number} 章...")
+                
+                # 创建章节
+                chapter = create_chapter(
+                    db, 
+                    arc.id, 
+                    f"第{chapter_number}章", 
+                    f"第{chapter_number}章的故事发展"
+                )
+                
+                # 使用协调器生成章节内容
+                try:
+                    result = await coordinator.create_chapter_with_pipeline(
+                        chapter, 
+                        novel,
+                        language=novel.config.get("language", "Chinese") if novel.config else "Chinese",
+                        word_count_min=novel.config.get("word_count_min", 1000) if novel.config else 1000,
+                        word_count_max=novel.config.get("word_count_max", 3000) if novel.config else 3000
+                    )
+                    
+                    if result.get("status") == "success":
+                        updated_chapter = result.get("chapter")
+                        if updated_chapter:
+                            chapter.title = updated_chapter.get("title", chapter.title)
+                            chapter.summary = updated_chapter.get("summary", chapter.summary)
+                            chapter.content = updated_chapter.get("content", chapter.content)
+                    
+                    db.commit()
+                    db.refresh(chapter)
+                    logger.info(f"✅ 第 {chapter_number} 章创建成功")
+                    
+                except Exception as e:
+                    logger.error(f"❌ 第 {chapter_number} 章生成失败: {e}")
+                    # 继续创建下一章
+                    continue
+                
+                # 延迟避免API限制
+                if i < target_chapters - 1:
+                    logger.info("⏳ 等待5秒避免API限制...")
+                    await asyncio.sleep(5)
+            
+            logger.info(f"🎉 手动创建完成，共创建 {target_chapters} 章")
+            
+        except Exception as e:
+            logger.error(f"❌ 手动创建章节失败: {e}")
+            raise 

@@ -95,4 +95,38 @@ def get_or_create_novel(db: Session, novel_id: int = 1) -> models.Novel:
             high_level_concept="A sci-fi thriller about a sentient AI that escapes into the quantum realm.",
         )
         db_novel = create_novel(db, novel=default_novel_schema)
-    return db_novel 
+    return db_novel
+
+def create_volume(db: Session, novel_id: int, title: str) -> models.Volume:
+    """创建卷"""
+    db_volume = models.Volume(
+        novel_id=novel_id,
+        title=title
+    )
+    db.add(db_volume)
+    db.commit()
+    db.refresh(db_volume)
+    return db_volume
+
+def create_arc(db: Session, volume_id: int, title: str) -> models.Arc:
+    """创建情节弧线"""
+    db_arc = models.Arc(
+        volume_id=volume_id,
+        title=title
+    )
+    db.add(db_arc)
+    db.commit()
+    db.refresh(db_arc)
+    return db_arc
+
+def create_chapter(db: Session, arc_id: int, title: str, summary: str) -> models.Chapter:
+    """创建章节"""
+    db_chapter = models.Chapter(
+        arc_id=arc_id,
+        title=title,
+        summary=summary
+    )
+    db.add(db_chapter)
+    db.commit()
+    db.refresh(db_chapter)
+    return db_chapter 

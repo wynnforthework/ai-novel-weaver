@@ -25,6 +25,9 @@ import EnhancedContextMenu from './workbench/EnhancedContextMenu';
 // 导入拆书工作台
 import BookAnalysisWorkbench from './workbench/BookAnalysisWorkbench';
 
+// 导入流水线执行监控
+import PipelineExecutionView from './PipelineExecutionView';
+
 // Types
 interface Novel {
     id: number;
@@ -76,9 +79,7 @@ enum CreativeStage {
     CHAPTER_MANAGEMENT = 'chapter_management',
     CONTENT_CREATION = 'content_creation',
     PREVIEW_READING = 'preview_reading',
-    VISUALIZATION = 'visualization',
-    CHARACTER_PROFILES = 'character_profiles',
-    BOOK_ANALYSIS = 'BOOK_ANALYSIS'
+    PIPELINE_MONITOR = 'pipeline_monitor'
 }
 
 export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWorkbenchProps) {
@@ -138,20 +139,10 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
             icon: '👁️',
             description: '阅读预览与最终检查'
         },
-        [CreativeStage.VISUALIZATION]: {
-            title: '可视化图表',
-            icon: '📊',
-            description: '数据分析与图表展示'
-        },
-        [CreativeStage.CHARACTER_PROFILES]: {
-            title: '角色资料',
-            icon: '👥',
-            description: '角色设定与关系管理'
-        },
-        [CreativeStage.BOOK_ANALYSIS]: {
-            title: '一键拆书',
-            icon: '📚',
-            description: '分析小说结构'
+        [CreativeStage.PIPELINE_MONITOR]: {
+            title: '流水线监控',
+            icon: '🔍',
+            description: 'AI智能体执行过程监控'
         }
     };
 
@@ -414,22 +405,18 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                     >
                         🤖 自动生成
                     </button>
+                    <button
+                        onClick={() => window.open(`/novels/${novel.id}/visualizations`, '_blank')}
+                        className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700"
+                        title="查看小说可视化图表"
+                    >
+                        📊 可视化图表
+                    </button>
                     <button className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700">
                         💾 保存
                     </button>
                     <button className="px-3 py-1 text-sm bg-gray-600 text-white rounded hover:bg-gray-700">
                         ⚙️ 设置
-                    </button>
-                    <button
-                        onClick={() => setCurrentStage(CreativeStage.BOOK_ANALYSIS)}
-                        className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                            currentStage === CreativeStage.BOOK_ANALYSIS
-                                ? 'bg-purple-100 text-purple-700'
-                                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-                        }`}
-                        title="一键拆书"
-                    >
-                        📚 拆书
                     </button>
                 </div>
             </div>
@@ -498,43 +485,6 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                                             </div>
                                         </button>
                                     ))}
-                                    
-                                    {/* 添加可视化图表和角色资料到创作流程 */}
-                                    <div className="border-t border-gray-200 mt-4 pt-4">
-                                        <h4 className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-3">
-                                            辅助工具
-                                        </h4>
-                                        <button
-                                            onClick={() => setCurrentStage(CreativeStage.VISUALIZATION)}
-                                            className={`w-full text-left p-3 rounded-lg mb-2 transition-colors ${currentStage === CreativeStage.VISUALIZATION
-                                                    ? 'bg-blue-50 border border-blue-200 text-blue-700'
-                                                    : 'hover:bg-gray-50 text-gray-700'
-                                                }`}
-                                        >
-                                            <div className="flex items-center space-x-3">
-                                                <span className="text-lg">📊</span>
-                                                <div className="flex-1">
-                                                    <div className="font-medium">可视化图表</div>
-                                                    <div className="text-xs text-gray-500 mt-1">数据分析与图表展示</div>
-                                                </div>
-                                            </div>
-                                        </button>
-                                        <button
-                                            onClick={() => setCurrentStage(CreativeStage.CHARACTER_PROFILES)}
-                                            className={`w-full text-left p-3 rounded-lg mb-2 transition-colors ${currentStage === CreativeStage.CHARACTER_PROFILES
-                                                    ? 'bg-blue-50 border border-blue-200 text-blue-700'
-                                                    : 'hover:bg-gray-50 text-gray-700'
-                                                }`}
-                                        >
-                                            <div className="flex items-center space-x-3">
-                                                <span className="text-lg">👥</span>
-                                                <div className="flex-1">
-                                                    <div className="font-medium">角色资料</div>
-                                                    <div className="text-xs text-gray-500 mt-1">角色设定与关系管理</div>
-                                                </div>
-                                            </div>
-                                        </button>
-                                    </div>
                                 </div>
 
                                 {/* 最近编辑章节 */}
@@ -637,31 +587,107 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                             />
                         )}
 
-                        {currentStage === CreativeStage.VISUALIZATION && (
+                        {currentStage === CreativeStage.PIPELINE_MONITOR && (
                             <div className="h-full overflow-y-auto p-6">
-                                <VisualizationView novel={novel} onNovelUpdate={onNovelUpdate} />
-                            </div>
-                        )}
-
-                        {currentStage === CreativeStage.CHARACTER_PROFILES && (
-                            <div className="h-full overflow-y-auto p-6">
-                                <div className="max-w-4xl mx-auto">
-                                    <h2 className="text-2xl font-bold text-gray-800 mb-6">角色资料管理</h2>
-                                    <div className="bg-white rounded-lg shadow-md p-6">
-                                        <div className="text-center text-gray-500 py-12">
-                                            <div className="text-6xl mb-4">👥</div>
-                                            <h3 className="text-xl font-semibold mb-2">角色资料功能开发中</h3>
-                                            <p className="text-gray-600">
-                                                即将支持角色设定、关系图谱、性格分析等功能
-                                            </p>
-                                        </div>
-                                    </div>
-                                </div>
+                                <PipelineExecutionView novelId={novel.id} />
                             </div>
                         )}
 
                     </div>
                 </div>
+
+                {/* 右侧栏 - AI助手 */}
+                {aiChatOpen && (
+                    <div className={`bg-white border-l border-gray-200 transition-all duration-300 w-80 flex flex-col`}>
+                        {/* AI助手标题栏 */}
+                        <div className="h-12 border-b border-gray-200 flex items-center justify-between px-4 flex-shrink-0">
+                            <div className="flex items-center space-x-2">
+                                <span className="text-lg">🤖</span>
+                                <span className="font-medium text-gray-700">AI助手</span>
+                            </div>
+                            <button
+                                onClick={() => setAiChatOpen(false)}
+                                className="p-1 hover:bg-gray-100 rounded text-gray-500 hover:text-gray-700"
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        {/* AI助手聊天区域 */}
+                        <div className="flex flex-col flex-1 min-h-0">
+                            {/* 聊天消息区域 */}
+                            <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
+                                {aiMessages.length === 0 ? (
+                                    <div className="text-center text-gray-500 py-8">
+                                        <div className="text-4xl mb-4">🤖</div>
+                                        <h3 className="text-lg font-semibold mb-2">AI创作助手</h3>
+                                        <p className="text-sm">
+                                            我是您的AI创作助手，可以帮助您：
+                                        </p>
+                                        <ul className="text-sm mt-2 space-y-1">
+                                            <li>• 扩展创意和故事框架</li>
+                                            <li>• 优化章节内容和情节</li>
+                                            <li>• 提供写作建议和灵感</li>
+                                            <li>• 回答创作相关问题</li>
+                                        </ul>
+                                        <p className="text-sm mt-4 text-gray-400">
+                                            请在下方输入您的问题或需求
+                                        </p>
+                                    </div>
+                                ) : (
+                                    aiMessages.map((message, index) => (
+                                        <div
+                                            key={index}
+                                            className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                                        >
+                                            <div
+                                                className={`max-w-xs px-3 py-2 rounded-lg ${
+                                                    message.role === 'user'
+                                                        ? 'bg-blue-600 text-white'
+                                                        : 'bg-gray-100 text-gray-800'
+                                                }`}
+                                            >
+                                                <p className="text-sm">{message.content}</p>
+                                            </div>
+                                        </div>
+                                    ))
+                                )}
+                                {isAiThinking && (
+                                    <div className="flex justify-start">
+                                        <div className="bg-gray-100 text-gray-800 max-w-xs px-3 py-2 rounded-lg">
+                                            <div className="flex items-center space-x-2">
+                                                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-600"></div>
+                                                <span className="text-sm">AI正在思考...</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* 输入区域 */}
+                            <div className="border-t border-gray-200 p-4 flex-shrink-0">
+                                <div className="flex space-x-2">
+                                    <input
+                                        type="text"
+                                        value={aiInput}
+                                        onChange={(e) => setAiInput(e.target.value)}
+                                        onKeyPress={(e) => e.key === 'Enter' && handleAiChat()}
+                                        placeholder="输入您的问题或需求..."
+                                        className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                        disabled={isAiThinking}
+                                    />
+                                    <button
+                                        onClick={handleAiChat}
+                                        disabled={!aiInput.trim() || isAiThinking}
+                                        className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
+                                    >
+                                        发送
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* 自动生成模态框 */}

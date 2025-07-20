@@ -105,10 +105,10 @@ class ConfigArchitectAgent(BaseAgent):
     def __init__(self, llm_service: LLMService):
         super().__init__(llm_service)
 
-    def execute(self, user_command: str, current_config: dict) -> str:
+    def execute(self, user_command: str, current_config: dict) -> dict:
         """
         Takes a user command and the current novel configuration, and returns
-        the updated configuration as a JSON string.
+        the updated configuration as a dictionary.
         """
         config_str = json.dumps(current_config, ensure_ascii=False, indent=2)
 
@@ -147,4 +147,27 @@ class ConfigArchitectAgent(BaseAgent):
             model=model_id,
             max_tokens=4096 
         )
-        return response_str 
+        
+        # 尝试解析JSON响应
+        try:
+            # 清理可能的Markdown代码块标记
+            cleaned_response = response_str.strip()
+            if cleaned_response.startswith('```json'):
+                cleaned_response = cleaned_response[7:]  # 移除 ```json
+            if cleaned_response.startswith('```'):
+                cleaned_response = cleaned_response[3:]  # 移除 ```
+            if cleaned_response.endswith('```'):
+                cleaned_response = cleaned_response[:-3]  # 移除结尾的 ```
+            
+            cleaned_response = cleaned_response.strip()
+            
+            response_dict = json.loads(cleaned_response)
+            logger.info("✅ ConfigArchitectAgent成功解析JSON响应")
+            return response_dict
+        except json.JSONDecodeError as e:
+            logger.error(f"❌ ConfigArchitectAgent JSON解析失败: {e}")
+            logger.error(f"原始响应: {response_str}")
+            logger.error(f"清理后响应: {cleaned_response}")
+            # 返回原始配置作为回退
+            logger.warning("⚠️ 使用原始配置作为回退")
+            return current_config 

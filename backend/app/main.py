@@ -18,9 +18,8 @@ Base.metadata.create_all(bind=engine)
 
 
 from .api.v1 import novels, chapters, workspace, database, pipeline, novel_structure, llm_models, auto_novel
-from .api.v1 import book_analysis
+from .api.v1 import book_analysis, characters
 # from .api.v1 import visualizations
-# from .api.v1 import characters
 
 app = FastAPI(
     title="AI Novel Weaver API",
@@ -61,6 +60,7 @@ api_router.include_router(novel_structure.router, prefix="/structure", tags=["No
 api_router.include_router(llm_models.router, prefix="/llm", tags=["LLM Models"])
 api_router.include_router(auto_novel.router, prefix="/auto-novel", tags=["Auto Novel"])
 api_router.include_router(book_analysis.router, prefix="/book-analysis", tags=["Book Analysis"])
+api_router.include_router(characters.router, prefix="/novels", tags=["Characters"])
 
 # 导入任务API
 from .api.v1 import tasks
@@ -70,4 +70,8 @@ app.include_router(api_router, prefix="/api/v1")
 
 @app.get("/", tags=["Root"])
 async def read_root():
-    return {"message": "Welcome to the AI Novel Weaver API"} 
+    return {"message": "Welcome to the AI Novel Weaver API"}
+
+@app.get("/health", tags=["Health"])
+async def health_check():
+    return {"status": "healthy", "timestamp": "2024-01-01T00:00:00Z"} 

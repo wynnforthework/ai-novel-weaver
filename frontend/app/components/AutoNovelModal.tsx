@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import PipelineExecutionView from './PipelineExecutionView';
 
 // 时间轴组件
 interface TimelineProps {
@@ -147,6 +148,8 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
   const [progress, setProgress] = useState<GenerationProgress | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showPipelineMonitor, setShowPipelineMonitor] = useState(false);
+  const [generatedNovelId, setGeneratedNovelId] = useState<number | null>(null);
 
   // 重置状态
   const resetState = () => {
@@ -157,6 +160,8 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
     setProgress(null);
     setTaskId(null);
     setError(null);
+    setShowPipelineMonitor(false);
+    setGeneratedNovelId(null);
   };
 
   // 当模态框打开时重置状态
@@ -206,6 +211,12 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
       const taskData = await response.json();
       setTaskId(taskData.task_id);
       
+      // 如果任务数据中包含novel_id，立即设置用于流水线监控
+      if (taskData.novel_id) {
+        setGeneratedNovelId(taskData.novel_id);
+        console.log(`📝 任务创建时设置小说ID: ${taskData.novel_id}`);
+      }
+      
       // 开始轮询任务状态
       pollTaskStatus(taskData.task_id);
 
@@ -219,16 +230,19 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
   // 轮询任务状态
   const pollTaskStatus = async (taskId: string) => {
     try {
+      console.log(`🔄 轮询任务状态: ${taskId}`);
       const response = await fetch(`http://localhost:8000/api/v1/tasks/${taskId}`);
 
       if (response.ok) {
         const taskData = await response.json();
+        console.log(`📊 任务状态: ${taskData.status}, 进度: ${taskData.progress}%, 步骤: ${taskData.current_step}`);
         
         // 转换任务数据为进度数据格式
         const progressData: GenerationProgress = {
-          step: Math.floor((taskData.progress / 100) * 5),
+          step: Math.floor((taskData.progress / 100) * 7), // 修正为7个步骤
           message: taskData.current_step || '处理中...',
           completed: taskData.status === 'completed' || taskData.status === 'failed',
+          stats: taskData.result?.stats, // 添加统计信息
           result: taskData.status === 'completed' ? {
             success: true,
             novel_id: taskData.result?.novel_id,
@@ -245,13 +259,23 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
         };
         
         setProgress(progressData);
+        
+        // 如果任务数据中包含novel_id，立即设置用于流水线监控
+        if (taskData.novel_id && !generatedNovelId) {
+          setGeneratedNovelId(taskData.novel_id);
+          console.log(`📝 设置小说ID用于流水线监控: ${taskData.novel_id}`);
+        }
 
         if (progressData.completed) {
+          console.log(`✅ 任务完成，状态: ${taskData.status}`);
           setIsGenerating(false);
 
           if (progressData.result?.success && progressData.result.novel_id) {
             // 生成成功
-            console.log('小说生成完成:', progressData.result.novel_title);
+            console.log('🎉 小说生成完成:', progressData.result.novel_title);
+            
+            // 设置小说ID用于流水线监控
+            setGeneratedNovelId(progressData.result.novel_id);
             
             // 通知父组件
             if (onNovelCreated) {
@@ -264,27 +288,38 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
             // 2秒后自动跳转到创作台
             setTimeout(() => {
               if (progressData.result?.novel_id) {
+                console.log(`🚀 跳转到创作台: /workbench/${progressData.result.novel_id}`);
                 window.location.href = `/workbench/${progressData.result.novel_id}`;
               }
             }, 2000);
           } else {
             // 生成失败
+            console.error('❌ 生成失败:', progressData.result?.error);
             setError(`生成失败: ${progressData.result?.error || '未知错误'}`);
           }
         } else if (taskData.status === 'running' || taskData.status === 'pending') {
           // 继续轮询
+          console.log(`⏳ 任务进行中，${taskData.status === 'running' ? '运行中' : '等待中'}...`);
           setTimeout(() => pollTaskStatus(taskId), 3000);
         } else if (taskData.status === 'cancelled') {
+          console.log('❌ 任务已被取消');
           setError('任务已被取消');
           setIsGenerating(false);
+        } else {
+          console.log(`⚠️ 未知任务状态: ${taskData.status}`);
+          // 对于未知状态，继续轮询
+          setTimeout(() => pollTaskStatus(taskId), 5000);
         }
       } else {
-        console.error('获取任务状态失败');
-        setTimeout(() => pollTaskStatus(taskId), 5000);
+        const errorText = await response.text();
+        console.error(`❌ 获取任务状态失败: ${response.status} ${errorText}`);
+        // 增加重试间隔，避免频繁请求
+        setTimeout(() => pollTaskStatus(taskId), 10000);
       }
     } catch (error) {
-      console.error('轮询任务状态失败:', error);
-      setTimeout(() => pollTaskStatus(taskId), 5000);
+      console.error('❌ 轮询任务状态失败:', error);
+      // 网络错误时增加重试间隔
+      setTimeout(() => pollTaskStatus(taskId), 15000);
     }
   };
 
@@ -482,6 +517,16 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
               <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto mb-4"></div>
               <h3 className="text-lg font-semibold text-gray-800 mb-2">正在生成您的小说...</h3>
               <p className="text-gray-600">{progress?.message || '准备开始...'}</p>
+              
+              {/* 流水线监控按钮 */}
+              <div className="mt-4">
+                <button
+                  onClick={() => setShowPipelineMonitor(!showPipelineMonitor)}
+                  className="inline-flex items-center px-4 py-2 bg-purple-600 text-white text-sm font-medium rounded-md hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500"
+                >
+                  🔍 {showPipelineMonitor ? '隐藏' : '显示'} 流水线监控
+                </button>
+              </div>
             </div>
 
             <div className="w-full bg-gray-200 rounded-full h-3">
@@ -510,12 +555,21 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
               ) : (
                 <div className="space-y-1">
                   <div>
-                    步骤 {progress?.step || 0}/5
+                    步骤 {progress?.step || 0}/7
                     {progress?.stats?.estimated_remaining_minutes && progress.stats.estimated_remaining_minutes > 0 ? (
                       <span> - 预计还需要 {progress.stats.estimated_remaining_minutes} 分钟</span>
                     ) : (
-                      <span> - 预计还需要 {Math.max(0, 20 - (progress?.step || 0) * 4)} 分钟</span>
+                      <span> - 预计还需要 {Math.max(0, 25 - (progress?.step || 0) * 3.5)} 分钟</span>
                     )}
+                  </div>
+                  <div className="text-xs text-gray-400">
+                    {progress?.step === 1 && "生成小说配置"}
+                    {progress?.step === 2 && "创建小说"}
+                    {progress?.step === 3 && "初始化智能体"}
+                    {progress?.step === 4 && "生成小说结构"}
+                    {progress?.step === 5 && "生成章节内容"}
+                    {progress?.step === 6 && "生成TXT文件"}
+                    {progress?.step === 7 && "完成生成"}
                   </div>
 
                   {progress?.stats?.current_chapter && progress?.stats?.total_chapters && (
@@ -546,6 +600,24 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
                 </div>
               )}
             </div>
+
+            {/* 流水线监控区域 */}
+            {showPipelineMonitor && (
+              <div className="border-t border-gray-200 pt-6">
+                <h4 className="text-lg font-medium text-gray-800 mb-4">流水线执行监控</h4>
+                <div className="max-h-96 overflow-y-auto">
+                  {generatedNovelId ? (
+                    <PipelineExecutionView novelId={generatedNovelId} />
+                  ) : (
+                    <div className="text-center py-8 text-gray-500">
+                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto mb-4"></div>
+                      <p>等待小说创建完成...</p>
+                      <p className="text-sm mt-2">小说ID生成后即可查看流水线执行数据</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {progress?.completed && progress.result?.success && (
               <div className="space-y-4">

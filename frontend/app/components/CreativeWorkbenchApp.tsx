@@ -37,7 +37,7 @@ interface Chapter {
   version: number;
 }
 interface CreativeWorkbenchAppProps {
-  novel: Novel | null;
+  initialNovel: Novel;
   onNovelUpdate: () => void;
   initialStage?: string;
 }
@@ -48,7 +48,8 @@ enum CreativeStage {
   // Add more stages as needed
 }
 
-const CreativeWorkbenchApp = ({ novel, onNovelUpdate, initialStage }: CreativeWorkbenchAppProps) => {
+const CreativeWorkbenchApp = ({ initialNovel, onNovelUpdate, initialStage }: CreativeWorkbenchAppProps) => {
+  const [novel, setNovel] = useState<Novel>(initialNovel);
   const [currentStage, setCurrentStage] = useState<CreativeStage>(() => {
     if (initialStage === 'book_analysis') {
       return CreativeStage.BOOK_ANALYSIS;
@@ -138,3 +139,5 @@ const CreativeWorkbenchApp = ({ novel, onNovelUpdate, initialStage }: CreativeWo
     </ErrorBoundary>
   );
 }
+
+export default CreativeWorkbenchApp;

@@ -70,11 +70,11 @@ class PlanningEvaluationAgent(BaseAgent):
         # For now, we'll use a simple logic instead of an LLM call to make this deterministic.
         # This can be swapped with a real LLM call when more complex logic is needed.
         
-        decision = self._get_decision_based_on_rules(novel)
+        # decision = self._get_decision_based_on_rules(novel)
 
         # In a full implementation, you would use:
-        # response = self.llm_service.generate_text(prompt, max_tokens=10)
-        # decision = self._parse_llm_response(response)
+        response = self.llm_service.generate_text(prompt, max_tokens=10)
+        decision = self._parse_llm_response(response)
 
         print(f"Planning decision: {decision}")
         return decision

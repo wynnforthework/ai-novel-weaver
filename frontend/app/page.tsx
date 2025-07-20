@@ -7,6 +7,7 @@ import TopNavigation from './components/TopNavigation';
 import AutoNovelModal from './components/AutoNovelModal';
 import TaskManager from './components/TaskManager';
 import BookAnalysisWorkbench from './components/BookAnalysisWorkbench';
+import CreativeWorkbenchApp from './components/CreativeWorkbenchApp';
 import { PlatformProvider } from './components/platform/PlatformProvider';
 
 // 现有的接口定义保持不变
@@ -71,8 +72,8 @@ function HomeContent() {
       console.log('Fetched novels:', data);
       setNovels(data);
 
-      // 如果没有选中的小说且有小说列表，选择第一个
-      if (!selectedNovel && data.length > 0) {
+      // 只在列表视图且没有选中小说时，才选择第一本书
+      if (view === 'list' && !selectedNovel && data.length > 0) {
         setSelectedNovel(data[0]);
       }
     } catch (err) {
@@ -81,7 +82,7 @@ function HomeContent() {
     } finally {
       setIsLoading(false);
     }
-  }, []); // 移除 selectedNovel 依赖项，避免无限循环
+  }, [view, selectedNovel]); // 添加必要的依赖项
 
   // 加载小说列表 - 只在非拆书视图时加载
   useEffect(() => {
@@ -458,7 +459,7 @@ function HomeContent() {
     );
   }
 
-  // 创作工作台视图 - 不需要额外导航，因为工作台有自己的导航
+  // 创作工作台视图
   if (view === 'workbench' && selectedNovel) {
     return (
       <PlatformProvider>
@@ -472,12 +473,11 @@ function HomeContent() {
 
           {/* 创作工作台 */}
           <div style={{ height: 'calc(100vh - 60px)' }}> {/* 减去导航栏高度 */}
-            <div className="flex items-center justify-center h-full">
-              <div className="text-center">
-                <h2 className="text-2xl font-bold text-gray-800 mb-4">创作工作台</h2>
-                <p className="text-gray-600">工作台功能正在开发中...</p>
-              </div>
-            </div>
+            <CreativeWorkbenchApp
+              initialNovel={selectedNovel}
+              onNovelUpdate={handleNovelUpdate}
+              initialStage="content_creation"
+            />
           </div>
         </div>
       </PlatformProvider>

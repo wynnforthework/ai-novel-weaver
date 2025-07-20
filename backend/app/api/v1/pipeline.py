@@ -19,6 +19,7 @@ router = APIRouter()
 # 全局存储流水线状态和质量指标
 pipeline_states: Dict[int, Dict[str, Any]] = {}
 quality_metrics_cache: Dict[int, Dict[str, Any]] = {}
+pipeline_execution_data: Dict[int, Dict[str, Any]] = {}  # 存储流水线执行数据
 
 def get_db():
     """Dependency to get a synchronous DB session for each request."""
@@ -492,4 +493,36 @@ def list_available_agents():
         raise HTTPException(
             status_code=500,
             detail=f"Failed to list agents: {str(e)}"
-        ) 
+        )
+
+# --- Pipeline Execution Data Endpoints ---
+
+@router.get("/novels/{novel_id}/pipeline/execution-data")
+async def get_pipeline_execution_data(novel_id: int):
+    """获取流水线执行数据，包括所有智能体的处理结果"""
+    
+    if novel_id not in pipeline_execution_data:
+        raise HTTPException(status_code=404, detail="Pipeline execution data not found")
+    
+    return {
+        "novel_id": novel_id,
+        "execution_data": pipeline_execution_data[novel_id],
+        "last_updated": datetime.now().isoformat()
+    }
+
+@router.post("/novels/{novel_id}/pipeline/update-execution-data")
+async def update_pipeline_execution_data(
+    novel_id: int, 
+    execution_data: Dict[str, Any]
+):
+    """更新流水线执行数据"""
+    
+    if novel_id not in pipeline_execution_data:
+        pipeline_execution_data[novel_id] = {}
+    
+    pipeline_execution_data[novel_id].update(execution_data)
+    
+    return {
+        "message": "Execution data updated successfully",
+        "novel_id": novel_id
+    } 

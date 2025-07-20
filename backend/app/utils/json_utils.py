@@ -48,6 +48,19 @@ def extract_json_from_string(text: str) -> Optional[str]:
     except json.JSONDecodeError:
         pass
     
+    # 尝试处理可能的编码问题
+    try:
+        # 移除可能的BOM标记
+        cleaned_text = text.strip()
+        if cleaned_text.startswith('\ufeff'):
+            cleaned_text = cleaned_text[1:]
+        
+        # 尝试解析
+        json.loads(cleaned_text)
+        return cleaned_text
+    except json.JSONDecodeError:
+        pass
+    
     # 查找被```json```包围的JSON
     json_pattern = r'```json\s*\n(.*?)\n```'
     match = re.search(json_pattern, text, re.DOTALL)
@@ -114,16 +127,29 @@ def extract_json_from_string(text: str) -> Optional[str]:
             except (ValueError, IndexError):
                 pass
     
-    # 查找以{开头，以}结尾的JSON对象
-    json_pattern = r'\{.*\}'
-    match = re.search(json_pattern, text, re.DOTALL)
-    if match:
-        json_str = match.group(0).strip()
-        try:
-            json.loads(json_str)
-            return json_str
-        except json.JSONDecodeError:
-            pass
+    # 查找以{开头，以}结尾的JSON对象 - 使用更精确的匹配
+    # 找到第一个{的位置
+    start_pos = text.find('{')
+    if start_pos != -1:
+        # 从第一个{开始，找到匹配的闭合}
+        brace_count = 0
+        end_pos = start_pos
+        for i in range(start_pos, len(text)):
+            if text[i] == '{':
+                brace_count += 1
+            elif text[i] == '}':
+                brace_count -= 1
+                if brace_count == 0:
+                    end_pos = i + 1
+                    break
+        
+        if brace_count == 0 and end_pos > start_pos:
+            json_str = text[start_pos:end_pos].strip()
+            try:
+                json.loads(json_str)
+                return json_str
+            except json.JSONDecodeError:
+                pass
     
     return None
 
@@ -249,13 +275,46 @@ def safe_extract_json_with_fallback(text: str, fallback_data: dict) -> dict:
         else:
             logger.warning("JSON appears to be truncated or malformed")
     
-    # 尝试提取JSON
-    json_str = extract_json_from_string(text)
-    if json_str:
+    # 尝试提取JSON - 增加重试机制
+    json_str = None
+    max_retries = 3
+    
+    for attempt in range(max_retries):
         try:
-            parsed_data = json.loads(json_str)
-            logger.info("Successfully extracted and parsed JSON")
-            
+            logger.info(f"Attempt {attempt + 1}: Extracting JSON from text...")
+            json_str = extract_json_from_string(text)
+            if json_str:
+                logger.info(f"Attempt {attempt + 1}: JSON string extracted, now parsing...")
+                parsed_data = json.loads(json_str)
+                logger.info(f"Successfully extracted and parsed JSON on attempt {attempt + 1}")
+                break
+            else:
+                logger.warning(f"Failed to extract JSON string on attempt {attempt + 1}")
+                # 如果是第一次尝试失败，尝试清理文本
+                if attempt == 0:
+                    # 移除可能的错误信息前缀
+                    cleaned_text = text
+                    error_prefixes = ["Error:", "Failed:", "Exception:", "Traceback:"]
+                    for prefix in error_prefixes:
+                        if cleaned_text.startswith(prefix):
+                            cleaned_text = cleaned_text[len(prefix):].strip()
+                    if cleaned_text != text:
+                        text = cleaned_text
+                        logger.info("Cleaned error prefixes from text")
+                continue
+        except json.JSONDecodeError as e:
+            logger.warning(f"JSON decode error on attempt {attempt + 1}: {e}")
+            if attempt == max_retries - 1:
+                break
+            continue
+        except Exception as e:
+            logger.warning(f"Unexpected error on attempt {attempt + 1}: {e}")
+            if attempt == max_retries - 1:
+                break
+            continue
+    
+    if json_str and 'parsed_data' in locals():
+        try:
             # 如果解析成功，进一步清理字符串值中的换行符
             if isinstance(parsed_data, dict):
                 for key, value in parsed_data.items():
@@ -278,23 +337,32 @@ def safe_extract_json_with_fallback(text: str, fallback_data: dict) -> dict:
                     logger.info("Added missing keys from fallback data")
                 
                 # 检查content字段是否被截断
-                if "content" in parsed_data and isinstance(parsed_data["content"], str):
+                if "content" in parsed_data:
                     content = parsed_data["content"]
-                    # 检查是否以不完整的句子结尾
-                    incomplete_endings = [
-                        "，", "。", "！", "？", "；", "：", "…", "——", "—", "-"
-                    ]
-                    if any(content.endswith(ending) for ending in incomplete_endings):
-                        logger.warning("Content appears to be truncated")
-                        # 尝试补全内容
-                        if content.endswith("，"):
-                            content += "故事继续展开。"
-                        elif content.endswith("。"):
-                            # 内容看起来完整
-                            pass
-                        else:
-                            content += "。"
+                    
+                    # 如果content是列表，将其合并为字符串
+                    if isinstance(content, list):
+                        logger.info("Content is a list, converting to string")
+                        content = "\n".join(str(item) for item in content)
                         parsed_data["content"] = content
+                    
+                    # 如果content是字符串，检查是否被截断
+                    if isinstance(content, str):
+                        # 检查是否以不完整的句子结尾
+                        incomplete_endings = [
+                            "，", "。", "！", "？", "；", "：", "…", "——", "—", "-"
+                        ]
+                        if any(content.endswith(ending) for ending in incomplete_endings):
+                            logger.warning("Content appears to be truncated")
+                            # 尝试补全内容
+                            if content.endswith("，"):
+                                content += "故事继续展开。"
+                            elif content.endswith("。"):
+                                # 内容看起来完整
+                                pass
+                            else:
+                                content += "。"
+                            parsed_data["content"] = content
                 
                 return parsed_data
             else:

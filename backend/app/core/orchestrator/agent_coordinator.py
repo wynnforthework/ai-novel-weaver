@@ -30,6 +30,8 @@ from ..agents.reader_engagement import ReaderEngagementAgent
 from ..agents.style_monitor import StyleMonitorAgent
 from ..agents.simulated_reader import SimulatedReaderAgent
 from ...services.llm_service import LLMService
+from sqlalchemy.orm import Session
+from ...db.models.novel import Novel as NovelORM, Volume as VolumeORM, Arc as ArcORM, Chapter as ChapterORM
 
 logger = logging.getLogger(__name__)
 
@@ -88,6 +90,15 @@ class QualityGate:
                     # 执行验证器
                     if hasattr(validator, 'validate'):
                         result = await validator.validate(content)
+                    elif validator_name == "world_consistency_validator":
+                        # WorldConsistencyValidator需要chapter对象和world_state
+                        mock_chapter = type('obj', (object,), {
+                            'content': content,
+                            'title': '验证章节',
+                            'summary': ''
+                        })
+                        world_state = coordinator.memory_manager.world_state
+                        result = validator.execute(mock_chapter, world_state)
                     else:
                         # 如果是普通代理，使用execute方法
                         result = validator.execute(content)
@@ -310,33 +321,51 @@ class AgentCoordinator:
         Returns:
             包含初始化结果的字典
         """
-        logger.info(f"Initializing novel with concept: {concept}")
+        logger.info(f"🚀 开始初始化小说，概念: {concept}")
+        logger.info(f"📋 初始配置: {initial_config.get('novel_config', {}).get('basic_settings', {}).get('title', '未命名')}")
         
-        # 步骤1: 使用ConfigArchitectAgent创建基础配置
-        config_response = self.config_architect.execute(f"创建一本基于以下概念的小说配置：{concept}", initial_config)
-        
-        # 步骤2: 使用StoryBlueprintAgent生成故事蓝图
-        blueprint = self.blueprint_agent.execute(concept)
-        
-        # 步骤3: 将故事蓝图保存到记忆管理器
         try:
-            # 尝试解析蓝图为结构化数据
-            # 注意：实际实现中可能需要更复杂的解析逻辑
-            self.memory_manager.set_story_blueprint({"full_blueprint": blueprint})
+            # 步骤1: 使用ConfigArchitectAgent创建基础配置
+            logger.info("⚙️ 步骤1: 使用ConfigArchitectAgent创建基础配置...")
+            config_response = self.config_architect.execute(f"创建一本基于以下概念的小说配置：{concept}", initial_config)
+            logger.info(f"✅ 配置创建成功: {config_response.get('novel_config', {}).get('basic_settings', {}).get('title', '未命名')}")
+            
+            # 步骤2: 使用StoryBlueprintAgent生成故事蓝图
+            logger.info("📝 步骤2: 使用StoryBlueprintAgent生成故事蓝图...")
+            blueprint = self.blueprint_agent.execute(concept)
+            logger.info(f"✅ 故事蓝图生成成功: {blueprint[:100]}...")
+            
+            # 步骤3: 将故事蓝图保存到记忆管理器
+            logger.info("💾 步骤3: 保存故事蓝图到记忆管理器...")
+            try:
+                # 尝试解析蓝图为结构化数据
+                # 注意：实际实现中可能需要更复杂的解析逻辑
+                self.memory_manager.set_story_blueprint({"full_blueprint": blueprint})
+                logger.info("✅ 故事蓝图已保存到记忆管理器")
+            except Exception as e:
+                logger.error(f"❌ 解析蓝图失败: {e}")
+                self.memory_manager.set_story_blueprint({"raw_blueprint": blueprint})
+                logger.info("✅ 原始蓝图已保存到记忆管理器")
+            
+            # 步骤4: 保存记忆状态
+            if db:
+                logger.info("💾 步骤4: 保存记忆状态到数据库...")
+                self.memory_manager.save_to_db(db)
+                logger.info("✅ 记忆状态已保存到数据库")
+            
+            logger.info("🎉 小说初始化完成")
+            return {
+                "status": "success",
+                "message": "Novel initialized successfully",
+                "blueprint": blueprint,
+                "config": config_response
+            }
         except Exception as e:
-            logger.error(f"Error parsing blueprint: {e}")
-            self.memory_manager.set_story_blueprint({"raw_blueprint": blueprint})
-        
-        # 步骤4: 保存记忆状态
-        if db:
-            self.memory_manager.save_to_db(db)
-        
-        return {
-            "status": "success",
-            "message": "Novel initialized successfully",
-            "blueprint": blueprint,
-            "config": config_response
-        }
+            logger.error(f"❌ 小说初始化失败: {e}", exc_info=True)
+            return {
+                "status": "error",
+                "message": str(e)
+            }
     
     def plan_next_step(self, novel: Novel) -> str:
         """
@@ -411,76 +440,164 @@ class AgentCoordinator:
             "world_state_updates": world_state,
             "character_updates": character_updates
         }
-    
-    def auto_create_novel_section(self, novel: Novel, target_chapters: int) -> Dict:
+    async def auto_create_novel_section(self, db: Session, novel_id: int, concept: str, chapter_count: int = 3) -> Dict[str, Any]:
         """
-        自动创建小说章节结构
-        
-        Args:
-            novel: 小说对象
-            target_chapters: 目标章节数
-            
-        Returns:
-            创建结果
+        自动创建小说的一个部分，包括情节弧线和多个章节
         """
-        logger.info(f"Auto creating novel sections for {target_chapters} chapters")
+        novel = db.query(NovelORM).filter(NovelORM.id == novel_id).first()
+        if not novel:
+            raise ValueError(f"Novel with id {novel_id} not found.")
         
-        try:
-            # 获取当前章节数
-            current_chapters = sum(len(arc.chapters) for volume in novel.volumes for arc in volume.arcs)
+        # 步骤1: 规划下一步行动
+        decision = self.plan_next_step(novel)
+        
+        results = {
+            "decision": decision,
+            "volumes": [],
+            "arcs": [],
+            "chapters": []
+        }
+        
+        # 步骤2: 根据决策执行相应操作
+        # 如果小说没有任何卷，总是创建第一个卷
+        if not novel.volumes:
+            logger.info("小说没有任何卷，创建第一个卷")
+            # 创建新卷
+            volume_title = f"第 1 卷"
+            new_volume = VolumeORM(title=volume_title, novel_id=novel.id)
+            novel.volumes.append(new_volume)
+            db.commit()
+            db.refresh(new_volume)
+            results["volumes"].append(new_volume)
             
-            if current_chapters >= target_chapters:
-                return {
-                    "status": "success",
-                    "message": f"已有 {current_chapters} 章节，无需创建更多"
-                }
+            # 创建情节弧线ORM对象（让流水线处理弧线大纲）
+            new_arc = ArcORM(
+                title=f"第 1 情节弧线",
+                summary="",  # 流水线会填充这个
+                volume_id=new_volume.id
+            )
+            new_volume.arcs.append(new_arc)
+            db.commit()
+            db.refresh(new_arc)
+            results["arcs"].append(new_arc)
             
-            # 计算需要创建的章节数
-            chapters_to_create = target_chapters - current_chapters
+            # 为新情节弧线创建章节，从第1章开始
+            for i in range(chapter_count):
+                chapter = await self._create_chapter_with_pipeline_helper(db, new_arc, novel, chapter_number=i+1)
+                results["chapters"].append(chapter)
+        
+        elif decision == "GENERATE_NEW_VOLUME" and novel.volumes:
+            # 创建新卷
+            volume_title = f"第 {len(novel.volumes) + 1} 卷"
+            new_volume = VolumeORM(title=volume_title, novel_id=novel.id)
+            novel.volumes.append(new_volume)
+            db.commit()
+            db.refresh(new_volume)
+            results["volumes"].append(new_volume)
             
-            # 使用规划智能体决定如何分配章节
-            planning_result = self.planning_agent.execute(novel)
+            # 创建情节弧线ORM对象（让流水线处理弧线大纲）
+            new_arc = ArcORM(
+                title=f"第 {len(new_volume.arcs) + 1} 情节弧线",
+                summary="",  # 流水线会填充这个
+                volume_id=new_volume.id
+            )
+            new_volume.arcs.append(new_arc)
+            db.commit()
+            db.refresh(new_arc)
+            results["arcs"].append(new_arc)
             
-            # 为现有的弧线创建章节
-            created_chapters = 0
-            for volume in novel.volumes:
-                for arc in volume.arcs:
-                    if created_chapters >= chapters_to_create:
-                        break
-                    
-                    # 为每个弧线创建一些章节
-                    chapters_for_arc = min(5, chapters_to_create - created_chapters)
-                    
-                    for i in range(chapters_for_arc):
-                        # 创建空章节对象，后续会被填充
-                        from ...db.models.novel import Chapter as ChapterORM
-                        new_chapter = ChapterORM(
-                            title=f"第{current_chapters + created_chapters + 1}章",
-                            summary="",
-                            content="",
-                            arc_id=arc.id
-                        )
-                        arc.chapters.append(new_chapter)
-                        created_chapters += 1
-                        
-                        if created_chapters >= chapters_to_create:
-                            break
-                
-                if created_chapters >= chapters_to_create:
-                    break
+            # 为新情节弧线创建章节，从第1章开始
+            for i in range(chapter_count):
+                chapter = await self._create_chapter_with_pipeline_helper(db, new_arc, novel, chapter_number=i+1)
+                results["chapters"].append(chapter)
+        
+        elif decision == "GENERATE_NEW_ARC":
+            # 获取最新卷
+            current_volume = novel.volumes[-1] if novel.volumes else None
+            if not current_volume:
+                raise ValueError("No volumes found in novel.")
             
-            return {
-                "status": "success",
-                "message": f"成功创建 {created_chapters} 个章节结构",
-                "created_chapters": created_chapters
-            }
+            # 创建情节弧线ORM对象（让流水线处理弧线大纲）
+            new_arc = ArcORM(
+                title=f"第 {len(current_volume.arcs) + 1} 情节弧线",
+                summary="",  # 流水线会填充这个
+                volume_id=current_volume.id
+            )
+            current_volume.arcs.append(new_arc)
+            db.commit()
+            db.refresh(new_arc)
+            results["arcs"].append(new_arc)
             
-        except Exception as e:
-            logger.error(f"Error auto creating novel sections: {e}")
-            return {
-                "status": "error",
-                "message": str(e)
-            }
+            # 为新情节弧线创建章节，从第1章开始
+            for i in range(chapter_count):
+                chapter = await self._create_chapter_with_pipeline_helper(db, new_arc, novel, chapter_number=i+1)
+                results["chapters"].append(chapter)
+        
+        else:  # GENERATE_CHAPTER
+            # 获取最新情节弧线
+            current_volume = novel.volumes[-1] if novel.volumes else None
+            if not current_volume:
+                raise ValueError("No volumes found in novel.")
+            
+            current_arc = current_volume.arcs[-1] if current_volume.arcs else None
+            if not current_arc:
+                raise ValueError("No arcs found in current volume.")
+            
+            # 计算全局章节编号：获取小说中所有章节的总数
+            total_chapters = sum(len(arc.chapters) for volume in novel.volumes for arc in volume.arcs)
+            
+            # 为当前情节弧线创建新章节，从全局下一章开始
+            for i in range(chapter_count):
+                chapter = await self._create_chapter_with_pipeline_helper(db, current_arc, novel, chapter_number=total_chapters + i + 1)
+                results["chapters"].append(chapter)
+        
+        return results
+
+    async def _create_chapter_with_pipeline_helper(self,db: Session, arc: ArcORM, novel: NovelORM, chapter_number: int = None) -> ChapterORM:
+        """辅助函数：使用流水线模式创建章节"""
+        novel_config = novel.config or {}
+        
+        # 确定章节编号
+        if chapter_number is None:
+            chapter_number = len(arc.chapters) + 1
+        
+        # 创建临时章节对象 - 标题只保存内容部分，不包含"第x章"前缀
+        temp_chapter = ChapterORM(
+            title="",  # 初始为空，由流水线生成内容标题
+            summary="",
+            content="",
+            arc_id=arc.id
+        )
+        arc.chapters.append(temp_chapter)
+        db.commit()
+        db.refresh(temp_chapter)
+        
+        # 使用流水线模式创建章节
+        pipeline_result = await self.create_chapter_with_pipeline(
+            temp_chapter,   # 章节对象
+            novel,
+            language=novel_config.get("language", "Chinese"),
+            word_count_min=novel_config.get("word_count_min", 1000),
+            word_count_max=novel_config.get("word_count_max", 3000),
+            chapter_number=chapter_number  # 传递章节编号
+        )
+        
+        if pipeline_result.get("status") == "success":
+            chapter_data = pipeline_result.get("chapter", {})
+            temp_chapter.title = chapter_data.get("title", temp_chapter.title)
+            temp_chapter.summary = chapter_data.get("summary", temp_chapter.summary)
+            temp_chapter.content = chapter_data.get("content", temp_chapter.content)
+            
+            # 如果流水线产生了弧线大纲，更新弧线对象
+            pipeline_data = pipeline_result.get("pipeline_result", {})
+            if "arc_outline" in pipeline_data and not arc.summary:
+                arc.summary = pipeline_data["arc_outline"]
+                logger.info(f"更新弧线大纲: {arc.title}")
+            
+            db.commit()
+            db.refresh(temp_chapter)
+        
+        return temp_chapter
 
     def analyze_novel_quality(self, novel: Novel) -> Dict:
         """
@@ -732,11 +849,30 @@ class AgentCoordinator:
         # 执行代理
         try:
             if step.stage == PipelineStage.BLUEPRINT:
-                result = agent.execute(inputs.get("concept", ""))
+                # 检查是否已经有故事蓝图
+                if self.memory_manager.blueprint and self.memory_manager.blueprint.get("full_blueprint"):
+                    logger.info("跳过故事蓝图生成，使用已有的蓝图")
+                    result = self.memory_manager.blueprint["full_blueprint"]
+                else:
+                    result = agent.execute(inputs.get("concept", ""))
             elif step.stage == PipelineStage.ARC_OUTLINE:
-                result = agent.execute(inputs.get("blueprint", ""), json.dumps(inputs.get("memory_context", {})))
+                # 检查是否已经有弧线大纲
+                if self.memory_manager.current_arc_outline:
+                    logger.info("跳过弧线大纲生成，使用已有的弧线大纲")
+                    result = self.memory_manager.current_arc_outline
+                else:
+                    result = agent.execute(inputs.get("blueprint", ""), json.dumps(inputs.get("memory_context", {})))
             elif step.stage == PipelineStage.CHAPTER_SUMMARY:
-                result = agent.execute(inputs.get("arc_outline", ""), json.dumps(inputs.get("memory_context", {})))
+                # SummaryAgent只接受2个参数：arc_outline和context
+                arc_outline = inputs.get("arc_outline", "")
+                memory_context = json.dumps(inputs.get("memory_context", {}))
+                
+                # 如果有章节编号，将其添加到弧线大纲中
+                chapter_number = inputs.get("chapter_number")
+                if chapter_number:
+                    arc_outline = f"### 当前章节：第{chapter_number}章\n\n{arc_outline}"
+                
+                result = agent.execute(arc_outline, memory_context)
             elif step.stage == PipelineStage.CHAPTER_CONTENT:
                 result = agent.execute(
                     inputs.get("chapter_summary", ""),
@@ -759,6 +895,9 @@ class AgentCoordinator:
                 result = agent.execute(inputs.get("chapter_content", ""))
             else:
                 result = agent.execute(inputs)
+            
+            # 保存执行数据到流水线监控系统
+            self._save_pipeline_execution_data(step, result, inputs)
             
             # 记录执行历史
             self.execution_history.append({
@@ -854,7 +993,7 @@ class AgentCoordinator:
                     # 创建模拟章节对象
                     mock_chapter = type('obj', (object,), {
                         'content': content,
-                        'title': inputs.get('title', '未命名章节'),
+                        'title': inputs.get('existing_title', '未命名章节'),
                         'summary': inputs.get('chapter_summary', '')
                     })
                     
@@ -915,6 +1054,14 @@ class AgentCoordinator:
         pipeline_data = inputs.copy()
         
         for step in self.pipeline_steps:
+            # 检查是否已经跳过某些步骤
+            if step.stage == PipelineStage.BLUEPRINT and "blueprint" in pipeline_data:
+                logger.info("跳过故事蓝图生成，使用已有的蓝图")
+                continue
+            elif step.stage == PipelineStage.ARC_OUTLINE and "arc_outline" in pipeline_data:
+                logger.info("跳过弧线大纲生成，使用已有的大纲")
+                continue
+            
             self.current_stage = step.stage
             result = await self.execute_pipeline_step(step, pipeline_data)
             
@@ -1020,7 +1167,8 @@ class AgentCoordinator:
     async def create_chapter_with_pipeline(self, chapter: Chapter, novel: Novel, 
                                          language: str = "Chinese", 
                                          word_count_min: int = 1000, 
-                                         word_count_max: int = 3000) -> Dict:
+                                         word_count_max: int = 3000,
+                                         chapter_number: int = None) -> Dict:
         """
         使用流水线模式创建章节
         
@@ -1039,7 +1187,7 @@ class AgentCoordinator:
         try:
             # 准备输入数据
             inputs = {
-                "concept": novel.concept or "继续故事发展",
+                "concept": novel.high_level_concept or "继续故事发展",
                 "config": {
                     "language": language,
                     "word_count_min": word_count_min,
@@ -1049,12 +1197,14 @@ class AgentCoordinator:
                 "language": language,
                 "word_count_min": word_count_min,
                 "word_count_max": word_count_max,
-                "existing_title": chapter.title
+                "existing_title": chapter.title,
+                "chapter_number": chapter_number  # 使用传递的章节编号
             }
             
-            # 如果已有弧线大纲，跳过前面的步骤
+            # 如果已有弧线大纲，添加到输入中
             if self.memory_manager.current_arc_outline:
                 inputs["arc_outline"] = self.memory_manager.current_arc_outline
+                logger.info("使用已有的弧线大纲")
             
             # 执行质量闭环
             result = await self.generate_chapter_with_quality_loop(inputs)
@@ -1073,8 +1223,23 @@ class AgentCoordinator:
                         fallback_data = {"content": chapter_content}
                         parsed_content = safe_extract_json_with_fallback(chapter_content, fallback_data)
                         chapter.content = parsed_content.get('content', chapter_content)
-                        if 'title' in parsed_content and not chapter.title:
-                            chapter.title = parsed_content['title']
+                        # 处理标题：只保存内容部分，去除"第x章"前缀
+                        if 'title' in parsed_content:
+                            title = parsed_content['title']
+                            # 去除"第x章"前缀，只保留内容部分
+                            if title.startswith('第') and '章' in title:
+                                # 找到"章"的位置，取后面的内容
+                                chapter_index = title.find('章')
+                                if chapter_index != -1:
+                                    content_title = title[chapter_index + 1:].strip()
+                                    # 如果内容为空或只有标点符号，使用默认标题
+                                    if not content_title or content_title in ['：', ':', '、', '，', ',']:
+                                        content_title = "未命名章节"
+                                    chapter.title = content_title
+                                else:
+                                    chapter.title = title
+                            else:
+                                chapter.title = title
                     else:
                         chapter.content = chapter_content
                 
@@ -1111,6 +1276,7 @@ class AgentCoordinator:
                 "status": "error",
                 "message": str(e)
             }
+
     def _generate_novel_recommendations(self, chapters: List[Dict], overall_quality: float, pass_rate: float) -> List[str]:
         """
         基于章节质量生成小说改进建议
@@ -1165,3 +1331,27 @@ class AgentCoordinator:
                 recommendations.append(f"多个章节在 {issue} 方面存在问题，建议统一改进")
         
         return recommendations
+    
+    def _save_pipeline_execution_data(self, step: PipelineStep, result: Any, inputs: Dict[str, Any]):
+        """保存流水线执行数据到监控系统"""
+        try:
+            import requests
+            
+            # 准备执行数据
+            execution_data = {
+                f"{step.stage.value}_{step.agent_name}": {
+                    "stage": step.stage.value,
+                    "agent": step.agent_name,
+                    "inputs": inputs,
+                    "result": result,
+                    "executed_at": datetime.now().isoformat(),
+                    "success": True
+                }
+            }
+            
+            # 发送到流水线监控API
+            url = f"http://localhost:8000/api/v1/novels/{self.novel_id}/pipeline/update-execution-data"
+            requests.post(url, json=execution_data, timeout=30)
+            
+        except Exception as e:
+            logger.warning(f"保存流水线执行数据失败: {str(e)}")
