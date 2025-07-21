@@ -169,6 +169,12 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
     }
   };
 
+  // 计算进度百分比
+  const getProgressPercentage = (currentChapter: number, totalChapters: number): number => {
+    if (totalChapters <= 0) return 0;
+    return Math.min((currentChapter / totalChapters) * 100, 100);
+  };
+
   // 计算预计剩余时间（基于当前进度和已用时间）
   const calculateEstimatedTime = (currentProgress: number, elapsedSeconds: number): string => {
     if (currentProgress <= 0 || elapsedSeconds <= 0) {
@@ -218,6 +224,10 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
     setError(null);
     setShowPipelineMonitor(false);
     setGeneratedNovelId(null);
+
+    // 重置计时器
+    setTaskStartTime(null);
+    setElapsedTime(0);
   };
 
   // 当模态框打开时重置状态
@@ -244,6 +254,11 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
 
     setIsGenerating(true);
     setError(null);
+
+    // 设置任务开始时间
+    const startTime = new Date();
+    setTaskStartTime(startTime);
+    setElapsedTime(0);
 
     try {
       // 使用新的任务API
@@ -446,8 +461,8 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
     }
   };
 
-  // 获取进度百分比
-  const getProgressPercentage = () => {
+  // 获取当前任务的进度百分比
+  const getCurrentProgressPercentage = () => {
     if (!progress) return 0;
     if (progress.completed) return 100;
 
@@ -608,7 +623,7 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
             <div className="w-full bg-gray-200 rounded-full h-3">
               <div
                 className="bg-blue-600 h-3 rounded-full transition-all duration-300"
-                style={{ width: `${getProgressPercentage()}%` }}
+                style={{ width: `${getCurrentProgressPercentage()}%` }}
               />
             </div>
 
@@ -629,24 +644,51 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
                   </div>
                 )
               ) : (
-                <div className="space-y-1">
+                <div className="space-y-2">
+                  {/* 章节进度 */}
                   <div>
                     章节进度: {progress?.step || 0}/{progress?.stats?.total_chapters || targetChapters || 50}
-                    {progress?.stats?.estimated_remaining_minutes && progress.stats.estimated_remaining_minutes > 0 ? (
-                      <span> - 预计还需要 {progress.stats.estimated_remaining_minutes} 分钟</span>
-                    ) : (
-                      <span> - 预计还需要 {Math.max(0, ((progress?.stats?.total_chapters || targetChapters || 50) - (progress?.step || 0)) * 2)} 分钟</span>
-                    )}
+                  </div>
+
+                  {/* 时间信息 */}
+                  <div className="flex items-center justify-between text-sm">
+                    <div className="flex items-center space-x-4">
+                      <span className="text-blue-600">
+                        ⏱️ 已用时间: {formatElapsedTime(elapsedTime)}
+                      </span>
+                      {elapsedTime > 0 && progress && (
+                        <span className="text-green-600">
+                          ⏳ 预计剩余: {calculateEstimatedTime(getProgressPercentage(progress.step || 0, progress?.stats?.total_chapters || targetChapters || 50), elapsedTime)}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {progress?.stats?.current_chapter && progress?.stats?.total_chapters && (
-                    <div className="text-xs text-gray-400">
-                      当前章节: {progress.stats.chapter_title || `第${progress.stats.current_chapter}章`}
-                      {progress.stats.avg_time_per_chapter && progress.stats.avg_time_per_chapter > 0 && (
-                        <span className="ml-2">
-                          平均每章 {Math.round(progress.stats.avg_time_per_chapter)} 秒
-                        </span>
+                    <div className="text-xs text-gray-400 space-y-1">
+                      <div>
+                        当前章节: {progress.stats.chapter_title || `第${progress.stats.current_chapter}章`}
+                        {progress.stats.avg_time_per_chapter && progress.stats.avg_time_per_chapter > 0 && (
+                          <span className="ml-2">
+                            平均每章 {Math.round(progress.stats.avg_time_per_chapter)} 秒
+                          </span>
+                        )}
+                      </div>
+
+                      {/* 详细时间统计 */}
+                      {elapsedTime > 0 && (
+                        <div className="flex items-center space-x-4 text-xs text-gray-500">
+                          <span>
+                            📊 平均速度: {progress.step > 0 ? Math.round(elapsedTime / progress.step) : 0} 秒/章
+                          </span>
+                          {progress.step > 0 && (
+                            <span>
+                              🎯 完成率: {Math.round(getProgressPercentage(progress.step, progress?.stats?.total_chapters || targetChapters || 50))}%
+                            </span>
+                          )}
+                        </div>
                       )}
+
                       {/* <div className="text-xs text-gray-500 mt-1">
                         调试：stats = {JSON.stringify(progress.stats, null, 2)}
                       </div> */}
