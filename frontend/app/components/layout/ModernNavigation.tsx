@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { Menu, BookOpen, Search, Zap, Home, List, Settings, HelpCircle } from 'lucide-react';
+import { Menu, BookOpen, Search, Zap, Home, List, Settings, HelpCircle, Plus, CheckSquare } from 'lucide-react';
 
 interface NavigationItem {
   id: string;
@@ -82,6 +82,25 @@ export default function ModernNavigation({
     setIsMobileMenuOpen(false);
   };
 
+  const handleTaskManager = () => {
+    window.location.href = '/?view=task_manager';
+    setIsMobileMenuOpen(false);
+  };
+
+  const handleAutoNovel = () => {
+    // 触发一键写小说模态框
+    const event = new CustomEvent('openAutoNovelModal');
+    window.dispatchEvent(event);
+    setIsMobileMenuOpen(false);
+  };
+
+  const handleCreateNovel = () => {
+    // 触发新建小说模态框
+    const event = new CustomEvent('openCreateNovelModal');
+    window.dispatchEvent(event);
+    setIsMobileMenuOpen(false);
+  };
+
   const NavItems = ({ mobile = false }: { mobile?: boolean }) => (
     <div className={cn(
       "flex gap-1",
@@ -150,6 +169,41 @@ export default function ModernNavigation({
             <Button
               variant="ghost"
               size="sm"
+              onClick={handleTaskManager}
+              className="gap-2"
+              title="任务管理"
+            >
+              <CheckSquare className="w-4 h-4" />
+              <span className="hidden lg:inline">任务管理</span>
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleAutoNovel}
+              className="gap-2"
+              title="一键写小说"
+            >
+              <Zap className="w-4 h-4" />
+              <span className="hidden lg:inline">一键写小说</span>
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleCreateNovel}
+              className="gap-2"
+              title="新建小说"
+            >
+              <Plus className="w-4 h-4" />
+              <span className="hidden lg:inline">新建小说</span>
+            </Button>
+
+            <div className="w-px h-6 bg-border mx-2" />
+
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={handleHelp}
               className="gap-2"
               title="帮助"
@@ -197,22 +251,54 @@ export default function ModernNavigation({
                     <Button
                       variant="ghost"
                       size="default"
-                      onClick={handleHelp}
+                      onClick={handleTaskManager}
                       className="w-full justify-start gap-2"
                     >
-                      <HelpCircle className="w-4 h-4" />
-                      帮助
+                      <CheckSquare className="w-4 h-4" />
+                      任务管理
                     </Button>
 
                     <Button
                       variant="ghost"
                       size="default"
-                      onClick={handleSettings}
+                      onClick={handleAutoNovel}
                       className="w-full justify-start gap-2"
                     >
-                      <Settings className="w-4 h-4" />
-                      设置
+                      <Zap className="w-4 h-4" />
+                      一键写小说
                     </Button>
+
+                    <Button
+                      variant="ghost"
+                      size="default"
+                      onClick={handleCreateNovel}
+                      className="w-full justify-start gap-2"
+                    >
+                      <Plus className="w-4 h-4" />
+                      新建小说
+                    </Button>
+
+                    <div className="border-t pt-2 mt-2">
+                      <Button
+                        variant="ghost"
+                        size="default"
+                        onClick={handleHelp}
+                        className="w-full justify-start gap-2"
+                      >
+                        <HelpCircle className="w-4 h-4" />
+                        帮助
+                      </Button>
+
+                      <Button
+                        variant="ghost"
+                        size="default"
+                        onClick={handleSettings}
+                        className="w-full justify-start gap-2"
+                      >
+                        <Settings className="w-4 h-4" />
+                        设置
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </SheetContent>

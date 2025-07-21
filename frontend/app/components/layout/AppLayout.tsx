@@ -79,15 +79,8 @@ export default function AppLayout({
         );
       
       case 'container':
-        const navigationHeight = navigationType === 'none' ? 0 : 
-                                navigationType === 'modern' ? 64 : 60;
         return (
-          <div 
-            className={`min-h-screen bg-gray-50 ${className}`}
-            style={{ 
-              minHeight: navigationType === 'none' ? '100vh' : `calc(100vh - ${navigationHeight}px)` 
-            }}
-          >
+          <div className={`min-h-screen bg-gray-50 ${className}`}>
             <div className="container mx-auto px-4 py-8">
               {children}
             </div>
@@ -113,7 +106,7 @@ export default function AppLayout({
 
   // 有导航的布局
   return (
-    <div className="h-screen overflow-hidden">
+    <div className="min-h-screen">
       {renderNavigation()}
       {renderContent()}
     </div>

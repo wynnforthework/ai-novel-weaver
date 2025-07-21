@@ -2,12 +2,44 @@ import os
 import openai
 import requests
 import json
+import time
 from dotenv import load_dotenv
 from typing import Dict, List, Optional, Any
 from enum import Enum
 import logging
 
 logger = logging.getLogger(__name__)
+
+class LLMSettings:
+    """前端LLM设置数据结构"""
+    def __init__(self, settings_dict: Optional[Dict] = None):
+        if settings_dict is None:
+            settings_dict = {}
+
+        self.mode = settings_dict.get('mode', 'auto')  # 'auto' or 'manual'
+        self.task_specific = settings_dict.get('taskSpecific', False)
+        self.default_model = settings_dict.get('defaultModel', 'gpt-4')
+        self.default_url = settings_dict.get('defaultUrl', 'https://api.openai.com/v1')
+
+        # 任务特定模型
+        self.task_models = settings_dict.get('taskModels', {})
+
+        # 内置提供商
+        self.providers = settings_dict.get('providers', {
+            'openrouter': {
+                'url': 'https://openrouter.ai/api/v1',
+                'model': 'anthropic/claude-3-sonnet',
+                'enabled': True
+            },
+            'moonlight': {
+                'url': 'https://api.moonlight.ai/v1',
+                'model': 'moonlight/creative-writer',
+                'enabled': False
+            }
+        })
+
+        # 自定义提供商
+        self.custom_providers = settings_dict.get('customProviders', [])
 
 class ModelProvider(Enum):
     OPENAI = "openai"
@@ -107,36 +139,74 @@ class LLMService:
     The .env file is included in .gitignore and will not be committed to git.
     """
     
-    def __init__(self):
+    def __init__(self, llm_settings: Optional[LLMSettings] = None):
         # Construct the path to the .env file located in the `backend` directory
         dotenv_path = os.path.join(os.path.dirname(__file__), '..', '..', '.env')
         # Load environment variables from the specified .env file
         load_dotenv(dotenv_path=dotenv_path)
-        
-        self.api_key = os.getenv("MOONSHOT_API_KEY")
-        # self.api_key = os.getenv("OPENROUTER_API_KEY")
+
+        # 使用前端设置或默认设置
+        self.settings = llm_settings or LLMSettings()
+
+        # 获取API密钥和URL
+        self.api_key, self.base_url, self.current_model = self._get_current_provider_config()
+
         if not self.api_key:
-            raise ValueError("OPENROUTER_API_KEY not found in environment variables. "
-                             "Please set it in the backend/.env file.")
-        
-        # Initialize the OpenAI client to point to the OpenRouter API
-        self.client = openai.OpenAI(
-            base_url="https://api.moonshot.cn/v1",
-            # base_url="https://openrouter.ai/api/v1",
-            api_key=self.api_key,
-            default_headers={
-                "HTTP-Referer": "http://localhost:3000", # Can be your app's URL
-                "X-Title": "AI Novel Weaver", # Can be your app's name
-            },
-        )
-        
+            # 如果没有配置API密钥，尝试从环境变量获取
+            self.api_key = os.getenv("OPENROUTER_API_KEY") or os.getenv("MOONSHOT_API_KEY")
+            if not self.api_key:
+                logger.warning("No API key found in settings or environment variables")
+
+        # Initialize the OpenAI client
+        self.client = self._create_openai_client()
+
         # 初始化可用模型配置
         self.available_models = self._initialize_model_configs()
-        
+
         # 从持久化配置加载当前模型设置
         self.current_models = _config_manager.load_config()
-        
-        logger.info(f"LLMService initialized with models: {[(task.value, model) for task, model in self.current_models.items()]}")
+
+        logger.info(f"LLMService initialized with settings mode: {self.settings.mode}, base_url: {self.base_url}")
+        logger.info(f"Current models: {[(task.value, model) for task, model in self.current_models.items()]}")
+
+    def _get_current_provider_config(self) -> tuple[str, str, str]:
+        """根据设置获取当前提供商的配置"""
+        # 如果是手动模式，使用默认配置
+        if self.settings.mode == 'manual':
+            return "", self.settings.default_url, self.settings.default_model
+
+        # 自动模式：优先使用启用的内置提供商
+        for provider_name, config in self.settings.providers.items():
+            if config.get('enabled', False):
+                return "", config.get('url', ''), config.get('model', '')
+
+        # 检查自定义提供商
+        for provider in self.settings.custom_providers:
+            if provider.get('enabled', False):
+                return provider.get('apiKey', ''), provider.get('url', ''), provider.get('model', '')
+
+        # 默认配置
+        return "", self.settings.default_url, self.settings.default_model
+
+    def _create_openai_client(self) -> openai.OpenAI:
+        """创建OpenAI客户端"""
+        headers = {
+            "HTTP-Referer": "http://localhost:3000",
+            "X-Title": "AI Novel Weaver",
+        }
+
+        return openai.OpenAI(
+            base_url=self.base_url,
+            api_key=self.api_key or "dummy-key",  # 如果没有API密钥，使用占位符
+            default_headers=headers,
+        )
+
+    def update_settings(self, llm_settings: LLMSettings):
+        """更新LLM设置"""
+        self.settings = llm_settings
+        self.api_key, self.base_url, self.current_model = self._get_current_provider_config()
+        self.client = self._create_openai_client()
+        logger.info(f"LLM settings updated: mode={self.settings.mode}, base_url={self.base_url}")
 
     def _get_provider_from_model_id(self, model_id: str) -> ModelProvider:
         """根据模型ID判断提供商"""
@@ -473,6 +543,35 @@ class LLMService:
         """获取当前任务类型使用的模型"""
         return self.current_models.get(task_type, "openai/gpt-4o")
 
+    def _select_model_for_task(self, task_type: Optional[TaskType]) -> str:
+        """根据前端设置选择模型"""
+        # 如果是手动模式，使用默认模型
+        if self.settings.mode == 'manual':
+            return self.settings.default_model
+
+        # 如果启用了任务特定模型
+        if self.settings.task_specific and task_type:
+            task_key = self._task_type_to_key(task_type)
+            task_model_config = self.settings.task_models.get(task_key)
+            if task_model_config:
+                return task_model_config.get('model', self.settings.default_model)
+
+        # 自动模式：使用当前提供商的模型
+        return self.current_model or self.settings.default_model
+
+    def _task_type_to_key(self, task_type: TaskType) -> str:
+        """将TaskType转换为前端设置中的键"""
+        mapping = {
+            TaskType.CREATIVE_WRITING: 'story_generation',
+            TaskType.CHARACTER_DEVELOPMENT: 'character_development',
+            TaskType.WORLD_BUILDING: 'world_building',
+            TaskType.PLOT_DEVELOPMENT: 'story_generation',
+            TaskType.DIALOGUE: 'character_development',
+            TaskType.EDITING: 'story_generation',
+            TaskType.ANALYSIS: 'story_generation'
+        }
+        return mapping.get(task_type, 'story_generation')
+
     def generate_text(self, prompt: str, model: Optional[str] = None, 
                      task_type: Optional[TaskType] = None, max_tokens: Optional[int] = None,
                      temperature: Optional[float] = None, max_retries: int = 3,
@@ -498,12 +597,9 @@ class LLMService:
         
         # 确定使用的模型
         if model is None:
-            if task_type is not None:
-                model = self.get_current_model_for_task(task_type)
-            else:
-                model = "openai/gpt-4o"  # 默认模型
-        
-        model = "moonshot-v1-auto"  # 使用正确的Moonshot模型名称 
+            model = self._select_model_for_task(task_type)
+
+        logger.info(f"Using model: {model} for task: {task_type}")
         # 获取模型配置
         model_config = self.available_models.get(model)
         if model_config:

@@ -121,14 +121,28 @@ export default function SettingsPage() {
   const handleSave = async () => {
     setIsSaving(true);
     setSaveStatus('idle');
-    
+
     try {
+      // 保存到本地存储
       localStorage.setItem('llm_settings', JSON.stringify(settings));
-      
-      // 模拟API调用
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      setSaveStatus('success');
+
+      // 发送到后端API
+      const response = await fetch('http://localhost:8000/api/v1/settings/llm-settings', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(settings)
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        console.log('Settings saved to backend:', result);
+        setSaveStatus('success');
+      } else {
+        throw new Error('Failed to save settings to backend');
+      }
+
       setTimeout(() => setSaveStatus('idle'), 3000);
     } catch (error) {
       console.error('Failed to save settings:', error);

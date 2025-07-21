@@ -18,7 +18,7 @@ Base.metadata.create_all(bind=engine)
 
 
 from .api.v1 import novels, chapters, workspace, database, pipeline, novel_structure, llm_models, auto_novel
-from .api.v1 import book_analysis, characters
+from .api.v1 import book_analysis, characters, llm_settings
 # from .api.v1 import visualizations
 
 app = FastAPI(
@@ -61,6 +61,7 @@ api_router.include_router(llm_models.router, prefix="/llm", tags=["LLM Models"])
 api_router.include_router(auto_novel.router, prefix="/auto-novel", tags=["Auto Novel"])
 api_router.include_router(book_analysis.router, prefix="/book-analysis", tags=["Book Analysis"])
 api_router.include_router(characters.router, prefix="/novels", tags=["Characters"])
+api_router.include_router(llm_settings.router, prefix="/settings", tags=["LLM Settings"])
 
 # 导入任务API
 from .api.v1 import tasks

@@ -1,0 +1,147 @@
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+from typing import Dict, List, Optional, Any
+import logging
+
+from app.services.llm_service import LLMSettings
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter()
+
+# 全局LLM设置实例
+_current_llm_settings: Optional[LLMSettings] = None
+
+class CustomProvider(BaseModel):
+    id: str
+    name: str
+    url: str
+    model: str
+    enabled: bool
+    apiKey: Optional[str] = None
+
+class LLMSettingsRequest(BaseModel):
+    mode: str  # 'auto' or 'manual'
+    taskSpecific: bool
+    defaultModel: str
+    defaultUrl: str
+    taskModels: Dict[str, Dict[str, str]]
+    providers: Dict[str, Dict[str, Any]]
+    customProviders: List[CustomProvider]
+
+class LLMSettingsResponse(BaseModel):
+    success: bool
+    message: str
+    settings: Optional[Dict[str, Any]] = None
+
+@router.post("/llm-settings", response_model=LLMSettingsResponse)
+async def update_llm_settings(settings: LLMSettingsRequest):
+    """更新LLM设置"""
+    try:
+        global _current_llm_settings
+        
+        # 转换为内部格式
+        settings_dict = {
+            'mode': settings.mode,
+            'taskSpecific': settings.taskSpecific,
+            'defaultModel': settings.defaultModel,
+            'defaultUrl': settings.defaultUrl,
+            'taskModels': settings.taskModels,
+            'providers': settings.providers,
+            'customProviders': [provider.dict() for provider in settings.customProviders]
+        }
+        
+        # 创建LLMSettings实例
+        _current_llm_settings = LLMSettings(settings_dict)
+        
+        logger.info(f"LLM settings updated: mode={settings.mode}, defaultModel={settings.defaultModel}")
+        
+        return LLMSettingsResponse(
+            success=True,
+            message="LLM设置已更新",
+            settings=settings_dict
+        )
+        
+    except Exception as e:
+        logger.error(f"Failed to update LLM settings: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"更新LLM设置失败: {str(e)}")
+
+@router.get("/llm-settings", response_model=Dict[str, Any])
+async def get_llm_settings():
+    """获取当前LLM设置"""
+    try:
+        global _current_llm_settings
+        
+        if _current_llm_settings is None:
+            # 返回默认设置
+            default_settings = LLMSettings()
+            return {
+                'mode': default_settings.mode,
+                'taskSpecific': default_settings.task_specific,
+                'defaultModel': default_settings.default_model,
+                'defaultUrl': default_settings.default_url,
+                'taskModels': default_settings.task_models,
+                'providers': default_settings.providers,
+                'customProviders': default_settings.custom_providers
+            }
+        
+        return {
+            'mode': _current_llm_settings.mode,
+            'taskSpecific': _current_llm_settings.task_specific,
+            'defaultModel': _current_llm_settings.default_model,
+            'defaultUrl': _current_llm_settings.default_url,
+            'taskModels': _current_llm_settings.task_models,
+            'providers': _current_llm_settings.providers,
+            'customProviders': _current_llm_settings.custom_providers
+        }
+        
+    except Exception as e:
+        logger.error(f"Failed to get LLM settings: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"获取LLM设置失败: {str(e)}")
+
+@router.post("/llm-settings/test", response_model=Dict[str, Any])
+async def test_llm_provider(provider_config: Dict[str, Any]):
+    """测试LLM提供商连接"""
+    try:
+        import openai
+        
+        # 创建临时客户端测试连接
+        client = openai.OpenAI(
+            base_url=provider_config.get('url'),
+            api_key=provider_config.get('apiKey', 'test-key'),
+            default_headers={
+                "HTTP-Referer": "http://localhost:3000",
+                "X-Title": "AI Novel Weaver",
+            }
+        )
+        
+        # 发送测试请求
+        response = client.chat.completions.create(
+            model=provider_config.get('model', 'gpt-3.5-turbo'),
+            messages=[{"role": "user", "content": "Hello, this is a test message."}],
+            max_tokens=10,
+            timeout=10
+        )
+        
+        if response.choices and response.choices[0].message.content:
+            return {
+                "success": True,
+                "message": "连接测试成功",
+                "response": response.choices[0].message.content.strip()
+            }
+        else:
+            return {
+                "success": False,
+                "message": "连接测试失败：无响应内容"
+            }
+            
+    except Exception as e:
+        logger.error(f"LLM provider test failed: {str(e)}")
+        return {
+            "success": False,
+            "message": f"连接测试失败: {str(e)}"
+        }
+
+def get_current_llm_settings() -> Optional[LLMSettings]:
+    """获取当前的LLM设置（供其他模块使用）"""
+    return _current_llm_settings

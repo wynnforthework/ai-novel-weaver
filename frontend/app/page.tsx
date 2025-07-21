@@ -16,7 +16,7 @@ import AppLayout from './components/layout/AppLayout';
 import { NovelGrid } from './components/layout/ResponsiveGrid';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardTitle } from '@/components/ui/card';
-import { BookOpen, Plus, Zap, Settings } from 'lucide-react';
+import { BookOpen, Plus } from 'lucide-react';
 
 // 现有的接口定义保持不变
 interface Novel {
@@ -67,6 +67,25 @@ function HomeContent() {
   const view = searchParams.get('view') || 'list';
   const novelId = searchParams.get('novelId');
   const stage = searchParams.get('stage');
+
+  // 监听导航栏的自定义事件
+  useEffect(() => {
+    const handleOpenAutoNovelModal = () => {
+      setShowAutoNovelModal(true);
+    };
+
+    const handleOpenCreateNovelModal = () => {
+      setShowCreateModal(true);
+    };
+
+    window.addEventListener('openAutoNovelModal', handleOpenAutoNovelModal);
+    window.addEventListener('openCreateNovelModal', handleOpenCreateNovelModal);
+
+    return () => {
+      window.removeEventListener('openAutoNovelModal', handleOpenAutoNovelModal);
+      window.removeEventListener('openCreateNovelModal', handleOpenCreateNovelModal);
+    };
+  }, []);
 
   const fetchNovels = React.useCallback(async () => {
     try {
@@ -326,34 +345,8 @@ function HomeContent() {
                 <h1 className="text-3xl font-bold text-foreground">我的小说</h1>
                 <p className="text-muted-foreground mt-1">管理和创作您的小说作品</p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => window.location.href = '/?view=task_manager'}
-                  className="gap-2"
-                >
-                  <Settings className="w-4 h-4" />
-                  任务管理
-                </Button>
-
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setShowAutoNovelModal(true)}
-                  className="gap-2"
-                >
-                  <Zap className="w-4 h-4" />
-                  一键写小说
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={() => setShowCreateModal(true)}
-                  className="gap-2"
-                >
-                  <Plus className="w-4 h-4" />
-                  新建小说
-                </Button>
+              <div className="text-sm text-muted-foreground">
+                使用顶部导航栏的按钮来管理小说：任务管理、一键写小说、新建小说
               </div>
             </div>
 
