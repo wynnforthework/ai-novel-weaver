@@ -8,10 +8,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Zap, Download, BookOpen, X, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { Zap, Download, BookOpen, X, AlertCircle, Bot } from 'lucide-react';
 import ChapterProgressMonitor from './ChapterProgressMonitor';
-import AgentMonitor from './AgentMonitor';
 
 interface GenerationProgress {
   stage: string;
@@ -289,53 +287,51 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
           </div>
         ) : (
           <div className="space-y-6">
-            <Tabs defaultValue="progress" className="w-full">
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="progress">生成进度</TabsTrigger>
-                <TabsTrigger value="agents">智能体监控</TabsTrigger>
-              </TabsList>
+            {/* 章节进度监控 */}
+            <ChapterProgressMonitor
+              progress={progress ? {
+                current_chapter: progress.current_chapter || 1,
+                total_chapters: progress.total_chapters || targetChapters,
+                completed_chapters: progress.current_chapter ? progress.current_chapter - 1 : 0,
+                percentage: getCurrentProgressPercentage(),
+                current_chapter_title: `第${progress.current_chapter || 1}章`,
+                current_stage: progress.stage
+              } : null}
+              startTime={startTime || undefined}
+              isGenerating={isGenerating}
+              onComplete={() => {
+                // 生成完成后的处理
+              }}
+            />
 
-              <TabsContent value="progress" className="space-y-4">
-                {/* 章节进度监控 */}
-                <ChapterProgressMonitor
-                  progress={progress ? {
-                    current_chapter: progress.current_chapter || 1,
-                    total_chapters: progress.total_chapters || targetChapters,
-                    completed_chapters: progress.current_chapter ? progress.current_chapter - 1 : 0,
-                    percentage: getCurrentProgressPercentage(),
-                    current_chapter_title: `第${progress.current_chapter || 1}章`,
-                    current_stage: progress.stage
-                  } : null}
-                  startTime={startTime || undefined}
-                  isGenerating={isGenerating}
-                  onComplete={() => {
-                    // 生成完成后的处理
-                  }}
-                />
+            {/* 基本进度信息 */}
+            <Card>
+              <CardContent className="pt-6">
+                <div className="text-center space-y-4">
+                  <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-primary mx-auto"></div>
+                  <div>
+                    <h3 className="text-lg font-semibold mb-2">正在生成您的小说...</h3>
+                    <p className="text-muted-foreground">{progress?.message || '准备开始...'}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
 
-                {/* 基本进度信息 */}
-                <Card>
-                  <CardContent className="pt-6">
-                    <div className="text-center space-y-4">
-                      <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-primary mx-auto"></div>
-                      <div>
-                        <h3 className="text-lg font-semibold mb-2">正在生成您的小说...</h3>
-                        <p className="text-muted-foreground">{progress?.message || '准备开始...'}</p>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              <TabsContent value="agents" className="space-y-4">
-                {/* 智能体监控 */}
-                <AgentMonitor
-                  taskId={taskId || undefined}
-                  novelId={novelId || undefined}
-                  isVisible={true}
-                />
-              </TabsContent>
-            </Tabs>
+            {/* 智能体监控按钮 */}
+            <div className="flex justify-center">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  const url = `/agent-monitor?taskId=${taskId}&novelId=${novelId || ''}`;
+                  window.open(url, '_blank');
+                }}
+                className="gap-2"
+                disabled={!taskId}
+              >
+                <Bot className="w-4 h-4" />
+                打开智能体监控
+              </Button>
+            </div>
 
             {progress?.stage === 'completed' && (
               <Card className="bg-green-50 border-green-200">

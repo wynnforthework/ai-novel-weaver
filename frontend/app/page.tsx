@@ -3,15 +3,14 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import NovelView from './components/NovelView';
-import TopNavigation from './components/TopNavigation';
 import AutoNovelModal from './components/AutoNovelModal';
 import TaskManager from './components/TaskManager';
 import BookAnalysisWorkbench from './components/BookAnalysisWorkbench';
 import CreativeWorkbenchApp from './components/CreativeWorkbenchApp';
+import AgentMonitorPage from './components/AgentMonitorPage';
 import { PlatformProvider } from './components/platform/PlatformProvider';
-import ModernNavigation from './components/layout/ModernNavigation';
-import PageLayout from './components/layout/PageLayout';
 import NovelCard from './components/layout/NovelCard';
+import AppLayout from './components/layout/AppLayout';
 import { NovelGrid } from './components/layout/ResponsiveGrid';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardTitle } from '@/components/ui/card';
@@ -195,11 +194,26 @@ function HomeContent() {
     }
   };
 
+  // 智能体监控页面
+  if (view === 'agent-monitor') {
+    return (
+      <PlatformProvider>
+        <AgentMonitorPage />
+      </PlatformProvider>
+    );
+  }
+
   // 如果是拆书工作台视图，直接显示拆书工作台
   if (view === 'book_analysis') {
     return (
       <PlatformProvider>
-        <BookAnalysisWorkbench />
+        <AppLayout
+          navigationType="modern"
+          layoutType="full"
+          currentView="book_analysis"
+        >
+          <BookAnalysisWorkbench />
+        </AppLayout>
       </PlatformProvider>
     );
   }
@@ -208,7 +222,13 @@ function HomeContent() {
   if (view === 'workbench' && stage === 'book_analysis') {
     return (
       <PlatformProvider>
-        <BookAnalysisWorkbench />
+        <AppLayout
+          navigationType="modern"
+          layoutType="full"
+          currentView="book_analysis"
+        >
+          <BookAnalysisWorkbench />
+        </AppLayout>
       </PlatformProvider>
     );
   }
@@ -217,24 +237,25 @@ function HomeContent() {
   if (view === 'task_manager') {
     return (
       <PlatformProvider>
-        <div className="min-h-screen bg-gray-50">
-          <TopNavigation currentView="task_manager" />
-          <div className="container mx-auto px-4 py-8">
-            <div className="mb-4">
-              <a
-                href="/?view=list"
-                className="inline-flex items-center text-blue-600 hover:text-blue-800"
-              >
-                ← 返回小说列表
-              </a>
-            </div>
-            <div className="bg-white rounded-lg shadow-md p-6">
-              <TaskManager 
-                onTaskCompleted={handleTaskCompleted}
-              />
-            </div>
+        <AppLayout
+          navigationType="top"
+          layoutType="container"
+          currentView="task_manager"
+        >
+          <div className="mb-4">
+            <a
+              href="/?view=list"
+              className="inline-flex items-center text-blue-600 hover:text-blue-800"
+            >
+              ← 返回小说列表
+            </a>
           </div>
-        </div>
+          <div className="bg-white rounded-lg shadow-md p-6">
+            <TaskManager
+              onTaskCompleted={handleTaskCompleted}
+            />
+          </div>
+        </AppLayout>
       </PlatformProvider>
     );
   }
@@ -274,9 +295,11 @@ function HomeContent() {
   if (view === 'list' || !selectedNovel) {
     return (
       <PlatformProvider>
-        <div className="page-layout">
-          <ModernNavigation currentView="list" />
-          <PageLayout>
+        <AppLayout
+          navigationType="modern"
+          layoutType="page"
+          currentView="list"
+        >
             {/* 页面标题和操作按钮 */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
               <div>
@@ -345,7 +368,6 @@ function HomeContent() {
                 ))}
               </NovelGrid>
             )}
-          </PageLayout>
 
           {/* 新建小说模态框 */}
           {showCreateModal && (
@@ -428,7 +450,7 @@ function HomeContent() {
               }}
             />
           )}
-        </div>
+        </AppLayout>
       </PlatformProvider>
     );
   }
@@ -437,23 +459,16 @@ function HomeContent() {
   if (view === 'workbench' && selectedNovel) {
     return (
       <PlatformProvider>
-        <div className="min-h-screen bg-gray-50">
-          {/* 添加顶部导航 */}
-          <TopNavigation
-            currentView="workbench"
-            novelId={selectedNovel.id.toString()}
-            novelTitle={selectedNovel.title}
+        <AppLayout
+          navigationType="none"
+          layoutType="full"
+          currentView="workbench"
+        >
+          <CreativeWorkbenchApp
+            initialNovel={selectedNovel}
+            onNovelUpdate={handleNovelUpdate}
           />
-
-          {/* 创作工作台 */}
-          <div style={{ height: 'calc(100vh - 60px)' }}> {/* 减去导航栏高度 */}
-            <CreativeWorkbenchApp
-              initialNovel={selectedNovel}
-              onNovelUpdate={handleNovelUpdate}
-              initialStage="content_creation"
-            />
-          </div>
-        </div>
+        </AppLayout>
       </PlatformProvider>
     );
   }
@@ -462,27 +477,31 @@ function HomeContent() {
   if (view === 'editor' && selectedNovel) {
     return (
       <PlatformProvider>
-        <div className="min-h-screen bg-gray-50">
-          <div className="container mx-auto px-4 py-8">
-            <div className="mb-4">
-              <a
-                href="/?view=list"
-                className="inline-flex items-center text-blue-600 hover:text-blue-800"
-              >
-                ← 返回小说列表
-              </a>
-            </div>
-
-            <NovelView
-              key={selectedNovel.id}
-              novel={selectedNovel}
-              onNovelUpdate={handleNovelUpdate}
-              onSelectChapter={handleSelectChapter}
-              onCreateChapter={handleCreateChapter}
-              isSubmitting={false}
-            />
+        <AppLayout
+          navigationType="top"
+          layoutType="container"
+          currentView="editor"
+          novelId={selectedNovel.id.toString()}
+          novelTitle={selectedNovel.title}
+        >
+          <div className="mb-4">
+            <a
+              href="/?view=list"
+              className="inline-flex items-center text-blue-600 hover:text-blue-800"
+            >
+              ← 返回小说列表
+            </a>
           </div>
-        </div>
+
+          <NovelView
+            key={selectedNovel.id}
+            novel={selectedNovel}
+            onNovelUpdate={handleNovelUpdate}
+            onSelectChapter={handleSelectChapter}
+            onCreateChapter={handleCreateChapter}
+            isSubmitting={false}
+          />
+        </AppLayout>
       </PlatformProvider>
     );
   }
@@ -490,17 +509,23 @@ function HomeContent() {
   // 默认返回小说列表
   return (
     <PlatformProvider>
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="text-center">
-          <h2 className="text-2xl font-bold text-gray-800 mb-4">选择一个小说开始创作</h2>
-          <a
-            href="/?view=list"
-            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-          >
-            查看小说列表
-          </a>
+      <AppLayout
+        navigationType="modern"
+        layoutType="page"
+        currentView="home"
+      >
+        <div className="min-h-screen flex items-center justify-center">
+          <div className="text-center">
+            <h2 className="text-2xl font-bold text-gray-800 mb-4">选择一个小说开始创作</h2>
+            <a
+              href="/?view=list"
+              className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            >
+              查看小说列表
+            </a>
+          </div>
         </div>
-      </div>
+      </AppLayout>
     </PlatformProvider>
   );
 }

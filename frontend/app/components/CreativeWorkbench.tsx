@@ -273,8 +273,33 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
 
     // 在return语句前添加快捷键处理函数
     const handleSave = async () => {
-        // 实现保存逻辑
-        console.log('Saving...');
+        try {
+            // 实现保存逻辑
+            console.log('Saving novel...', novel.id);
+
+            // 这里可以调用API保存小说数据
+            const response = await fetch(`http://localhost:8000/api/v1/novels/${novel.id}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    title: novel.title,
+                    high_level_concept: novel.high_level_concept,
+                    config: novel.config
+                })
+            });
+
+            if (response.ok) {
+                console.log('Novel saved successfully');
+                // 可以显示成功提示
+            } else {
+                console.error('Failed to save novel');
+                // 可以显示错误提示
+            }
+        } catch (error) {
+            console.error('Error saving novel:', error);
+        }
     };
 
     const handleNewChapter = () => {
@@ -285,6 +310,20 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
 
     const handleToggleAI = () => {
         setAiChatOpen(!aiChatOpen);
+    };
+
+    const handleSettings = () => {
+        // 实现设置功能
+        console.log('Opening settings...');
+        // 可以打开设置模态框或跳转到设置页面
+        alert('设置功能开发中...');
+    };
+
+    const handleVisualization = () => {
+        // 实现可视化功能
+        console.log('Opening visualization...');
+        // 可以在当前页面显示可视化组件或跳转到可视化页面
+        alert('可视化功能开发中...');
     };
 
     const handleTogglePreview = () => {
@@ -425,7 +464,7 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                     <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => window.open(`/novels/${novel.id}/visualizations`, '_blank')}
+                        onClick={handleVisualization}
                         className="gap-2"
                         title="查看小说可视化图表"
                     >
@@ -435,6 +474,7 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                     <Button
                         variant="outline"
                         size="sm"
+                        onClick={handleSave}
                         className="gap-2"
                     >
                         <Save className="w-4 h-4" />
@@ -447,6 +487,7 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                     <Button
                         variant="outline"
                         size="sm"
+                        onClick={handleSettings}
                         className="gap-2"
                     >
                         <Settings className="w-4 h-4" />
