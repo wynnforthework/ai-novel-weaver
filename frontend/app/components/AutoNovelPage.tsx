@@ -236,11 +236,13 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
         setTaskId(data.task_id);
         console.log('Auto novel generation started:', data);
       } else {
-        throw new Error('Failed to start novel generation');
+        const errorText = await response.text();
+        console.error('API Error:', response.status, errorText);
+        throw new Error(`API Error ${response.status}: ${errorText}`);
       }
     } catch (error) {
       console.error('Error starting novel generation:', error);
-      setError('启动小说生成失败，请重试');
+      setError(`启动小说生成失败: ${error instanceof Error ? error.message : String(error)}`);
       setIsGenerating(false);
     }
   };

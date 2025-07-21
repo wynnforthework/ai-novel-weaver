@@ -39,6 +39,7 @@ class AutoNovelRequest(BaseModel):
 
 class AutoNovelResponse(BaseModel):
     success: bool
+    task_id: Optional[str] = None
     novel_id: Optional[int] = None
     novel_title: Optional[str] = None
     total_chapters: Optional[int] = None
@@ -133,6 +134,7 @@ async def generate_auto_novel(
         
         return AutoNovelResponse(
             success=True,
+            task_id=task_id,
             message=f"小说生成已开始，任务ID: {task_id}",
             novel_id=None,
             novel_title=None,
@@ -143,10 +145,21 @@ async def generate_auto_novel(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"启动自动生成失败: {str(e)}", exc_info=True)
+        error_msg = f"启动自动生成失败: {str(e)}"
+        logger.error(error_msg, exc_info=True)
+
+        # 更新进度为失败状态
+        if 'task_id' in locals():
+            generation_progress[task_id] = {
+                "stage": "failed",
+                "message": error_msg,
+                "completed": True,
+                "error": str(e)
+            }
+
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"启动自动生成失败: {str(e)}"
+            detail=error_msg
         )
 
 async def generate_novel_background(
@@ -160,6 +173,9 @@ async def generate_novel_background(
 ):
     """后台生成小说任务"""
     try:
+        logger.info(f"开始后台生成任务: {task_id}")
+        logger.info(f"参数: idea={idea[:50]}..., target_chapters={target_chapters}, title={title}")
+
         # 执行完整的小说生成流程
         result = await auto_novel_service.generate_complete_novel(
             db=db,
@@ -195,6 +211,28 @@ async def generate_novel_background(
                 "error": str(e),
                 "message": "生成失败"
             }
+        }
+
+@router.get("/test")
+async def test_service():
+    """测试服务是否正常工作"""
+    try:
+        # 简单测试LLM服务 - generate_text不是异步方法
+        test_result = llm_service.generate_text(
+            prompt="测试提示：请回复'服务正常'",
+            max_tokens=10,
+            temperature=0.1
+        )
+        return {
+            "status": "success",
+            "message": "服务正常",
+            "llm_response": test_result
+        }
+    except Exception as e:
+        logger.error(f"服务测试失败: {str(e)}", exc_info=True)
+        return {
+            "status": "error",
+            "message": f"服务测试失败: {str(e)}"
         }
 
 @router.get("/progress/{task_id}")
