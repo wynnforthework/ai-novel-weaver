@@ -218,16 +218,31 @@ class TaskManager:
         
         # 创建进度回调函数
         def progress_callback(step: int, message: str, stats: Dict = None):
-            # 更新进度计算逻辑，总共7个步骤
-            progress = min(int((step / 7) * 100), 100)
-            logger.info(f"📊 任务进度更新 - 步骤{step}/7 ({progress}%): {message}")
+            # 基于章节数计算进度
+            total_chapters = target_chapters
+            current_chapter = step
+
+            # 如果stats中有更准确的信息，使用stats中的数据
+            if stats:
+                total_chapters = stats.get('total_chapters', target_chapters)
+                current_chapter = stats.get('current_chapter', step)
+
+            # 计算进度百分比
+            progress = min(int((current_chapter / total_chapters) * 100), 100) if total_chapters > 0 else 0
+
+            logger.info(f"📊 任务进度更新 - 章节{current_chapter}/{total_chapters} ({progress}%): {message}")
             if stats:
                 logger.info(f"📈 进度统计: {stats}")
-            
+
             try:
+                # 将章节信息传递给前端
+                enhanced_stats = stats or {}
+                enhanced_stats['current_chapter'] = current_chapter
+                enhanced_stats['total_chapters'] = total_chapters
+
                 self.update_task_status(
-                    db, task.task_id, TaskStatus.RUNNING, 
-                    progress, message, stats
+                    db, task.task_id, TaskStatus.RUNNING,
+                    progress, message, enhanced_stats
                 )
             except Exception as e:
                 logger.error(f"❌ 更新任务状态失败: {e}")

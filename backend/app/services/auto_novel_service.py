@@ -56,9 +56,14 @@ class AutoNovelGenerationService:
             logger.info(f"🚀 开始自动生成小说，想法: {idea}")
             logger.info(f"📊 目标章节数: {target_chapters}, 自动创建内容: {auto_create_content}")
             
-            # 步骤1: 生成小说配置
-            logger.info("📝 步骤1: 开始生成小说配置...")
-            self._update_progress(progress_callback, 1, "正在根据想法生成小说配置...")
+            # 初始化进度
+            self._update_progress(progress_callback, 0, f"正在初始化小说生成 (目标: {target_chapters}章)...", {
+                "current_chapter": 0,
+                "total_chapters": target_chapters
+            })
+
+            # 生成小说配置
+            logger.info("📝 生成小说配置...")
             config = await self._generate_novel_config(idea)
             
             # 检查配置生成是否成功
@@ -72,9 +77,8 @@ class AutoNovelGenerationService:
             logger.info("⏳ 等待5秒以避免API速率限制...")
             await asyncio.sleep(5)
             
-            # 步骤2: 创建小说
-            logger.info("📚 步骤2: 开始创建小说...")
-            self._update_progress(progress_callback, 2, "正在创建小说...")
+            # 创建小说
+            logger.info("📚 创建小说...")
             novel = await self._create_novel_from_config(db, config)
             
             if not novel:
@@ -82,10 +86,17 @@ class AutoNovelGenerationService:
                 raise Exception("小说创建失败，无法继续")
             
             logger.info(f"✅ 小说创建成功: {novel.title} (ID: {novel.id})")
-            
-            # 步骤3: 初始化智能体协调器
-            logger.info("🤖 步骤3: 开始初始化智能体协调器...")
-            self._update_progress(progress_callback, 3, "正在初始化智能体协调器...")
+
+            # 立即通知前端小说ID，用于流水线监控
+            self._update_progress(progress_callback, 0, f"小说创建成功，开始初始化...", {
+                "current_chapter": 0,
+                "total_chapters": target_chapters,
+                "novel_id": novel.id,  # 关键：立即传递novel_id
+                "novel_title": novel.title
+            })
+
+            # 初始化智能体协调器
+            logger.info("🤖 初始化智能体协调器...")
             from ..core.orchestrator.agent_coordinator import AgentCoordinator
             coordinator = AgentCoordinator(self.llm_service, novel.id)
             
@@ -98,9 +109,8 @@ class AutoNovelGenerationService:
             
             logger.info("✅ 智能体协调器初始化成功")
             
-            # 步骤4: 生成小说结构
-            logger.info("🏗️ 步骤4: 开始生成小说结构...")
-            self._update_progress(progress_callback, 4, "正在生成小说结构...")
+            # 生成小说结构
+            logger.info("🏗️ 生成小说结构...")
             structure_result = await self._generate_novel_structure_with_coordinator(db, novel, coordinator, target_chapters)
             
             if not structure_result:
@@ -125,20 +135,19 @@ class AutoNovelGenerationService:
                 total_chapters = self._count_chapters(novel)
                 logger.info(f"📊 手动创建后，总章节数: {total_chapters}")
             
-            # 步骤5: 使用协调器批量生成章节
-            logger.info("✍️ 步骤5: 开始生成章节内容...")
-            self._update_progress(progress_callback, 5, "正在使用智能体协调器生成章节...")
+            # 开始生成章节内容
+            logger.info("✍️ 开始生成章节内容...")
             chapter_stats = await self._generate_chapters_with_coordinator(db, novel, coordinator, target_chapters, auto_create_content, progress_callback)
-            
-            # 步骤6: 生成导出文件
-            logger.info("📄 步骤6: 开始生成TXT文件...")
-            self._update_progress(progress_callback, 6, "正在生成TXT文件...")
+
+            # 生成导出文件
+            logger.info("📄 生成TXT文件...")
             txt_content = await self._generate_txt_export(db, novel)
-            
-            # 步骤7: 完成任务
+
+            # 完成任务
             final_chapter_count = self._count_chapters(novel)
-            logger.info(f"🎉 步骤7: 小说生成完成！总章节数: {final_chapter_count}")
-            self._update_progress(progress_callback, 7, "小说生成完成！", {
+            logger.info(f"🎉 小说生成完成！总章节数: {final_chapter_count}")
+            self._update_progress(progress_callback, final_chapter_count, "小说生成完成！", {
+                "current_chapter": final_chapter_count,
                 "total_chapters": final_chapter_count,
                 "novel_title": novel.title,
                 "completion_status": "success"
@@ -424,7 +433,7 @@ class AutoNovelGenerationService:
                         "total_elapsed_time": time.time() - total_start_time
                     }
                     
-                    self._update_progress(progress_callback, 4, progress_msg, progress_stats)
+                    self._update_progress(progress_callback, 5, progress_msg, progress_stats)
                     
                     # 生成章纲（如果没有）
                     if not chapter.summary or len(chapter.summary.strip()) < 10:
@@ -520,7 +529,7 @@ class AutoNovelGenerationService:
                         "total_elapsed_time": time.time() - total_start_time
                     }
                     
-                    self._update_progress(progress_callback, 4, progress_msg_completed, progress_stats_completed)
+                    self._update_progress(progress_callback, 5, progress_msg_completed, progress_stats_completed)
                     
                     # 短暂延迟避免API限制
                     await asyncio.sleep(0.5)
@@ -690,9 +699,13 @@ class AutoNovelGenerationService:
                         current_chapter += 1
                         chapter_start_time = time.time()
                         
-                        # 更新进度
-                        progress_msg = f"正在使用智能体协调器生成第{current_chapter}/{total_chapters}章: {chapter.title}"
-                        self._update_progress(progress_callback, 5, progress_msg)
+                        # 更新进度 - 显示章节进度
+                        progress_msg = f"正在生成第{current_chapter}/{total_chapters}章: {chapter.title}"
+                        self._update_progress(progress_callback, current_chapter, progress_msg, {
+                            "current_chapter": current_chapter,
+                            "total_chapters": total_chapters,
+                            "chapter_title": chapter.title
+                        })
                         
                         try:
                             # 使用流水线模式创建章节

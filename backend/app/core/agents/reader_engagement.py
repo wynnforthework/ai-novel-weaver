@@ -70,7 +70,7 @@ class ReaderEngagementAgent(BaseAgent):
 }}
 """
             
-            response = self.llm_service.generate(prompt)
+            response = self.llm_service.generate_text(prompt)
             
             # 尝试解析JSON响应
             try:

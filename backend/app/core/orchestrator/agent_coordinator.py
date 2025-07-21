@@ -896,17 +896,20 @@ class AgentCoordinator:
             else:
                 result = agent.execute(inputs)
             
-            # 保存执行数据到流水线监控系统
-            self._save_pipeline_execution_data(step, result, inputs)
-            
-            # 记录执行历史
-            self.execution_history.append({
+            # 记录执行历史（在保存执行数据之前）
+            execution_record = {
                 "stage": step.stage.value,
                 "agent": step.agent_name,
                 "success": True,
                 "executed_at": datetime.now().isoformat(),
                 "feedback": "执行成功"
-            })
+            }
+            self.execution_history.append(execution_record)
+
+            # 保存执行数据到流水线监控系统
+            self._save_pipeline_execution_data(step, result, inputs)
+
+            logger.info(f"步骤完成: {step.stage.value} - {step.agent_name}, 总进度: {len(self.execution_history)}/{len(self.pipeline_steps)}")
             
             return AgentResult(
                 success=True,
@@ -1125,11 +1128,16 @@ class AgentCoordinator:
         total_stages = len(self.pipeline_steps)
         completed_stages = len([h for h in self.execution_history if h.get("success")])
         progress = completed_stages / total_stages if total_stages > 0 else 0.0
-        
+
         # 获取已完成和剩余的阶段
         completed_stage_names = [h.get("stage") for h in self.execution_history if h.get("success")]
         all_stage_names = [step.stage.value for step in self.pipeline_steps]
         remaining_stages = [stage for stage in all_stage_names if stage not in completed_stage_names]
+
+        # 记录详细的进度信息
+        logger.info(f"流水线状态: 已完成 {completed_stages}/{total_stages} 步骤, 进度: {progress:.2%}")
+        logger.info(f"已完成阶段: {completed_stage_names}")
+        logger.info(f"剩余阶段: {remaining_stages}")
         
         # 确定当前状态
         current_status = "idle"
@@ -1333,10 +1341,8 @@ class AgentCoordinator:
         return recommendations
     
     def _save_pipeline_execution_data(self, step: PipelineStep, result: Any, inputs: Dict[str, Any]):
-        """保存流水线执行数据到监控系统"""
+        """保存流水线执行数据到监控系统（直接保存到全局存储）"""
         try:
-            import requests
-            
             # 将AgentResult对象转换为可序列化的字典
             def convert_agent_result(obj):
                 if hasattr(obj, '__dataclass_fields__'):  # 检查是否是dataclass
@@ -1354,25 +1360,31 @@ class AgentCoordinator:
                     return [convert_agent_result(item) for item in obj]
                 else:
                     return obj
-            
+
             # 转换result为可序列化格式
             serializable_result = convert_agent_result(result)
-            
+
             # 准备执行数据
+            execution_key = f"{step.stage.value}_{step.agent_name}"
             execution_data = {
-                f"{step.stage.value}_{step.agent_name}": {
-                    "stage": step.stage.value,
-                    "agent": step.agent_name,
-                    "inputs": inputs,
-                    "result": serializable_result,
-                    "executed_at": datetime.now().isoformat(),
-                    "success": True
-                }
+                "stage": step.stage.value,
+                "agent": step.agent_name,
+                "inputs": inputs,
+                "result": serializable_result,
+                "executed_at": datetime.now().isoformat(),
+                "success": True
             }
-            
-            # 发送到流水线监控API
-            url = f"http://localhost:8000/api/v1/novels/{self.novel_id}/pipeline/update-execution-data"
-            requests.post(url, json=execution_data, timeout=30)
-            
+
+            # 直接保存到全局存储（避免HTTP请求）
+            from ...api.v1.pipeline import pipeline_execution_data
+
+            if self.novel_id not in pipeline_execution_data:
+                pipeline_execution_data[self.novel_id] = {}
+
+            pipeline_execution_data[self.novel_id][execution_key] = execution_data
+
+            logger.info(f"成功保存流水线执行数据: {execution_key}")
+
         except Exception as e:
             logger.warning(f"保存流水线执行数据失败: {str(e)}")
+            # 不抛出异常，避免影响主流程

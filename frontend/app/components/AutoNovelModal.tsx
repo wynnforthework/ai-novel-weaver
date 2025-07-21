@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import PipelineExecutionView from './PipelineExecutionView';
+import PipelineExecutionTree from './PipelineExecutionTree';
 
 // 时间轴组件
 interface TimelineProps {
@@ -109,6 +110,7 @@ interface GenerationProgress {
   stats?: {
     current_chapter?: number;
     total_chapters?: number;
+    chapter_title?: string;
     estimated_remaining_minutes?: number;
     avg_time_per_chapter?: number;
     recent_chapter_times?: number[];
@@ -149,6 +151,60 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
   const [taskId, setTaskId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showPipelineMonitor, setShowPipelineMonitor] = useState(false);
+
+  // 时间计时器相关状态
+  const [taskStartTime, setTaskStartTime] = useState<Date | null>(null);
+  const [elapsedTime, setElapsedTime] = useState<number>(0); // 秒数
+
+  // 格式化时间显示
+  const formatElapsedTime = (seconds: number): string => {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+
+    if (hours > 0) {
+      return `${hours}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    } else {
+      return `${minutes}:${secs.toString().padStart(2, '0')}`;
+    }
+  };
+
+  // 计算预计剩余时间（基于当前进度和已用时间）
+  const calculateEstimatedTime = (currentProgress: number, elapsedSeconds: number): string => {
+    if (currentProgress <= 0 || elapsedSeconds <= 0) {
+      return '计算中...';
+    }
+
+    const totalEstimatedSeconds = (elapsedSeconds / currentProgress) * 100;
+    const remainingSeconds = Math.max(0, totalEstimatedSeconds - elapsedSeconds);
+
+    if (remainingSeconds < 60) {
+      return `约 ${Math.ceil(remainingSeconds)} 秒`;
+    } else if (remainingSeconds < 3600) {
+      return `约 ${Math.ceil(remainingSeconds / 60)} 分钟`;
+    } else {
+      return `约 ${Math.ceil(remainingSeconds / 3600)} 小时`;
+    }
+  };
+
+  // 时间计时器效果
+  useEffect(() => {
+    let intervalId: NodeJS.Timeout | null = null;
+
+    if (isGenerating && taskStartTime) {
+      intervalId = setInterval(() => {
+        const now = new Date();
+        const elapsed = Math.floor((now.getTime() - taskStartTime.getTime()) / 1000);
+        setElapsedTime(elapsed);
+      }, 1000); // 每秒更新一次
+    }
+
+    return () => {
+      if (intervalId) {
+        clearInterval(intervalId);
+      }
+    };
+  }, [isGenerating, taskStartTime]);
   const [generatedNovelId, setGeneratedNovelId] = useState<number | null>(null);
 
   // 重置状态
@@ -237,9 +293,21 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
         const taskData = await response.json();
         console.log(`📊 任务状态: ${taskData.status}, 进度: ${taskData.progress}%, 步骤: ${taskData.current_step}`);
         
+        // 如果任务结果中包含novel_id，设置用于流水线监控
+        if (taskData.result?.novel_id && !generatedNovelId) {
+          setGeneratedNovelId(taskData.result.novel_id);
+          console.log(`📝 轮询时设置小说ID: ${taskData.result.novel_id}`);
+        }
+
+        // 也检查stats中的novel_id（用于早期设置）
+        if (taskData.result?.stats?.novel_id && !generatedNovelId) {
+          setGeneratedNovelId(taskData.result.stats.novel_id);
+          console.log(`📝 从stats设置小说ID: ${taskData.result.stats.novel_id}`);
+        }
+
         // 转换任务数据为进度数据格式
         const progressData: GenerationProgress = {
-          step: Math.floor((taskData.progress / 100) * 7), // 修正为7个步骤
+          step: taskData.result?.current_chapter || 0, // 使用当前章节数
           message: taskData.current_step || '处理中...',
           completed: taskData.status === 'completed' || taskData.status === 'failed',
           stats: taskData.result?.stats, // 添加统计信息
@@ -382,7 +450,14 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
   const getProgressPercentage = () => {
     if (!progress) return 0;
     if (progress.completed) return 100;
-    return Math.min((progress.step / 5) * 100, 90);
+
+    // 基于章节数计算进度
+    const totalChapters = progress.stats?.total_chapters || targetChapters || 50;
+    const currentChapter = progress.step || 0;
+    const percentage = (currentChapter / totalChapters) * 100;
+
+    // 如果已完成所有章节，显示100%，否则最多显示95%（为最终处理留空间）
+    return currentChapter >= totalChapters ? 100 : Math.min(percentage, 95);
   };
 
   if (!isOpen) return null;
@@ -460,11 +535,9 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
             <div className="bg-blue-50 border border-blue-200 rounded-md p-4">
               <h4 className="text-sm font-medium text-blue-800 mb-2">生成流程：</h4>
               <ol className="text-sm text-blue-700 space-y-1">
-                <li>1. 根据想法生成完整的小说配置</li>
-                <li>2. 创建小说并初始化基本结构</li>
-                <li>3. 自动生成详细的小说结构</li>
-                <li>4. 生成所有章节大纲和正文</li>
-                <li>5. 自动生成TXT文件供下载</li>
+                <li>1. 初始化小说配置和结构</li>
+                <li>2. 逐章生成内容 (显示章节进度)</li>
+                <li>3. 导出为TXT文件</li>
               </ol>
             </div>
 
@@ -522,10 +595,13 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
               <div className="mt-4">
                 <button
                   onClick={() => setShowPipelineMonitor(!showPipelineMonitor)}
-                  className="inline-flex items-center px-4 py-2 bg-purple-600 text-white text-sm font-medium rounded-md hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500"
+                  className="inline-flex items-center px-4 py-2 bg-gradient-to-r from-purple-600 to-blue-600 text-white text-sm font-medium rounded-md hover:from-purple-700 hover:to-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500 transition-all duration-200 shadow-lg"
                 >
-                  🔍 {showPipelineMonitor ? '隐藏' : '显示'} 流水线监控
+                  🧠 {showPipelineMonitor ? '隐藏智能体监控' : '查看智能体工作状态'}
                 </button>
+                {!showPipelineMonitor && (
+                  <p className="text-xs text-gray-500 mt-2">实时查看AI智能体的创作过程</p>
+                )}
               </div>
             </div>
 
@@ -555,26 +631,17 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
               ) : (
                 <div className="space-y-1">
                   <div>
-                    步骤 {progress?.step || 0}/7
+                    章节进度: {progress?.step || 0}/{progress?.stats?.total_chapters || targetChapters || 50}
                     {progress?.stats?.estimated_remaining_minutes && progress.stats.estimated_remaining_minutes > 0 ? (
                       <span> - 预计还需要 {progress.stats.estimated_remaining_minutes} 分钟</span>
                     ) : (
-                      <span> - 预计还需要 {Math.max(0, 25 - (progress?.step || 0) * 3.5)} 分钟</span>
+                      <span> - 预计还需要 {Math.max(0, ((progress?.stats?.total_chapters || targetChapters || 50) - (progress?.step || 0)) * 2)} 分钟</span>
                     )}
-                  </div>
-                  <div className="text-xs text-gray-400">
-                    {progress?.step === 1 && "生成小说配置"}
-                    {progress?.step === 2 && "创建小说"}
-                    {progress?.step === 3 && "初始化智能体"}
-                    {progress?.step === 4 && "生成小说结构"}
-                    {progress?.step === 5 && "生成章节内容"}
-                    {progress?.step === 6 && "生成TXT文件"}
-                    {progress?.step === 7 && "完成生成"}
                   </div>
 
                   {progress?.stats?.current_chapter && progress?.stats?.total_chapters && (
                     <div className="text-xs text-gray-400">
-                      章节进度: {progress.stats.current_chapter}/{progress.stats.total_chapters}
+                      当前章节: {progress.stats.chapter_title || `第${progress.stats.current_chapter}章`}
                       {progress.stats.avg_time_per_chapter && progress.stats.avg_time_per_chapter > 0 && (
                         <span className="ml-2">
                           平均每章 {Math.round(progress.stats.avg_time_per_chapter)} 秒
@@ -604,10 +671,9 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
             {/* 流水线监控区域 */}
             {showPipelineMonitor && (
               <div className="border-t border-gray-200 pt-6">
-                <h4 className="text-lg font-medium text-gray-800 mb-4">流水线执行监控</h4>
-                <div className="max-h-96 overflow-y-auto">
+                <div className="max-h-[600px] overflow-y-auto">
                   {generatedNovelId ? (
-                    <PipelineExecutionView novelId={generatedNovelId} />
+                    <PipelineExecutionTree novelId={generatedNovelId} />
                   ) : (
                     <div className="text-center py-8 text-gray-500">
                       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto mb-4"></div>

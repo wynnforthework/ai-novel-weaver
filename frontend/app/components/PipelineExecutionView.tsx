@@ -91,16 +91,59 @@ const PipelineExecutionView: React.FC<{ novelId: number }> = ({ novelId }) => {
   const [expandedSteps, setExpandedSteps] = useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<string>('');
 
-  const fetchExecutionData = async () => {
+  const fetchExecutionData = async (retryCount = 0) => {
+    const maxRetries = 3;
     setLoading(true);
+
     try {
-      const response = await fetch(`/api/v1/novels/${novelId}/pipeline/execution-data`);
+      // 创建AbortController用于超时控制
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000); // 15秒超时
+
+      const response = await fetch(`/api/v1/novels/${novelId}/pipeline/execution-data`, {
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      clearTimeout(timeoutId);
+
       if (response.ok) {
         const data = await response.json();
         setExecutionData(data);
+        console.log(`✅ 流水线执行数据获取成功: ${data.execution_data ? Object.keys(data.execution_data).length : 0} 个步骤`);
+      } else if (response.status === 404) {
+        // 404可能意味着数据还没有生成，这是正常的
+        console.log(`📝 流水线执行数据尚未生成 (小说ID: ${novelId})`);
+        setExecutionData({
+          novel_id: novelId,
+          execution_data: {},
+          last_updated: new Date().toISOString()
+        });
+      } else {
+        console.error(`❌ 流水线执行数据获取失败: ${response.status} ${response.statusText}`);
+
+        // 如果是服务器错误且还有重试次数，则重试
+        if (response.status >= 500 && retryCount < maxRetries) {
+          console.log(`🔄 重试获取流水线执行数据 (${retryCount + 1}/${maxRetries})`);
+          setTimeout(() => fetchExecutionData(retryCount + 1), 2000); // 2秒后重试
+          return;
+        }
       }
     } catch (error) {
-      console.error('获取流水线执行数据失败:', error);
+      if (error instanceof Error && error.name === 'AbortError') {
+        console.error('❌ 获取流水线执行数据超时');
+      } else {
+        console.error('❌ 获取流水线执行数据失败:', error);
+
+        // 如果是网络错误且还有重试次数，则重试
+        if (retryCount < maxRetries) {
+          console.log(`🔄 重试获取流水线执行数据 (${retryCount + 1}/${maxRetries})`);
+          setTimeout(() => fetchExecutionData(retryCount + 1), 2000); // 2秒后重试
+          return;
+        }
+      }
     } finally {
       setLoading(false);
     }
@@ -108,8 +151,8 @@ const PipelineExecutionView: React.FC<{ novelId: number }> = ({ novelId }) => {
 
   useEffect(() => {
     fetchExecutionData();
-    // 每30秒刷新一次数据
-    const interval = setInterval(fetchExecutionData, 30000);
+    // 每5秒刷新一次数据，以便及时获取新的执行步骤
+    const interval = setInterval(fetchExecutionData, 5000);
     return () => clearInterval(interval);
   }, [novelId]);
 
@@ -314,7 +357,7 @@ const PipelineExecutionView: React.FC<{ novelId: number }> = ({ novelId }) => {
           <div className="text-center py-8">
             <p className="text-gray-500 mb-4">暂无流水线执行数据</p>
             <button
-              onClick={fetchExecutionData}
+              onClick={() => fetchExecutionData()}
               className="inline-flex items-center px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
             >
               <PlayIcon />
@@ -341,7 +384,7 @@ const PipelineExecutionView: React.FC<{ novelId: number }> = ({ novelId }) => {
               最后更新: {formatExecutionTime(executionData.last_updated)}
             </span>
             <button
-              onClick={fetchExecutionData}
+              onClick={() => fetchExecutionData()}
               className="inline-flex items-center px-3 py-1 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
             >
               <PlayIcon />

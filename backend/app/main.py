@@ -55,7 +55,7 @@ api_router.include_router(novels.router, prefix="/novels", tags=["Novels"])
 api_router.include_router(chapters.router, prefix="/chapters", tags=["Chapters"])
 api_router.include_router(workspace.router, prefix="/workspace", tags=["Workspace"])
 api_router.include_router(database.router, prefix="/database", tags=["Database"])
-api_router.include_router(pipeline.router, prefix="/pipeline", tags=["Pipeline"])
+api_router.include_router(pipeline.router, prefix="", tags=["Pipeline"])  # 移除前缀，让pipeline.py中的路由直接生效
 api_router.include_router(novel_structure.router, prefix="/structure", tags=["Novel Structure"])
 api_router.include_router(llm_models.router, prefix="/llm", tags=["LLM Models"])
 api_router.include_router(auto_novel.router, prefix="/auto-novel", tags=["Auto Novel"])
