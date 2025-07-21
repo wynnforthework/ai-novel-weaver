@@ -36,12 +36,20 @@ class LLMSettings:
             'openrouter': {
                 'url': 'https://openrouter.ai/api/v1',
                 'model': 'anthropic/claude-3-sonnet',
-                'enabled': True
+                'enabled': True,
+                'apiKey': ''
             },
             'moonlight': {
                 'url': 'https://api.moonlight.ai/v1',
                 'model': 'moonlight/creative-writer',
-                'enabled': False
+                'enabled': False,
+                'apiKey': ''
+            },
+            'moonshot': {
+                'url': 'https://api.moonshot.cn/v1',
+                'model': 'moonshot-v1-8k',
+                'enabled': False,
+                'apiKey': ''
             }
         })
 
@@ -160,7 +168,7 @@ class LLMService:
 
         if not self.api_key:
             # 如果没有配置API密钥，尝试从环境变量获取
-            self.api_key = os.getenv("OPENROUTER_API_KEY") or os.getenv("MOONSHOT_API_KEY")
+            self.api_key = self._get_api_key_from_env()
             if not self.api_key:
                 logger.warning("No API key found in settings or environment variables")
 
@@ -194,14 +202,26 @@ class LLMService:
         if self.settings.selected_provider == 'openrouter':
             config = self.settings.providers.get('openrouter', {})
             logger.info(f"🔗 Using OpenRouter config: {config}")
-            return "", config.get('url', ''), config.get('model', '')
+            api_key = config.get('apiKey', '')
+            return api_key, config.get('url', ''), config.get('model', '')
         elif self.settings.selected_provider == 'moonlight':
             config = self.settings.providers.get('moonlight', {})
             logger.info(f"🌙 Using Moonlight config: {config}")
             logger.info(f"   URL: {config.get('url', 'NOT_SET')}")
             logger.info(f"   Model: {config.get('model', 'NOT_SET')}")
             logger.info(f"   Enabled: {config.get('enabled', 'NOT_SET')}")
-            return "", config.get('url', ''), config.get('model', '')
+            api_key = config.get('apiKey', '')
+            logger.info(f"   API Key: {'***' if api_key else '(空)'}")
+            return api_key, config.get('url', ''), config.get('model', '')
+        elif self.settings.selected_provider == 'moonshot':
+            config = self.settings.providers.get('moonshot', {})
+            logger.info(f"🚀 Using Moonshot config: {config}")
+            logger.info(f"   URL: {config.get('url', 'NOT_SET')}")
+            logger.info(f"   Model: {config.get('model', 'NOT_SET')}")
+            logger.info(f"   Enabled: {config.get('enabled', 'NOT_SET')}")
+            api_key = config.get('apiKey', '')
+            logger.info(f"   API Key: {'***' if api_key else '(空)'}")
+            return api_key, config.get('url', ''), config.get('model', '')
         elif self.settings.selected_provider == 'custom' and self.settings.selected_custom_provider_id:
             # 查找选中的自定义提供商
             for provider in self.settings.custom_providers:
@@ -214,6 +234,36 @@ class LLMService:
         logger.info(f"   URL: {self.settings.default_url}")
         logger.info(f"   Model: {self.settings.default_model}")
         return "", self.settings.default_url, self.settings.default_model
+
+    def _get_api_key_from_env(self) -> str:
+        """根据当前选择的提供商从环境变量获取API密钥"""
+        provider = self.settings.selected_provider
+
+        # 根据提供商选择对应的环境变量
+        env_key_map = {
+            'openrouter': 'OPENROUTER_API_KEY',
+            'moonlight': 'MOONLIGHT_API_KEY',
+            'moonshot': 'MOONSHOT_API_KEY',
+            'custom': None  # 自定义提供商不使用环境变量
+        }
+
+        env_key = env_key_map.get(provider)
+        if env_key:
+            api_key = os.getenv(env_key)
+            if api_key:
+                logger.info(f"🔑 Found API key for {provider} in environment variable {env_key}")
+                return api_key
+
+        # 如果没有找到特定提供商的密钥，尝试通用密钥
+        fallback_keys = ['OPENROUTER_API_KEY', 'MOONSHOT_API_KEY', 'OPENAI_API_KEY']
+        for key in fallback_keys:
+            api_key = os.getenv(key)
+            if api_key:
+                logger.info(f"🔑 Using fallback API key from {key} for {provider}")
+                return api_key
+
+        logger.warning(f"⚠️ No API key found for provider {provider}")
+        return ""
 
     def _create_openai_client(self) -> openai.OpenAI:
         """创建OpenAI客户端"""

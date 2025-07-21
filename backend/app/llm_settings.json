@@ -1,11 +1,24 @@
 {
-  "mode": "auto",
+  "mode": "manual",
   "taskSpecific": false,
-  "defaultModel": "gpt-4",
-  "defaultUrl": "https://api.openai.com/v1",
-  "selectedProvider": "moonlight",
+  "defaultModel": "moonshot-v1-auto",
+  "defaultUrl": "https://api.moonshot.cn/v1",
+  "selectedProvider": "moonshot",
   "selectedCustomProviderId": null,
-  "taskModels": {},
+  "taskModels": {
+    "story_generation": {
+      "model": "gpt-4",
+      "url": "https://api.openai.com/v1"
+    },
+    "character_development": {
+      "model": "claude-3-sonnet",
+      "url": "https://api.anthropic.com/v1"
+    },
+    "world_building": {
+      "model": "gpt-4",
+      "url": "https://api.openai.com/v1"
+    }
+  },
   "providers": {
     "openrouter": {
       "url": "https://openrouter.ai/api/v1",
@@ -14,8 +27,14 @@
     },
     "moonlight": {
       "url": "https://api.moonlight.ai/v1",
-      "model": "moonlight/creative-writer",
-      "enabled": true
+      "model": "moonshot-v1-auto",
+      "enabled": false,
+      "apiKey": "sk-RuR4M0wVnEBLtPUp8SeJwDNxSefY5xJnf67jukFKRDLLUmXe"
+    },
+    "moonshot": {
+      "enabled": true,
+      "model": "moonshot-v1-auto",
+      "apiKey": "sk-RuR4M0wVnEBLtPUp8SeJwDNxSefY5xJnf67jukFKRDLLUmXe"
     }
   },
   "customProviders": []

@@ -129,18 +129,24 @@ class ConfigArchitectAgent(BaseAgent):
 你的输出必须是且仅是一个有效的JSON对象，不要包含任何其他说明、注释或代码块标记。
 """
 
-        # 使用模型选择器选择最适合的模型
-        model_id, complexity, selection_reason = self.model_selector.select_best_model(
-            prompt=prompt,
-            context=config_str,
-            task_type=TaskType.WORLD_BUILDING,
-            expected_output_length=len(config_str) * 1.5,  # 预估输出长度
-            creativity_required=True
-        )
-        
-        # 记录模型选择信息
-        print(f"Selected model {model_id} for config architecture (complexity: {complexity.value})")
-        print(f"Selection reason: {selection_reason['reason']}")
+        # 检查是否为手动模式，如果是则使用用户指定的模型
+        if self.llm_service.settings.mode == 'manual':
+            model_id = self.llm_service.current_model
+            print(f"Using manual mode model: {model_id}")
+            print(f"Manual mode: respecting user's model choice")
+        else:
+            # 使用模型选择器选择最适合的模型
+            model_id, complexity, selection_reason = self.model_selector.select_best_model(
+                prompt=prompt,
+                context=config_str,
+                task_type=TaskType.WORLD_BUILDING,
+                expected_output_length=len(config_str) * 1.5,  # 预估输出长度
+                creativity_required=True
+            )
+
+            # 记录模型选择信息
+            print(f"Selected model {model_id} for config architecture (complexity: {complexity.value})")
+            print(f"Selection reason: {selection_reason['reason']}")
         
         response_str = self.llm_service.generate_text(
             prompt,

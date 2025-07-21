@@ -115,17 +115,23 @@ class ContentAgent(BaseAgent):
 """
 
 
-            # 使用模型选择器选择最适合的模型
-            model_id, complexity, selection_reason = self.model_selector.select_best_model(
-                prompt=prompt,
-                context=context,
-                task_type=TaskType.CREATIVE_WRITING,
-                expected_output_length=word_count_max,
-                creativity_required=True
-            )
+            # 检查是否为手动模式，如果是则使用用户指定的模型
+            if self.llm_service.settings.mode == 'manual':
+                model_id = self.llm_service.current_model
+                logger.info(f"Using manual mode model: {model_id}")
+                logger.info(f"Manual mode: respecting user's model choice")
+            else:
+                # 使用模型选择器选择最适合的模型
+                model_id, complexity, selection_reason = self.model_selector.select_best_model(
+                    prompt=prompt,
+                    context=context,
+                    task_type=TaskType.CREATIVE_WRITING,
+                    expected_output_length=word_count_max,
+                    creativity_required=True
+                )
 
-            logger.info(f"Selected model {model_id} for chapter content generation (complexity: {complexity.value})")
-            logger.info(f"Selection reason: {selection_reason['reason']}")
+                logger.info(f"Selected model {model_id} for chapter content generation (complexity: {complexity.value})")
+                logger.info(f"Selection reason: {selection_reason['reason']}")
 
             response_str = self.llm_service.generate_text(
                 prompt,
@@ -251,17 +257,23 @@ class ContentAgent(BaseAgent):
 """
 
 
-        # 使用模型选择器选择最适合的模型
-        model_id, complexity, selection_reason = self.model_selector.select_best_model(
-            prompt=prompt,
-            context=context,
-            task_type=TaskType.PLOT_DEVELOPMENT,
-            expected_output_length=500,
-            creativity_required=True
-        )
+        # 检查是否为手动模式，如果是则使用用户指定的模型
+        if self.llm_service.settings.mode == 'manual':
+            model_id = self.llm_service.current_model
+            logger.info(f"Using manual mode model: {model_id}")
+            logger.info(f"Manual mode: respecting user's model choice")
+        else:
+            # 使用模型选择器选择最适合的模型
+            model_id, complexity, selection_reason = self.model_selector.select_best_model(
+                prompt=prompt,
+                context=context,
+                task_type=TaskType.PLOT_DEVELOPMENT,
+                expected_output_length=500,
+                creativity_required=True
+            )
 
-        logger.info(f"Selected model {model_id} for chapter outline generation (complexity: {complexity.value})")
-        logger.info(f"Selection reason: {selection_reason['reason']}")
+            logger.info(f"Selected model {model_id} for chapter outline generation (complexity: {complexity.value})")
+            logger.info(f"Selection reason: {selection_reason['reason']}")
 
         # 使用重试机制调用LLM
         response_str = self.llm_service.generate_text(
@@ -375,17 +387,23 @@ class ContentAgent(BaseAgent):
 """
 
 
-            # 使用模型选择器选择最适合的模型
-            model_id, complexity, selection_reason = self.model_selector.select_best_model(
-                prompt=prompt,
-                context=context,
-                task_type=TaskType.CREATIVE_WRITING,
-                expected_output_length=word_count_max,
-                creativity_required=True
-            )
+            # 检查是否为手动模式，如果是则使用用户指定的模型
+            if self.llm_service.settings.mode == 'manual':
+                model_id = self.llm_service.current_model
+                logger.info(f"Using manual mode model: {model_id}")
+                logger.info(f"Manual mode: respecting user's model choice")
+            else:
+                # 使用模型选择器选择最适合的模型
+                model_id, complexity, selection_reason = self.model_selector.select_best_model(
+                    prompt=prompt,
+                    context=context,
+                    task_type=TaskType.CREATIVE_WRITING,
+                    expected_output_length=word_count_max,
+                    creativity_required=True
+                )
 
-            logger.info(f"Selected model {model_id} for content-only generation (complexity: {complexity.value})")
-            logger.info(f"Selection reason: {selection_reason['reason']}")
+                logger.info(f"Selected model {model_id} for content-only generation (complexity: {complexity.value})")
+                logger.info(f"Selection reason: {selection_reason['reason']}")
 
             response_str = self.llm_service.generate_text(
                 prompt,

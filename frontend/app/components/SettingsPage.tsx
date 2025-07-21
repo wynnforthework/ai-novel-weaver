@@ -387,11 +387,12 @@ export default function SettingsPage() {
                   <Label>选择服务提供商（单选）</Label>
                   <RadioGroup
                     value={settings.selectedProvider}
-                    onValueChange={(value: 'openrouter' | 'moonlight' | 'custom' | 'none') => {
+                    onValueChange={(value: 'openrouter' | 'moonlight' | 'moonshot' | 'custom' | 'none') => {
                       updateSettings('selectedProvider', value);
                       // 更新enabled状态
                       updateSettings('providers.openrouter.enabled', value === 'openrouter');
                       updateSettings('providers.moonlight.enabled', value === 'moonlight');
+                      updateSettings('providers.moonshot.enabled', value === 'moonshot');
                     }}
                     className="space-y-4"
                   >
@@ -406,21 +407,32 @@ export default function SettingsPage() {
                       </div>
 
                       {settings.selectedProvider === 'openrouter' && (
-                        <div className="ml-6 grid grid-cols-2 gap-4">
-                          <div className="space-y-2">
-                            <Label>模型</Label>
-                            <Input
-                              value={settings.providers.openrouter.model}
-                              onChange={(e) => updateSettings('providers.openrouter.model', e.target.value)}
-                              placeholder="anthropic/claude-3-sonnet"
-                            />
+                        <div className="ml-6 space-y-4">
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <Label>模型</Label>
+                              <Input
+                                value={settings.providers.openrouter.model}
+                                onChange={(e) => updateSettings('providers.openrouter.model', e.target.value)}
+                                placeholder="anthropic/claude-3-sonnet"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label>API地址</Label>
+                              <Input
+                                value={settings.providers.openrouter.url}
+                                onChange={(e) => updateSettings('providers.openrouter.url', e.target.value)}
+                                placeholder="https://openrouter.ai/api/v1"
+                              />
+                            </div>
                           </div>
                           <div className="space-y-2">
-                            <Label>API地址</Label>
+                            <Label>API密钥</Label>
                             <Input
-                              value={settings.providers.openrouter.url}
-                              onChange={(e) => updateSettings('providers.openrouter.url', e.target.value)}
-                              placeholder="https://openrouter.ai/api/v1"
+                              type="password"
+                              value={settings.providers.openrouter.apiKey || ''}
+                              onChange={(e) => updateSettings('providers.openrouter.apiKey', e.target.value)}
+                              placeholder="sk-or-v1-..."
                             />
                           </div>
                         </div>
@@ -438,22 +450,79 @@ export default function SettingsPage() {
                       </div>
 
                       {settings.selectedProvider === 'moonlight' && (
-                        <div className="ml-6 grid grid-cols-2 gap-4">
-                          <div className="space-y-2">
-                            <Label>模型</Label>
-                            <Input
-                              value={settings.providers.moonlight.model}
-                              onChange={(e) => updateSettings('providers.moonlight.model', e.target.value)}
-                              placeholder="moonlight/creative-writer"
-                            />
+                        <div className="ml-6 space-y-4">
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <Label>模型</Label>
+                              <Input
+                                value={settings.providers.moonlight.model}
+                                onChange={(e) => updateSettings('providers.moonlight.model', e.target.value)}
+                                placeholder="moonlight/creative-writer"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label>API地址</Label>
+                              <Input
+                                value={settings.providers.moonlight.url}
+                                onChange={(e) => updateSettings('providers.moonlight.url', e.target.value)}
+                                placeholder="https://api.moonlight.ai/v1"
+                              />
+                            </div>
                           </div>
                           <div className="space-y-2">
-                            <Label>API地址</Label>
+                            <Label>API密钥</Label>
                             <Input
-                              value={settings.providers.moonlight.url}
-                              onChange={(e) => updateSettings('providers.moonlight.url', e.target.value)}
-                              placeholder="https://api.moonlight.ai/v1"
+                              type="password"
+                              value={settings.providers.moonlight.apiKey || ''}
+                              onChange={(e) => updateSettings('providers.moonlight.apiKey', e.target.value)}
+                              placeholder="输入Moonlight API密钥"
                             />
+                            <p className="text-sm text-muted-foreground">
+                              请从Moonlight AI官网获取API密钥
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Moonshot AI */}
+                    <div className="space-y-4">
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="moonshot" id="moonshot" />
+                        <Label htmlFor="moonshot" className="font-medium">Moonshot AI</Label>
+                        <Badge variant="secondary">国产</Badge>
+                      </div>
+                      {settings.selectedProvider === 'moonshot' && (
+                        <div className="ml-6 space-y-4">
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <Label>模型</Label>
+                              <Input
+                                value={settings.providers.moonshot?.model || 'moonshot-v1-8k'}
+                                onChange={(e) => updateSettings('providers.moonshot.model', e.target.value)}
+                                placeholder="moonshot-v1-8k"
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label>API地址</Label>
+                              <Input
+                                value={settings.providers.moonshot?.url || 'https://api.moonshot.cn/v1'}
+                                onChange={(e) => updateSettings('providers.moonshot.url', e.target.value)}
+                                placeholder="https://api.moonshot.cn/v1"
+                              />
+                            </div>
+                          </div>
+                          <div className="space-y-2">
+                            <Label>API密钥</Label>
+                            <Input
+                              type="password"
+                              value={settings.providers.moonshot?.apiKey || ''}
+                              onChange={(e) => updateSettings('providers.moonshot.apiKey', e.target.value)}
+                              placeholder="sk-..."
+                            />
+                            <p className="text-sm text-muted-foreground">
+                              请从Moonshot AI官网获取API密钥
+                            </p>
                           </div>
                         </div>
                       )}

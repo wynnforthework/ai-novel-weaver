@@ -125,17 +125,23 @@ class NovelAnalysisAgent(BaseAgent):
 }}
 """
         
-        # 使用模型选择器选择最适合的模型
-        model_id, complexity, selection_reason = self.model_selector.select_best_model(
-            prompt=prompt,
-            context=full_text[:5000],  # 使用部分小说内容作为上下文
-            task_type=TaskType.ANALYSIS,
-            expected_output_length=4000,
-            creativity_required=False  # 分析任务不需要高创意性
-        )
-        
-        logger.info(f"Selected model {model_id} for novel analysis (complexity: {complexity.value})")
-        logger.info(f"Selection reason: {selection_reason['reason']}")
+        # 检查是否为手动模式，如果是则使用用户指定的模型
+        if self.llm_service.settings.mode == 'manual':
+            model_id = self.llm_service.current_model
+            logger.info(f"Using manual mode model: {model_id}")
+            logger.info(f"Manual mode: respecting user's model choice")
+        else:
+            # 使用模型选择器选择最适合的模型
+            model_id, complexity, selection_reason = self.model_selector.select_best_model(
+                prompt=prompt,
+                context=full_text[:5000],  # 使用部分小说内容作为上下文
+                task_type=TaskType.ANALYSIS,
+                expected_output_length=4000,
+                creativity_required=False  # 分析任务不需要高创意性
+            )
+
+            logger.info(f"Selected model {model_id} for novel analysis (complexity: {complexity.value})")
+            logger.info(f"Selection reason: {selection_reason['reason']}")
         
         print("Generating novel analysis...")
         raw_response = self.llm_service.generate_text(
