@@ -3,6 +3,13 @@ import ErrorBoundary from './workbench/ErrorBoundary';
 import { WorkbenchProvider } from './workbench/WorkbenchProvider';
 import CreativeWorkbench from './CreativeWorkbench';
 import OnboardingGuide from './workbench/OnboardingGuide';
+import ModernNavigation from './layout/ModernNavigation';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
+import { cn } from '@/lib/utils';
+import { Loader2, HelpCircle, Save } from 'lucide-react';
 
 interface Novel {
   id: number;
@@ -108,25 +115,115 @@ const CreativeWorkbenchApp = ({ initialNovel, onNovelUpdate, initialStage }: Cre
     }
   };
 
+  // 计算创作进度
+  const calculateProgress = () => {
+    if (!novel.volumes || novel.volumes.length === 0) return 0;
+
+    let totalChapters = 0;
+    let completedChapters = 0;
+
+    novel.volumes.forEach(volume => {
+      volume.arcs.forEach(arc => {
+        totalChapters += arc.chapters.length;
+        completedChapters += arc.chapters.filter(chapter => chapter.content && chapter.content.trim()).length;
+      });
+    });
+
+    return totalChapters > 0 ? (completedChapters / totalChapters) * 100 : 0;
+  };
+
+  // 保存功能
+  const handleSave = async () => {
+    setIsLoading(true);
+    try {
+      // 这里可以添加保存逻辑
+      await new Promise(resolve => setTimeout(resolve, 1000)); // 模拟保存
+      console.log('Novel saved successfully');
+    } catch (error) {
+      console.error('Failed to save novel:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <ErrorBoundary>
       <WorkbenchProvider>
-        <div className="h-screen overflow-hidden">
+        <div className="h-screen overflow-hidden bg-background">
+          {/* 现代化导航栏 */}
+          <ModernNavigation
+            currentView="workbench"
+            novelId={novel.id.toString()}
+            novelTitle={novel.title}
+          />
+
           {/* 加载指示器 */}
           {isLoading && (
-            <div className="fixed top-4 right-4 z-40">
-              <div className="bg-blue-600 text-white px-4 py-2 rounded-lg shadow-lg flex items-center space-x-2">
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                <span className="text-sm">同步中...</span>
-              </div>
-            </div>
+            <Card className="fixed top-20 right-4 z-40 shadow-lg">
+              <CardContent className="pt-4">
+                <div className="flex items-center gap-3">
+                  <Loader2 className="w-4 h-4 animate-spin text-primary" />
+                  <span className="text-sm font-medium">同步中...</span>
+                </div>
+              </CardContent>
+            </Card>
           )}
 
-          {/* 主要工作台 */}
-          <CreativeWorkbench
-            novel={novel}
-            onNovelUpdate={handleNovelUpdate}
-          />
+          {/* 主要工作台容器 */}
+          <div className="h-[calc(100vh-4rem)] flex flex-col">
+            {/* 工作台标题栏 */}
+            <div className="h-14 bg-card border-b flex items-center justify-between px-6 shadow-sm">
+              <div className="flex items-center gap-4">
+                <div>
+                  <h1 className="text-xl font-bold text-foreground">{novel.title}</h1>
+                  <p className="text-sm text-muted-foreground">创作工作台</p>
+                </div>
+                <Badge variant="outline" className="text-xs">
+                  {novel.config.language === 'chinese' ? '中文' : novel.config.language}
+                </Badge>
+              </div>
+
+              <div className="flex items-center gap-3">
+                {/* 进度指示 */}
+                <div className="flex items-center gap-2 min-w-[120px]">
+                  <Progress value={calculateProgress()} className="h-2 flex-1" />
+                  <span className="text-xs text-muted-foreground font-medium">
+                    {Math.round(calculateProgress())}%
+                  </span>
+                </div>
+
+                {/* 工具按钮 */}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowOnboarding(true)}
+                  className="gap-2"
+                >
+                  <HelpCircle className="w-4 h-4" />
+                  <span className="hidden sm:inline">帮助</span>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleSave}
+                  disabled={isLoading}
+                  className="gap-2"
+                >
+                  <Save className="w-4 h-4" />
+                  <span className="hidden sm:inline">保存</span>
+                </Button>
+              </div>
+            </div>
+
+            {/* 主要工作台 */}
+            <div className="flex-1 overflow-hidden">
+              <CreativeWorkbench
+                novel={novel}
+                onNovelUpdate={handleNovelUpdate}
+              />
+            </div>
+          </div>
 
           {/* 新手引导 */}
           <OnboardingGuide

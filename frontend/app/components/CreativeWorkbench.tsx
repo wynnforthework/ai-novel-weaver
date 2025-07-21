@@ -1,8 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import AutoGenerationModal, { AutoGenerationConfig } from './AutoGenerationModal';
-import PipelineStatus from './PipelineStatus';
-import ContextMenu, { useContextMenu } from './ContextMenu';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Progress } from '@/components/ui/progress';
+import { Separator } from '@/components/ui/separator';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { cn } from '@/lib/utils';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Bot,
+  BarChart3,
+  Save,
+  Settings,
+  BookOpen
+} from 'lucide-react';
 
 // Import existing components that we'll integrate
 import NovelTabs from './NovelTabs';
@@ -381,43 +395,58 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
     };
 
     return (
-        <div className="h-full flex flex-col bg-gray-50">
+        <div className="h-full flex flex-col bg-background">
             {/* 顶部工具栏 */}
-            <div className="h-14 bg-white border-b border-gray-200 flex items-center justify-between px-4 shadow-sm">
-                <div className="flex items-center space-x-4">
-                    <h1 className="text-xl font-bold text-gray-800">{novel.title}</h1>
-                    <span className="text-sm text-gray-500">创作工作台</span>
-                    <div className="flex items-center space-x-2">
-                        <div className="w-20 bg-gray-200 rounded-full h-2">
-                            <div
-                                className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                                style={{ width: `${calculateProgress()}%` }}
-                            ></div>
-                        </div>
-                        <span className="text-xs text-gray-500">{Math.round(calculateProgress())}%</span>
+            <div className="h-14 bg-card border-b flex items-center justify-between px-6 shadow-sm">
+                <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-2">
+                        <Progress value={calculateProgress()} className="h-2 w-24" />
+                        <span className="text-xs text-muted-foreground font-medium">
+                            {Math.round(calculateProgress())}%
+                        </span>
                     </div>
+                    <Badge variant="outline" className="text-xs">
+                        {allChapters.length} 章节
+                    </Badge>
                 </div>
-                <div className="flex items-center space-x-2">
-                    <button
+
+                <div className="flex items-center gap-2">
+                    <Button
+                        variant="outline"
+                        size="sm"
                         onClick={() => setIsAutoGenerationModalOpen(true)}
-                        className="px-3 py-1 text-sm bg-purple-600 text-white rounded hover:bg-purple-700"
+                        className="gap-2"
                         title="为当前小说生成新章节"
                     >
-                        🤖 自动生成
-                    </button>
-                    <button
+                        <Bot className="w-4 h-4" />
+                        <span className="hidden sm:inline">自动生成</span>
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
                         onClick={() => window.open(`/novels/${novel.id}/visualizations`, '_blank')}
-                        className="px-3 py-1 text-sm bg-green-600 text-white rounded hover:bg-green-700"
+                        className="gap-2"
                         title="查看小说可视化图表"
                     >
-                        📊 可视化图表
-                    </button>
-                    <button className="px-3 py-1 text-sm bg-blue-600 text-white rounded hover:bg-blue-700">
-                        💾 保存
-                    </button>
-                    <button className="px-3 py-1 text-sm bg-gray-600 text-white rounded hover:bg-gray-700">
-                        ⚙️ 设置
-                    </button>
+                        <BarChart3 className="w-4 h-4" />
+                        <span className="hidden sm:inline">可视化</span>
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-2"
+                    >
+                        <Save className="w-4 h-4" />
+                        <span className="hidden sm:inline">保存</span>
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-2"
+                    >
+                        <Settings className="w-4 h-4" />
+                        <span className="hidden sm:inline">设置</span>
+                    </Button>
                 </div>
             </div>
 
@@ -425,90 +454,109 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
             <div className="flex-1 flex overflow-hidden">
 
                 {/* 左侧栏 - 创作导航与作品管理 */}
-                <div className={`bg-white border-r border-gray-200 transition-all duration-300 ${leftPanelCollapsed ? 'w-12' : 'w-80'
-                    }`}>
+                <div className={cn(
+                    "bg-card border-r transition-all duration-300 flex flex-col",
+                    leftPanelCollapsed ? 'w-12' : 'w-80'
+                )}>
                     {/* 折叠按钮 */}
-                    <div className="h-12 border-b border-gray-200 flex items-center justify-between px-4">
-                        {!leftPanelCollapsed && <span className="font-medium text-gray-700">创作导航</span>}
-                        <button
+                    <div className="h-12 border-b flex items-center justify-between px-4">
+                        {!leftPanelCollapsed && (
+                            <span className="font-medium text-foreground">创作导航</span>
+                        )}
+                        <Button
+                            variant="ghost"
+                            size="sm"
                             onClick={() => setLeftPanelCollapsed(!leftPanelCollapsed)}
-                            className="p-1 hover:bg-gray-100 rounded"
+                            className="h-8 w-8 p-0"
                         >
-                            {leftPanelCollapsed ? '→' : '←'}
-                        </button>
+                            {leftPanelCollapsed ? (
+                                <ChevronRight className="w-4 h-4" />
+                            ) : (
+                                <ChevronLeft className="w-4 h-4" />
+                            )}
+                        </Button>
                     </div>
 
                     {!leftPanelCollapsed && (
                         <div className="flex flex-col h-full">
                             {/* 当前作品信息区 */}
-                            <div className="p-4 border-b border-gray-100">
-                                <div className="flex items-center space-x-3">
-                                    <div className="w-12 h-16 bg-gradient-to-br from-blue-400 to-purple-500 rounded flex items-center justify-center text-white text-xl">
-                                        📖
+                            <Card className="m-4 mb-2">
+                                <CardContent className="pt-4">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-12 h-16 bg-gradient-to-br from-primary to-purple-500 rounded flex items-center justify-center text-primary-foreground text-xl">
+                                            <BookOpen className="w-6 h-6" />
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                            <h3 className="font-medium text-foreground truncate">{novel.title}</h3>
+                                            <p className="text-xs text-muted-foreground mt-1">
+                                                {allChapters.length} 章节 • {allChapters.filter(c => c.content).length} 已完成
+                                            </p>
+                                            <Progress value={calculateProgress()} className="h-1.5 mt-2" />
+                                        </div>
                                     </div>
-                                    <div className="flex-1">
-                                        <h3 className="font-medium text-gray-800 truncate">{novel.title}</h3>
-                                        <p className="text-xs text-gray-500 mt-1">
-                                            {allChapters.length} 章节 • {allChapters.filter(c => c.content).length} 已完成
-                                        </p>
-                                        <div className="w-full bg-gray-200 rounded-full h-1.5 mt-2">
-                                            <div
-                                                className="bg-blue-600 h-1.5 rounded-full transition-all duration-300"
-                                                style={{ width: `${calculateProgress()}%` }}
-                                            ></div>
+                                </CardContent>
+                            </Card>
+
+                            {/* 创作流程导航 */}
+                            <ScrollArea className="flex-1">
+                                <div className="p-4 space-y-4">
+                                    <div>
+                                        <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-3">
+                                            创作流程
+                                        </h4>
+                                        <div className="space-y-2">
+                                            {Object.entries(stageConfig).map(([stage, config]) => (
+                                                <Button
+                                                    key={stage}
+                                                    variant={currentStage === stage ? "default" : "ghost"}
+                                                    onClick={() => setCurrentStage(stage as CreativeStage)}
+                                                    className="w-full justify-start gap-3 h-auto p-3"
+                                                >
+                                                    <span className="text-lg">{config.icon}</span>
+                                                    <div className="flex-1 text-left">
+                                                        <div className="font-medium">{config.title}</div>
+                                                        <div className="text-xs opacity-70 mt-1">{config.description}</div>
+                                                    </div>
+                                                </Button>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <Separator />
+
+                                    {/* 最近编辑章节 */}
+                                    <div>
+                                        <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-3">
+                                            最近编辑
+                                        </h4>
+                                        <div className="space-y-1">
+                                            {allChapters.slice(-5).reverse().map((chapter) => (
+                                                <Button
+                                                    key={chapter.id}
+                                                    variant={selectedChapterId === chapter.id ? "secondary" : "ghost"}
+                                                    onClick={() => handleChapterSelect(chapter.id)}
+                                                    className="w-full justify-start h-auto p-2"
+                                                >
+                                                    <div className="flex-1 text-left">
+                                                        <div className="text-sm font-medium truncate">
+                                                            第{chapter.id}章 {chapter.title || '未命名'}
+                                                        </div>
+                                                        <div className="text-xs text-muted-foreground">
+                                                            {chapter.content ? (
+                                                                <Badge variant="default" className="text-xs h-4">已完成</Badge>
+                                                            ) : chapter.summary ? (
+                                                                <Badge variant="secondary" className="text-xs h-4">仅章纲</Badge>
+                                                            ) : (
+                                                                <Badge variant="outline" className="text-xs h-4">待编写</Badge>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </Button>
+                                            ))}
                                         </div>
                                     </div>
                                 </div>
-                            </div>
-
-                            {/* 创作流程导航 */}
-                            <div className="flex-1 overflow-y-auto">
-                                <div className="p-2">
-                                    <h4 className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-3">
-                                        创作流程
-                                    </h4>
-                                    {Object.entries(stageConfig).map(([stage, config]) => (
-                                        <button
-                                            key={stage}
-                                            onClick={() => setCurrentStage(stage as CreativeStage)}
-                                            className={`w-full text-left p-3 rounded-lg mb-2 transition-colors ${currentStage === stage
-                                                    ? 'bg-blue-50 border border-blue-200 text-blue-700'
-                                                    : 'hover:bg-gray-50 text-gray-700'
-                                                }`}
-                                        >
-                                            <div className="flex items-center space-x-3">
-                                                <span className="text-lg">{config.icon}</span>
-                                                <div className="flex-1">
-                                                    <div className="font-medium">{config.title}</div>
-                                                    <div className="text-xs text-gray-500 mt-1">{config.description}</div>
-                                                </div>
-                                            </div>
-                                        </button>
-                                    ))}
-                                </div>
-
-                                {/* 最近编辑章节 */}
-                                <div className="p-2 border-t border-gray-100">
-                                    <h4 className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-3">
-                                        最近编辑
-                                    </h4>
-                                    {allChapters.slice(-5).reverse().map((chapter) => (
-                                        <button
-                                            key={chapter.id}
-                                            onClick={() => handleChapterSelect(chapter.id)}
-                                            className={`w-full text-left p-2 rounded hover:bg-gray-50 mb-1 ${selectedChapterId === chapter.id ? 'bg-blue-50 border border-blue-200' : ''
-                                                }`}
-                                        >
-                                            <div className="text-sm font-medium text-gray-800 truncate">
-                                                第{chapter.id}章 {chapter.title || '未命名'}
-                                            </div>
-                                            <div className="text-xs text-gray-500">
-                                                {chapter.content ? '已完成' : chapter.summary ? '仅章纲' : '待编写'}
-                                            </div>
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
+                            </ScrollArea>
                         </div>
                     )}
                 </div>

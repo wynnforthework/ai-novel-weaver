@@ -9,6 +9,13 @@ import TaskManager from './components/TaskManager';
 import BookAnalysisWorkbench from './components/BookAnalysisWorkbench';
 import CreativeWorkbenchApp from './components/CreativeWorkbenchApp';
 import { PlatformProvider } from './components/platform/PlatformProvider';
+import ModernNavigation from './components/layout/ModernNavigation';
+import PageLayout from './components/layout/PageLayout';
+import NovelCard from './components/layout/NovelCard';
+import { NovelGrid } from './components/layout/ResponsiveGrid';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardTitle } from '@/components/ui/card';
+import { BookOpen, Plus, Zap, Settings } from 'lucide-react';
 
 // 现有的接口定义保持不变
 interface Novel {
@@ -192,10 +199,7 @@ function HomeContent() {
   if (view === 'book_analysis') {
     return (
       <PlatformProvider>
-        <div className="min-h-screen bg-gray-50">
-          <TopNavigation currentView="book_analysis" />
-          <BookAnalysisWorkbench />
-        </div>
+        <BookAnalysisWorkbench />
       </PlatformProvider>
     );
   }
@@ -204,10 +208,7 @@ function HomeContent() {
   if (view === 'workbench' && stage === 'book_analysis') {
     return (
       <PlatformProvider>
-        <div className="min-h-screen bg-gray-50">
-          <TopNavigation currentView="book_analysis" />
-          <BookAnalysisWorkbench />
-        </div>
+        <BookAnalysisWorkbench />
       </PlatformProvider>
     );
   }
@@ -273,105 +274,78 @@ function HomeContent() {
   if (view === 'list' || !selectedNovel) {
     return (
       <PlatformProvider>
-        <div className="min-h-screen bg-gray-50">
-          <div className="container mx-auto px-4 py-8">
-            <div className="flex items-center justify-between mb-8">
-              <h1 className="text-3xl font-bold text-gray-800">我的小说</h1>
-              <div className="flex space-x-3">
-                <button
-                  onClick={() => {
-                    window.location.href = '/?view=task_manager';
-                  }}
-                  className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700"
+        <div className="page-layout">
+          <ModernNavigation currentView="list" />
+          <PageLayout>
+            {/* 页面标题和操作按钮 */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+              <div>
+                <h1 className="text-3xl font-bold text-foreground">我的小说</h1>
+                <p className="text-muted-foreground mt-1">管理和创作您的小说作品</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => window.location.href = '/?view=task_manager'}
+                  className="gap-2"
                 >
-                  📋 任务管理
-                </button>
-                <button
-                  onClick={() => {
-                    window.location.href = '/?view=book_analysis';
-                  }}
-                  className="px-4 py-2 bg-purple-600 text-white rounded hover:bg-purple-700"
-                >
-                  📚 一键拆书
-                </button>
-                <button
+                  <Settings className="w-4 h-4" />
+                  任务管理
+                </Button>
+
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setShowAutoNovelModal(true)}
-                  className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
+                  className="gap-2"
                 >
-                  🚀 一键写小说
-                </button>
-                <button
+                  <Zap className="w-4 h-4" />
+                  一键写小说
+                </Button>
+                <Button
+                  size="sm"
                   onClick={() => setShowCreateModal(true)}
-                  className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+                  className="gap-2"
                 >
-                  + 新建小说
-                </button>
+                  <Plus className="w-4 h-4" />
+                  新建小说
+                </Button>
               </div>
             </div>
 
 
-
+            {/* 小说列表内容 */}
             {novels.length === 0 ? (
-              <div className="text-center py-12">
-                <div className="text-gray-400 text-6xl mb-4">📚</div>
-                <h2 className="text-xl font-semibold text-gray-600 mb-2">还没有小说</h2>
-                <p className="text-gray-500 mb-6">创建您的第一部作品开始创作之旅</p>
-                <button className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
-                  开始创作
-                </button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {novels.map((novel) => (
-                  <div
-                    key={novel.id}
-                    className="bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow cursor-pointer"
-                  >
-                    <div className="p-6">
-                      <h3 className="text-xl font-semibold text-gray-800 mb-2">
-                        {novel.title}
-                      </h3>
-                      <p className="text-gray-600 text-sm mb-4 line-clamp-3">
-                        {novel.high_level_concept}
-                      </p>
-
-                      <div className="flex items-center justify-between text-sm text-gray-500 mb-4">
-                        <span>{novel.volumes.length} 卷</span>
-                        <span>
-                          {novel.volumes.reduce((total, volume) =>
-                            total + volume.arcs.reduce((arcTotal, arc) =>
-                              arcTotal + arc.chapters.length, 0
-                            ), 0
-                          )} 章
-                        </span>
-                      </div>
-
-                      <div className="flex space-x-2 mb-3">
-                        <a
-                          href={`/?view=workbench&novelId=${novel.id}`}
-                          className="flex-1 px-4 py-2 bg-blue-600 text-white text-center rounded hover:bg-blue-700 transition-colors"
-                        >
-                          🚀 创作工作台
-                        </a>
-                      </div>
-
-                      <div className="flex justify-end">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteNovel(novel.id);
-                          }}
-                          className="px-3 py-1 text-sm bg-red-100 text-red-600 rounded hover:bg-red-200 transition-colors"
-                        >
-                          🗑️ 删除
-                        </button>
-                      </div>
-                    </div>
+              <Card className="text-center py-12">
+                <CardContent className="pt-6">
+                  <div className="text-muted-foreground text-6xl mb-4">
+                    <BookOpen className="w-16 h-16 mx-auto" />
                   </div>
+                  <CardTitle className="text-xl mb-2">还没有小说</CardTitle>
+                  <CardDescription className="mb-6">
+                    创建您的第一部作品开始创作之旅
+                  </CardDescription>
+                  <Button onClick={() => setShowCreateModal(true)} className="gap-2">
+                    <Plus className="w-4 h-4" />
+                    开始创作
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : (
+              <NovelGrid>
+                {novels.map((novel) => (
+                  <NovelCard
+                    key={novel.id}
+                    novel={novel}
+                    onWorkbench={(id) => window.location.href = `/?view=workbench&novelId=${id}`}
+                    onView={(id) => window.location.href = `/?view=editor&novelId=${id}`}
+                    onDelete={handleDeleteNovel}
+                  />
                 ))}
-              </div>
+              </NovelGrid>
             )}
-          </div>
+          </PageLayout>
 
           {/* 新建小说模态框 */}
           {showCreateModal && (
@@ -446,11 +420,11 @@ function HomeContent() {
             <AutoNovelModal
               isOpen={showAutoNovelModal}
               onClose={() => setShowAutoNovelModal(false)}
-              onNovelCreated={(newNovel) => {
+              onNovelCreated={(novelId: number) => {
                 setShowAutoNovelModal(false);
                 fetchNovels(); // 刷新小说列表
                 // 跳转到新创建的小说工作台
-                window.location.href = `/?view=workbench&novelId=${newNovel.id}`;
+                window.location.href = `/?view=workbench&novelId=${novelId}`;
               }}
             />
           )}

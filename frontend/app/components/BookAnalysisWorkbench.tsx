@@ -2,6 +2,15 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Progress } from '@/components/ui/progress';
+import { Separator } from '@/components/ui/separator';
+import { cn } from '@/lib/utils';
+import { Upload, FileText, Eye, Trash2, Download, BookOpen, Users, Globe, FileCheck } from 'lucide-react';
+import PageLayout from './layout/PageLayout';
 
 interface PlotSegment {
   id: string;
@@ -213,11 +222,25 @@ export default function BookAnalysisWorkbench() {
   };
 
   const renderUploadSection = () => (
-    <div className="bg-white rounded-lg shadow-md p-6">
-      <h2 className="text-2xl font-bold mb-6 text-gray-800">上传小说文件</h2>
-      
-      <div className="space-y-4">
-        <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Upload className="w-5 h-5" />
+          上传小说文件
+        </CardTitle>
+        <CardDescription>
+          支持TXT格式文件，AI将深度分析小说的各个方面
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {/* 文件上传区域 */}
+        <div
+          className={cn(
+            "border-2 border-dashed rounded-lg p-8 text-center transition-colors cursor-pointer",
+            file ? "border-green-300 bg-green-50" : "border-muted-foreground/25 hover:border-muted-foreground/50"
+          )}
+          onClick={() => document.getElementById('file-upload')?.click()}
+        >
           <input
             type="file"
             accept=".txt"
@@ -225,95 +248,150 @@ export default function BookAnalysisWorkbench() {
             className="hidden"
             id="file-upload"
           />
-          <label htmlFor="file-upload" className="cursor-pointer">
-            <div className="text-gray-600">
-              <svg className="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48">
-                <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <p className="mt-2">点击选择文件或拖拽文件到此处</p>
-              <p className="text-sm text-gray-500">仅支持 .txt 格式</p>
+
+          {file ? (
+            <div className="space-y-2">
+              <FileCheck className="w-12 h-12 text-green-600 mx-auto" />
+              <div>
+                <p className="font-medium text-green-900">{file.name}</p>
+                <p className="text-sm text-green-700">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
+                <p className="text-xs text-muted-foreground mt-1">点击重新选择文件</p>
+              </div>
             </div>
-          </label>
+          ) : (
+            <div className="space-y-2">
+              <FileText className="w-12 h-12 text-muted-foreground mx-auto" />
+              <div>
+                <p className="font-medium">点击选择文件或拖拽文件到此处</p>
+                <p className="text-sm text-muted-foreground">仅支持 .txt 格式</p>
+              </div>
+            </div>
+          )}
         </div>
 
-        {file && (
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-            <p className="text-blue-800">
-              <strong>已选择文件:</strong> {file.name} ({(file.size / 1024 / 1024).toFixed(2)} MB)
-            </p>
-          </div>
-        )}
+        {/* 操作按钮 */}
+        <div className="flex gap-3">
+          <Button
+            onClick={handleUpload}
+            disabled={!file || uploading || analyzing}
+            className="flex-1"
+            size="lg"
+          >
+            {uploading ? '上传中...' : analyzing ? '分析中...' : '开始分析'}
+          </Button>
 
-        <button
-          onClick={handleUpload}
-          disabled={!file || uploading || analyzing}
-          className={`w-full py-3 px-4 rounded-lg font-medium transition-colors ${
-            !file || uploading || analyzing
-              ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-              : 'bg-blue-600 text-white hover:bg-blue-700'
-          }`}
-        >
-          {uploading ? '上传中...' : analyzing ? '分析中...' : '开始分析'}
-        </button>
+          {file && (
+            <Button
+              variant="outline"
+              onClick={() => setFile(null)}
+              size="lg"
+            >
+              重新选择
+            </Button>
+          )}
+        </div>
 
-        {analyzing && (
-          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-            <div className="flex items-center">
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-yellow-600 mr-2"></div>
-              <p className="text-yellow-800">AI正在分析小说内容，请稍候...</p>
-            </div>
-          </div>
+        {/* 进度指示 */}
+        {(uploading || analyzing) && (
+          <Card className="bg-muted/50">
+            <CardContent className="pt-6">
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                  <p className="text-sm font-medium">
+                    {uploading ? '正在上传文件...' : '正在分析小说，请稍候...'}
+                  </p>
+                </div>
+                {analyzing && (
+                  <div className="space-y-2">
+                    <Progress value={33} className="h-2" />
+                    <p className="text-xs text-muted-foreground">
+                      状态: {analysisStatus}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
         )}
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 
   const renderAnalysisList = () => (
-    <div className="bg-white rounded-lg shadow-md p-6">
-      <h2 className="text-2xl font-bold mb-6 text-gray-800">分析历史</h2>
-      
+    <div className="space-y-4">
       {analysisList.length === 0 ? (
-        <div className="text-center py-8 text-gray-500">
-          <p>暂无分析记录</p>
-        </div>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center py-8">
+              <FileText className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+              <p className="text-muted-foreground">暂无分析记录</p>
+              <p className="text-sm text-muted-foreground mt-1">上传小说文件开始分析</p>
+            </div>
+          </CardContent>
+        </Card>
       ) : (
-        <div className="space-y-4">
-          {analysisList.map((item) => (
-            <div key={item.id} className="border border-gray-200 rounded-lg p-4 hover:bg-gray-50">
+        analysisList.map((item) => (
+          <Card key={item.id} className="hover:shadow-md transition-shadow">
+            <CardContent className="pt-6">
               <div className="flex items-center justify-between">
-                <div className="flex-1">
-                  <h3 className="font-medium text-gray-900">{item.title}</h3>
-                  <p className="text-sm text-gray-500">
+                <div className="flex-1 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-medium">{item.title}</h3>
+                    <Badge
+                      variant={
+                        item.status === 'completed' ? 'default' :
+                        item.status === 'processing' ? 'secondary' : 'destructive'
+                      }
+                    >
+                      {item.status === 'completed' ? '已完成' :
+                       item.status === 'processing' ? '处理中' : '失败'}
+                    </Badge>
+                  </div>
+
+                  <p className="text-sm text-muted-foreground">
                     创建时间: {new Date(item.created_at).toLocaleString()}
                   </p>
-                  <div className="flex space-x-4 mt-2 text-sm text-gray-600">
-                    <span>情节: {item.plot_count}</span>
-                    <span>角色: {item.character_count}</span>
-                    <span>世界元素: {item.world_element_count}</span>
+
+                  <div className="flex gap-4 text-sm">
+                    <div className="flex items-center gap-1">
+                      <Globe className="w-3 h-3" />
+                      <span>情节: {item.plot_count}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Users className="w-3 h-3" />
+                      <span>角色: {item.character_count}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <BookOpen className="w-3 h-3" />
+                      <span>世界元素: {item.world_element_count}</span>
+                    </div>
                   </div>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                    item.status === 'completed' ? 'bg-green-100 text-green-800' :
-                    item.status === 'processing' ? 'bg-yellow-100 text-yellow-800' :
-                    'bg-red-100 text-red-800'
-                  }`}>
-                    {item.status === 'completed' ? '已完成' :
-                     item.status === 'processing' ? '处理中' : '失败'}
-                  </span>
+
+                <div className="flex items-center gap-2">
                   {item.status === 'completed' && (
-                    <button
+                    <Button
                       onClick={() => handleViewResult(item.id)}
-                      className="px-3 py-1 bg-blue-600 text-white rounded text-sm hover:bg-blue-700"
+                      size="sm"
+                      className="gap-2"
                     >
+                      <Eye className="w-4 h-4" />
                       查看结果
-                    </button>
+                    </Button>
                   )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-2"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
+            </CardContent>
+          </Card>
+        ))
       )}
     </div>
   );
@@ -454,58 +532,51 @@ export default function BookAnalysisWorkbench() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-7xl mx-auto px-4 py-8">
+    <div className="page-layout">
+      <PageLayout maxWidth="2xl">
+        {/* 页面标题 */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">🔍 一键拆书工作台</h1>
-          <p className="text-gray-600">上传小说文件，AI自动分析情节、角色、世界观等要素</p>
+          <h1 className="text-3xl font-bold text-foreground mb-2 flex items-center gap-3">
+            <BookOpen className="w-8 h-8" />
+            一键拆书工作台
+          </h1>
+          <p className="text-muted-foreground">上传小说文件，AI自动分析情节、角色、世界观等要素</p>
         </div>
 
-        {/* 标签页导航 */}
-        <div className="mb-6">
-          <div className="border-b border-gray-200">
-            <nav className="-mb-px flex space-x-8">
-              <button
-                onClick={() => setActiveTab('upload')}
-                className={`py-2 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === 'upload'
-                    ? 'border-blue-500 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                上传文件
-              </button>
-              <button
-                onClick={() => setActiveTab('list')}
-                className={`py-2 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === 'list'
-                    ? 'border-blue-500 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                分析历史
-              </button>
-              {analysisResult && (
-                <button
-                  onClick={() => setActiveTab('result')}
-                  className={`py-2 px-1 border-b-2 font-medium text-sm ${
-                    activeTab === 'result'
-                      ? 'border-blue-500 text-blue-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                  }`}
-                >
-                  分析结果
-                </button>
-              )}
-            </nav>
-          </div>
-        </div>
+        {/* 标签页 */}
+        <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as any)}>
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="upload" className="flex items-center gap-2">
+              <Upload className="w-4 h-4" />
+              上传文件
+            </TabsTrigger>
+            <TabsTrigger value="list" className="flex items-center gap-2">
+              <FileText className="w-4 h-4" />
+              分析历史
+            </TabsTrigger>
+            <TabsTrigger
+              value="result"
+              disabled={!analysisResult}
+              className="flex items-center gap-2"
+            >
+              <Eye className="w-4 h-4" />
+              分析结果
+            </TabsTrigger>
+          </TabsList>
 
-        {/* 内容区域 */}
-        {activeTab === 'upload' && renderUploadSection()}
-        {activeTab === 'list' && renderAnalysisList()}
-        {activeTab === 'result' && renderAnalysisResult()}
-      </div>
+          <TabsContent value="upload" className="mt-6">
+            {renderUploadSection()}
+          </TabsContent>
+
+          <TabsContent value="list" className="mt-6">
+            {renderAnalysisList()}
+          </TabsContent>
+
+          <TabsContent value="result" className="mt-6">
+            {renderAnalysisResult()}
+          </TabsContent>
+        </Tabs>
+      </PageLayout>
     </div>
   );
-} 
+}
