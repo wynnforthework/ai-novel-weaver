@@ -2,6 +2,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Dict, List, Optional, Any
 import logging
+import json
+import os
 
 from app.services.llm_service import LLMSettings
 
@@ -9,8 +11,45 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
+# 设置文件路径
+SETTINGS_FILE_PATH = os.path.join(os.path.dirname(__file__), '..', '..', 'llm_settings.json')
+
 # 全局LLM设置实例
 _current_llm_settings: Optional[LLMSettings] = None
+
+def _load_settings_from_file() -> Optional[Dict]:
+    """从文件加载设置"""
+    try:
+        if os.path.exists(SETTINGS_FILE_PATH):
+            with open(SETTINGS_FILE_PATH, 'r', encoding='utf-8') as f:
+                return json.load(f)
+    except Exception as e:
+        logger.error(f"Failed to load settings from file: {e}")
+    return None
+
+def _save_settings_to_file(settings_dict: Dict):
+    """保存设置到文件"""
+    try:
+        os.makedirs(os.path.dirname(SETTINGS_FILE_PATH), exist_ok=True)
+        with open(SETTINGS_FILE_PATH, 'w', encoding='utf-8') as f:
+            json.dump(settings_dict, f, ensure_ascii=False, indent=2)
+        logger.info(f"Settings saved to file: {SETTINGS_FILE_PATH}")
+    except Exception as e:
+        logger.error(f"Failed to save settings to file: {e}")
+
+# 启动时加载设置
+def _initialize_settings():
+    """初始化设置"""
+    global _current_llm_settings
+    settings_dict = _load_settings_from_file()
+    if settings_dict:
+        _current_llm_settings = LLMSettings(settings_dict)
+        logger.info(f"Loaded settings from file: provider={_current_llm_settings.selected_provider}")
+    else:
+        logger.info("No saved settings found, using defaults")
+
+# 初始化设置
+_initialize_settings()
 
 class CustomProvider(BaseModel):
     id: str
@@ -63,7 +102,10 @@ async def update_llm_settings(settings: LLMSettingsRequest):
         
         # 创建LLMSettings实例
         _current_llm_settings = LLMSettings(settings_dict)
-        
+
+        # 保存到文件以持久化
+        _save_settings_to_file(settings_dict)
+
         logger.info(f"LLM settings updated: mode={settings.mode}, selectedProvider={settings.selectedProvider}, defaultModel={settings.defaultModel}")
         logger.info(f"Provider settings: {settings.providers}")
         if settings.selectedCustomProviderId:

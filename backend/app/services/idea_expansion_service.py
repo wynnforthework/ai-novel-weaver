@@ -13,7 +13,8 @@ class IdeaExpansionService:
     """创意扩展服务"""
     
     def __init__(self):
-        self.llm_service = LLMService()
+        from .llm_service import get_llm_service_with_settings
+        self.llm_service = get_llm_service_with_settings()
     
     async def expand_idea(
         self, 

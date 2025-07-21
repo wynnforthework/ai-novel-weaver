@@ -315,7 +315,8 @@ async def auto_generate_structure(
 ):
     """根据目标字数自动生成完整的小说结构"""
     try:
-        llm_service = LLMService()
+        from ...services.llm_service import get_llm_service_with_settings
+        llm_service = get_llm_service_with_settings()
         structure_service = NovelStructureService(llm_service)
         
         result = await structure_service.auto_generate_complete_structure(

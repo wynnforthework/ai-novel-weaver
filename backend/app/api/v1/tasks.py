@@ -60,7 +60,8 @@ class AutoNovelRequest(BaseModel):
 
 # 依赖注入
 def get_llm_service():
-    return LLMService()
+    from ...services.llm_service import get_llm_service_with_settings
+    return get_llm_service_with_settings()
 
 @router.post("/", response_model=TaskResponse)
 async def create_task(

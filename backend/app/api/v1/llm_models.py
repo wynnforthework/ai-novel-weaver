@@ -170,7 +170,7 @@ def get_model_recommendations(task_type: str):
                 detail=f"Invalid task type: {task_type}"
             )
         
-        llm_service = LLMService()
+        llm_service = get_llm_service_with_settings()
         recommended_models = llm_service.get_recommended_models_for_task(task_enum)
         
         response_models = []
@@ -204,7 +204,7 @@ def get_model_recommendations(task_type: str):
 def get_current_model_config():
     """获取当前所有任务类型的模型配置"""
     try:
-        llm_service = LLMService()
+        llm_service = get_llm_service_with_settings()
         available_models = llm_service.get_available_models()
         
         response = []
@@ -239,7 +239,7 @@ def set_model_for_task(request: TaskModelConfigRequest):
                 detail=f"Invalid task type: {request.task_type}"
             )
         
-        llm_service = LLMService()
+        llm_service = get_llm_service_with_settings()
         
         # 验证模型ID
         available_models = llm_service.get_available_models()
@@ -270,7 +270,7 @@ def set_model_for_task(request: TaskModelConfigRequest):
 def get_model_usage_stats():
     """获取模型使用统计"""
     try:
-        llm_service = LLMService()
+        llm_service = get_llm_service_with_settings()
         stats = llm_service.get_model_usage_stats()
         
         return ModelUsageStatsResponse(
@@ -481,7 +481,7 @@ def apply_model_preset(preset_id: str):
                 detail=f"Preset {preset_id} not found"
             )
         
-        llm_service = LLMService()
+        llm_service = get_llm_service_with_settings()
         
         # 应用配置
         applied_count = 0

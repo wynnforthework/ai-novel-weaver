@@ -20,7 +20,8 @@ class BookAnalysisService:
     """拆书分析服务"""
     
     def __init__(self):
-        self.llm_service = LLMService()
+        from ..services.llm_service import get_llm_service_with_settings
+        self.llm_service = get_llm_service_with_settings()
         self.analyzer = BookAnalyzer(self.llm_service)
         self.logger = logging.getLogger(__name__)
     

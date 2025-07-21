@@ -1,0 +1,22 @@
+{
+  "mode": "auto",
+  "taskSpecific": false,
+  "defaultModel": "gpt-4",
+  "defaultUrl": "https://api.openai.com/v1",
+  "selectedProvider": "moonlight",
+  "selectedCustomProviderId": null,
+  "taskModels": {},
+  "providers": {
+    "openrouter": {
+      "url": "https://openrouter.ai/api/v1",
+      "model": "anthropic/claude-3-sonnet",
+      "enabled": false
+    },
+    "moonlight": {
+      "url": "https://api.moonlight.ai/v1",
+      "model": "moonlight/creative-writer",
+      "enabled": true
+    }
+  },
+  "customProviders": []
+}

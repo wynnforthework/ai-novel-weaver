@@ -29,8 +29,11 @@ def get_db():
     finally:
         db.close()
 
-# Create a single LLMService instance to be shared across the application.
-llm_service_instance = LLMService()
+# Create a function to get LLMService instance with latest settings
+def get_llm_service_instance():
+    """获取配置了最新设置的LLM服务实例"""
+    from ...services.llm_service import get_llm_service_with_settings
+    return get_llm_service_with_settings()
 
 class InspirationRequest(BaseModel):
     idea: str
@@ -45,7 +48,7 @@ def generate_inspiration(request: InspirationRequest, db: Session = Depends(get_
     Generates a full novel blueprint from a simple user idea and saves it.
     """
     try:
-        llm_service = LLMService()
+        llm_service = get_llm_service_instance()
         agent = StoryBlueprintAgent(llm_service)
         blueprint = agent.execute(concept=request.idea)
         
@@ -66,7 +69,7 @@ def update_config_with_ai(request: UpdateConfigRequest):
     Updates the novel configuration JSON based on a user prompt using an AI agent.
     """
     try:
-        llm_service = LLMService()
+        llm_service = get_llm_service_instance()
         agent = ConfigArchitectAgent(llm_service)
         result_str = agent.execute(user_command=request.prompt, current_config=request.config)
         
@@ -110,7 +113,7 @@ def run_creation_cycle(novel_id: int, db: Session = Depends(get_db)):
     
     # 2. Initialize the orchestrator with the loaded novel data
     # Note: We pass the ORM model directly to the orchestrator
-    orchestrator = Orchestrator(novel=novel_orm, llm_service=llm_service_instance)
+    orchestrator = Orchestrator(novel=novel_orm, llm_service=get_llm_service_instance())
 
     # 3. Run the creation cycle. The orchestrator modifies the novel_orm object in place.
     orchestrator.run_cycle()
