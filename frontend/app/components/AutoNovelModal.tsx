@@ -61,7 +61,18 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
               clearInterval(interval);
             } else if (data.stage === 'failed') {
               setIsGenerating(false);
-              setError(data.message || '生成失败');
+              // 显示更具体的错误信息
+              const errorMsg = data.result?.error || data.message || '生成失败，请重试';
+              setError(errorMsg);
+
+              // 记录详细错误信息到控制台
+              console.error('小说生成失败:', {
+                stage: data.stage,
+                error: data.result?.error,
+                message: data.message,
+                fullData: data
+              });
+
               clearInterval(interval);
             }
           }
@@ -102,7 +113,19 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
       });
 
       if (!response.ok) {
-        throw new Error('生成失败，请重试');
+        const errorText = await response.text();
+        console.error('API Error:', response.status, errorText);
+
+        // 尝试解析错误响应
+        let errorMessage = `API Error ${response.status}`;
+        try {
+          const errorData = JSON.parse(errorText);
+          errorMessage = errorData.detail || errorData.message || errorText;
+        } catch {
+          errorMessage = errorText || `HTTP ${response.status} 错误`;
+        }
+
+        throw new Error(errorMessage);
       }
 
       const result = await response.json();

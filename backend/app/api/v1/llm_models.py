@@ -6,7 +6,7 @@ from typing import Dict, List, Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 
-from ...services.llm_service import LLMService, TaskType, ModelProvider
+from ...services.llm_service import LLMService, TaskType, ModelProvider, get_llm_service_with_settings
 
 router = APIRouter()
 
@@ -54,7 +54,7 @@ class RefreshModelsResponse(BaseModel):
 def get_available_models():
     """获取所有可用的LLM模型"""
     try:
-        llm_service = LLMService()
+        llm_service = get_llm_service_with_settings()
         available_models = llm_service.get_available_models()
         
         response = []
@@ -83,7 +83,7 @@ def get_available_models():
 def refresh_online_models():
     """刷新在线模型列表"""
     try:
-        llm_service = LLMService()
+        llm_service = get_llm_service_with_settings()
         success = llm_service.refresh_available_models()
         
         models_count = len(llm_service.get_available_models())
@@ -104,7 +104,7 @@ def refresh_online_models():
 def apply_model_to_all_tasks(request: ApplyModelToAllTasksRequest):
     """将指定模型应用到所有任务类型"""
     try:
-        llm_service = LLMService()
+        llm_service = get_llm_service_with_settings()
         
         # 应用模型到所有任务（LLMService会自动验证模型ID，包括在线模型）
         llm_service.apply_model_to_all_tasks(request.model_id)
@@ -319,7 +319,7 @@ def get_task_types():
 def test_model_generation(model_id: str, prompt: str = "你好，请介绍一下你自己。"):
     """测试指定模型的生成能力"""
     try:
-        llm_service = LLMService()
+        llm_service = get_llm_service_with_settings()
         
         # 验证模型ID
         available_models = llm_service.get_available_models()

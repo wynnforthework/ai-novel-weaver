@@ -25,6 +25,8 @@ class LLMSettingsRequest(BaseModel):
     taskSpecific: bool
     defaultModel: str
     defaultUrl: str
+    selectedProvider: str  # 'openrouter', 'moonlight', 'custom', 'none'
+    selectedCustomProviderId: Optional[str] = None
     taskModels: Dict[str, Dict[str, str]]
     providers: Dict[str, Dict[str, Any]]
     customProviders: List[CustomProvider]
@@ -46,6 +48,8 @@ async def update_llm_settings(settings: LLMSettingsRequest):
             'taskSpecific': settings.taskSpecific,
             'defaultModel': settings.defaultModel,
             'defaultUrl': settings.defaultUrl,
+            'selectedProvider': settings.selectedProvider,
+            'selectedCustomProviderId': settings.selectedCustomProviderId,
             'taskModels': settings.taskModels,
             'providers': settings.providers,
             'customProviders': [provider.dict() for provider in settings.customProviders]
@@ -54,7 +58,10 @@ async def update_llm_settings(settings: LLMSettingsRequest):
         # 创建LLMSettings实例
         _current_llm_settings = LLMSettings(settings_dict)
         
-        logger.info(f"LLM settings updated: mode={settings.mode}, defaultModel={settings.defaultModel}")
+        logger.info(f"LLM settings updated: mode={settings.mode}, selectedProvider={settings.selectedProvider}, defaultModel={settings.defaultModel}")
+        logger.info(f"Provider settings: {settings.providers}")
+        if settings.selectedCustomProviderId:
+            logger.info(f"Selected custom provider ID: {settings.selectedCustomProviderId}")
         
         return LLMSettingsResponse(
             success=True,
@@ -80,6 +87,8 @@ async def get_llm_settings():
                 'taskSpecific': default_settings.task_specific,
                 'defaultModel': default_settings.default_model,
                 'defaultUrl': default_settings.default_url,
+                'selectedProvider': default_settings.selected_provider,
+                'selectedCustomProviderId': default_settings.selected_custom_provider_id,
                 'taskModels': default_settings.task_models,
                 'providers': default_settings.providers,
                 'customProviders': default_settings.custom_providers
@@ -90,6 +99,8 @@ async def get_llm_settings():
             'taskSpecific': _current_llm_settings.task_specific,
             'defaultModel': _current_llm_settings.default_model,
             'defaultUrl': _current_llm_settings.default_url,
+            'selectedProvider': _current_llm_settings.selected_provider,
+            'selectedCustomProviderId': _current_llm_settings.selected_custom_provider_id,
             'taskModels': _current_llm_settings.task_models,
             'providers': _current_llm_settings.providers,
             'customProviders': _current_llm_settings.custom_providers

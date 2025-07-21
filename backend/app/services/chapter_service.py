@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from ..schemas.novel import ChapterCreateConfig, ChapterRegenerateConfig, Chapter, ChapterBulkCreateConfig
 from ..crud import chapter as chapter_crud, arc as arc_crud
 from ..db.models.novel import Novel as NovelORM, Arc as ArcORM, Chapter as ChapterORM
-from .llm_service import LLMService
+from .llm_service import LLMService, get_llm_service_with_settings
 from .context_assembler import ContextAssembler
 from ..core.agents.content import ContentAgent
 from ..core.memory.episodic import EpisodicLayer
@@ -102,7 +102,7 @@ def create_new_chapter(db: Session, arc_id: int, config: ChapterCreateConfig) ->
     if not arc:
         raise ValueError(f"Arc with id {arc_id} not found.")
 
-    llm_service = LLMService()
+    llm_service = get_llm_service_with_settings()
     content_agent = ContentAgent(llm_service)
 
     context = _get_context_for_new_chapter(db, arc)
@@ -185,7 +185,7 @@ def regenerate_chapter_content(db: Session, chapter_id: int, config: ChapterRege
     if not chapter:
         raise ValueError(f"Chapter with id {chapter_id} not found.")
 
-    llm_service = LLMService()
+    llm_service = get_llm_service_with_settings()
     content_agent = ContentAgent(llm_service)
     
     # Get context from the chapter *before* this one
@@ -234,7 +234,7 @@ def create_chapter_outline(db: Session, arc_id: int, config: ChapterCreateConfig
 
     try:
         # 使用简化的方法创建章节大纲
-        llm_service = LLMService()
+        llm_service = get_llm_service_with_settings()
         content_agent = ContentAgent(llm_service)
         
         context = _get_context_for_new_chapter(db, arc)
@@ -288,7 +288,7 @@ def create_chapter_content(db: Session, chapter_id: int, config: ChapterCreateCo
     if not chapter:
         raise ValueError(f"Chapter with id {chapter_id} not found.")
 
-    llm_service = LLMService()
+    llm_service = get_llm_service_with_settings()
     content_agent = ContentAgent(llm_service)
     quality_controller = QualityController(llm_service)
     

@@ -27,9 +27,41 @@ def get_db():
     finally:
         db.close()
 
-# 全局服务实例
-llm_service = LLMService()
-auto_novel_service = AutoNovelGenerationService(llm_service)
+# 全局服务实例 - 延迟初始化
+llm_service = None
+auto_novel_service = None
+
+def get_llm_service():
+    """获取LLM服务实例，确保使用最新设置"""
+    global llm_service
+    from .llm_settings import get_current_llm_settings
+
+    # 获取当前设置
+    current_settings = get_current_llm_settings()
+
+    # 如果没有服务实例或设置已更新，重新创建
+    if llm_service is None:
+        llm_service = LLMService(current_settings)
+    elif current_settings is not None:
+        # 更新现有服务的设置
+        llm_service.update_settings(current_settings)
+
+    return llm_service
+
+def get_auto_novel_service():
+    """获取自动小说生成服务实例"""
+    global auto_novel_service
+    llm_svc = get_llm_service()
+
+    if auto_novel_service is None:
+        auto_novel_service = AutoNovelGenerationService(llm_svc)
+    else:
+        # 更新LLM服务引用
+        auto_novel_service.llm_service = llm_svc
+        auto_novel_service.config_architect.llm_service = llm_svc
+        auto_novel_service.structure_service.llm_service = llm_svc
+
+    return auto_novel_service
 
 class AutoNovelRequest(BaseModel):
     idea: str
@@ -176,8 +208,11 @@ async def generate_novel_background(
         logger.info(f"开始后台生成任务: {task_id}")
         logger.info(f"参数: idea={idea[:50]}..., target_chapters={target_chapters}, title={title}")
 
+        # 获取服务实例（确保使用最新设置）
+        auto_novel_svc = get_auto_novel_service()
+
         # 执行完整的小说生成流程
-        result = await auto_novel_service.generate_complete_novel(
+        result = await auto_novel_svc.generate_complete_novel(
             db=db,
             idea=idea,
             target_chapters=target_chapters,
@@ -217,8 +252,11 @@ async def generate_novel_background(
 async def test_service():
     """测试服务是否正常工作"""
     try:
+        # 获取LLM服务实例（确保使用最新设置）
+        llm_svc = get_llm_service()
+
         # 简单测试LLM服务 - generate_text不是异步方法
-        test_result = llm_service.generate_text(
+        test_result = llm_svc.generate_text(
             prompt="测试提示：请回复'服务正常'",
             max_tokens=10,
             temperature=0.1
@@ -276,8 +314,11 @@ async def download_novel_txt(novel_id: int, db: Session = Depends(get_db)):
                 detail="小说不存在"
             )
         
+        # 获取服务实例
+        auto_novel_svc = get_auto_novel_service()
+
         # 生成TXT内容
-        txt_content = await auto_novel_service._generate_txt_export(db, novel)
+        txt_content = await auto_novel_svc._generate_txt_export(db, novel)
         
         return {
             "success": True,

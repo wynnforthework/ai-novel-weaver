@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
@@ -36,6 +37,7 @@ interface LLMSettings {
   taskSpecific: boolean;
   defaultModel: string;
   defaultUrl: string;
+  selectedProvider: 'openrouter' | 'moonlight' | 'custom' | 'none'; // 新增：当前选中的提供商
   taskModels: {
     [taskType: string]: {
       model: string;
@@ -55,6 +57,7 @@ interface LLMSettings {
     };
   };
   customProviders: CustomProvider[];
+  selectedCustomProviderId?: string; // 新增：选中的自定义提供商ID
 }
 
 const DEFAULT_SETTINGS: LLMSettings = {
@@ -62,6 +65,7 @@ const DEFAULT_SETTINGS: LLMSettings = {
   taskSpecific: false,
   defaultModel: 'gpt-4',
   defaultUrl: 'https://api.openai.com/v1',
+  selectedProvider: 'openrouter', // 默认选择OpenRouter
   taskModels: {
     'story_generation': {
       model: 'gpt-4',
@@ -377,70 +381,92 @@ export default function SettingsPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                {/* OpenRouter */}
+                {/* 提供商选择 */}
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-semibold">OpenRouter</h3>
-                    <Switch
-                      checked={settings.providers.openrouter.enabled}
-                      onCheckedChange={(checked) => updateSettings('providers.openrouter.enabled', checked)}
-                    />
-                  </div>
+                  <Label>选择服务提供商（单选）</Label>
+                  <RadioGroup
+                    value={settings.selectedProvider}
+                    onValueChange={(value: 'openrouter' | 'moonlight' | 'custom' | 'none') => {
+                      updateSettings('selectedProvider', value);
+                      // 更新enabled状态
+                      updateSettings('providers.openrouter.enabled', value === 'openrouter');
+                      updateSettings('providers.moonlight.enabled', value === 'moonlight');
+                    }}
+                    className="space-y-4"
+                  >
+                    {/* OpenRouter */}
+                    <div className="space-y-4">
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="openrouter" id="openrouter" />
+                        <Label htmlFor="openrouter" className="text-lg font-semibold cursor-pointer">
+                          OpenRouter
+                        </Label>
+                        <Badge variant="secondary">推荐</Badge>
+                      </div>
 
-                  {settings.providers.openrouter.enabled && (
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label>模型</Label>
-                        <Input
-                          value={settings.providers.openrouter.model}
-                          onChange={(e) => updateSettings('providers.openrouter.model', e.target.value)}
-                          placeholder="anthropic/claude-3-sonnet"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>API地址</Label>
-                        <Input
-                          value={settings.providers.openrouter.url}
-                          onChange={(e) => updateSettings('providers.openrouter.url', e.target.value)}
-                          placeholder="https://openrouter.ai/api/v1"
-                        />
-                      </div>
+                      {settings.selectedProvider === 'openrouter' && (
+                        <div className="ml-6 grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label>模型</Label>
+                            <Input
+                              value={settings.providers.openrouter.model}
+                              onChange={(e) => updateSettings('providers.openrouter.model', e.target.value)}
+                              placeholder="anthropic/claude-3-sonnet"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>API地址</Label>
+                            <Input
+                              value={settings.providers.openrouter.url}
+                              onChange={(e) => updateSettings('providers.openrouter.url', e.target.value)}
+                              placeholder="https://openrouter.ai/api/v1"
+                            />
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
 
-                <Separator />
-
-                {/* Moonlight */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-semibold">Moonlight</h3>
-                    <Switch
-                      checked={settings.providers.moonlight.enabled}
-                      onCheckedChange={(checked) => updateSettings('providers.moonlight.enabled', checked)}
-                    />
-                  </div>
-
-                  {settings.providers.moonlight.enabled && (
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label>模型</Label>
-                        <Input
-                          value={settings.providers.moonlight.model}
-                          onChange={(e) => updateSettings('providers.moonlight.model', e.target.value)}
-                          placeholder="moonlight/creative-writer"
-                        />
+                    {/* Moonlight */}
+                    <div className="space-y-4">
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="moonlight" id="moonlight" />
+                        <Label htmlFor="moonlight" className="text-lg font-semibold cursor-pointer">
+                          Moonlight AI
+                        </Label>
+                        <Badge variant="outline">实验性</Badge>
                       </div>
-                      <div className="space-y-2">
-                        <Label>API地址</Label>
-                        <Input
-                          value={settings.providers.moonlight.url}
-                          onChange={(e) => updateSettings('providers.moonlight.url', e.target.value)}
-                          placeholder="https://api.moonlight.ai/v1"
-                        />
-                      </div>
+
+                      {settings.selectedProvider === 'moonlight' && (
+                        <div className="ml-6 grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label>模型</Label>
+                            <Input
+                              value={settings.providers.moonlight.model}
+                              onChange={(e) => updateSettings('providers.moonlight.model', e.target.value)}
+                              placeholder="moonlight/creative-writer"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>API地址</Label>
+                            <Input
+                              value={settings.providers.moonlight.url}
+                              onChange={(e) => updateSettings('providers.moonlight.url', e.target.value)}
+                              placeholder="https://api.moonlight.ai/v1"
+                            />
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  )}
+
+                    {/* 无提供商 */}
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="none" id="none" />
+                      <Label htmlFor="none" className="text-lg font-semibold cursor-pointer">
+                        不使用内置提供商
+                      </Label>
+                      <Badge variant="destructive">仅自定义</Badge>
+                    </div>
+                  </RadioGroup>
                 </div>
               </CardContent>
             </Card>
@@ -506,16 +532,34 @@ export default function SettingsPage() {
                 {/* 自定义提供商列表 */}
                 {settings.customProviders.length > 0 && (
                   <div className="space-y-4">
-                    <h3 className="text-lg font-semibold">已添加的提供商</h3>
-                    {settings.customProviders.map((provider) => (
-                      <div key={provider.id} className="p-4 border rounded-lg">
-                        <div className="flex items-center justify-between mb-4">
-                          <h4 className="font-semibold">{provider.name}</h4>
-                          <div className="flex items-center gap-2">
-                            <Switch
-                              checked={provider.enabled}
-                              onCheckedChange={(checked) => updateCustomProvider(provider.id, { enabled: checked })}
-                            />
+                    <h3 className="text-lg font-semibold">自定义提供商</h3>
+                    <RadioGroup
+                      value={settings.selectedProvider === 'custom' ? settings.selectedCustomProviderId : ''}
+                      onValueChange={(value) => {
+                        if (value) {
+                          updateSettings('selectedProvider', 'custom');
+                          updateSettings('selectedCustomProviderId', value);
+                          // 禁用内置提供商
+                          updateSettings('providers.openrouter.enabled', false);
+                          updateSettings('providers.moonlight.enabled', false);
+                          // 更新自定义提供商状态
+                          settings.customProviders.forEach(provider => {
+                            updateCustomProvider(provider.id, { enabled: provider.id === value });
+                          });
+                        }
+                      }}
+                      className="space-y-4"
+                    >
+                      {settings.customProviders.map((provider) => (
+                        <div key={provider.id} className="space-y-4">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center space-x-2">
+                              <RadioGroupItem value={provider.id} id={provider.id} />
+                              <Label htmlFor={provider.id} className="font-semibold cursor-pointer">
+                                {provider.name}
+                              </Label>
+                              <Badge variant="outline">自定义</Badge>
+                            </div>
                             <Button
                               variant="destructive"
                               size="sm"
@@ -524,28 +568,38 @@ export default function SettingsPage() {
                               删除
                             </Button>
                           </div>
-                        </div>
 
-                        {provider.enabled && (
-                          <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                              <Label>API地址</Label>
-                              <Input
-                                value={provider.url}
-                                onChange={(e) => updateCustomProvider(provider.id, { url: e.target.value })}
-                              />
+                          {settings.selectedProvider === 'custom' && settings.selectedCustomProviderId === provider.id && (
+                            <div className="ml-6 grid grid-cols-2 gap-4">
+                              <div className="space-y-2">
+                                <Label>API地址</Label>
+                                <Input
+                                  value={provider.url}
+                                  onChange={(e) => updateCustomProvider(provider.id, { url: e.target.value })}
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <Label>模型</Label>
+                                <Input
+                                  value={provider.model}
+                                  onChange={(e) => updateCustomProvider(provider.id, { model: e.target.value })}
+                                />
+                              </div>
+                              {provider.apiKey && (
+                                <div className="space-y-2">
+                                  <Label>API密钥</Label>
+                                  <Input
+                                    type="password"
+                                    value={provider.apiKey}
+                                    onChange={(e) => updateCustomProvider(provider.id, { apiKey: e.target.value })}
+                                  />
+                                </div>
+                              )}
                             </div>
-                            <div className="space-y-2">
-                              <Label>模型</Label>
-                              <Input
-                                value={provider.model}
-                                onChange={(e) => updateCustomProvider(provider.id, { model: e.target.value })}
-                              />
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    ))}
+                          )}
+                        </div>
+                      ))}
+                    </RadioGroup>
                   </div>
                 )}
               </CardContent>

@@ -10,6 +10,9 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+# 全局LLM服务实例
+_global_llm_service = None
+
 class LLMSettings:
     """前端LLM设置数据结构"""
     def __init__(self, settings_dict: Optional[Dict] = None):
@@ -20,6 +23,10 @@ class LLMSettings:
         self.task_specific = settings_dict.get('taskSpecific', False)
         self.default_model = settings_dict.get('defaultModel', 'gpt-4')
         self.default_url = settings_dict.get('defaultUrl', 'https://api.openai.com/v1')
+
+        # 新增：当前选中的提供商
+        self.selected_provider = settings_dict.get('selectedProvider', 'openrouter')
+        self.selected_custom_provider_id = settings_dict.get('selectedCustomProviderId', None)
 
         # 任务特定模型
         self.task_models = settings_dict.get('taskModels', {})
@@ -171,21 +178,31 @@ class LLMService:
 
     def _get_current_provider_config(self) -> tuple[str, str, str]:
         """根据设置获取当前提供商的配置"""
+        logger.info(f"Getting provider config: mode={self.settings.mode}, selected_provider={self.settings.selected_provider}")
+
         # 如果是手动模式，使用默认配置
         if self.settings.mode == 'manual':
+            logger.info(f"Manual mode: using default config - url={self.settings.default_url}, model={self.settings.default_model}")
             return "", self.settings.default_url, self.settings.default_model
 
-        # 自动模式：优先使用启用的内置提供商
-        for provider_name, config in self.settings.providers.items():
-            if config.get('enabled', False):
-                return "", config.get('url', ''), config.get('model', '')
-
-        # 检查自定义提供商
-        for provider in self.settings.custom_providers:
-            if provider.get('enabled', False):
-                return provider.get('apiKey', ''), provider.get('url', ''), provider.get('model', '')
+        # 自动模式：根据选中的提供商获取配置
+        if self.settings.selected_provider == 'openrouter':
+            config = self.settings.providers.get('openrouter', {})
+            logger.info(f"OpenRouter config: {config}")
+            return "", config.get('url', ''), config.get('model', '')
+        elif self.settings.selected_provider == 'moonlight':
+            config = self.settings.providers.get('moonlight', {})
+            logger.info(f"Moonlight config: {config}")
+            return "", config.get('url', ''), config.get('model', '')
+        elif self.settings.selected_provider == 'custom' and self.settings.selected_custom_provider_id:
+            # 查找选中的自定义提供商
+            for provider in self.settings.custom_providers:
+                if provider.get('id') == self.settings.selected_custom_provider_id:
+                    logger.info(f"Custom provider config: {provider}")
+                    return provider.get('apiKey', ''), provider.get('url', ''), provider.get('model', '')
 
         # 默认配置
+        logger.info(f"Using default config - url={self.settings.default_url}, model={self.settings.default_model}")
         return "", self.settings.default_url, self.settings.default_model
 
     def _create_openai_client(self) -> openai.OpenAI:
@@ -656,8 +673,13 @@ class LLMService:
                 last_error = e
                 logger.warning(f"LLM API call failed on attempt {attempt + 1}: {str(e)}")
                 
+                # 检查是否是余额不足错误 (402) - 立即终止，不重试
+                if "402" in str(e) or "more credits" in str(e).lower() or "can only afford" in str(e).lower():
+                    logger.error(f"Insufficient credits error: {str(e)}")
+                    return f"Error: Insufficient API credits. Please add more credits to your account. Details: {str(e)}"
+
                 # 检查是否是速率限制错误 (429)
-                if "429" in str(e) or "rate" in str(e).lower() and "limit" in str(e).lower():
+                elif "429" in str(e) or "rate" in str(e).lower() and "limit" in str(e).lower():
                     logger.warning(f"Rate limit hit on attempt {attempt + 1}")
                     if attempt < max_retries - 1:
                         # 对于速率限制，使用更长的等待时间
@@ -689,10 +711,29 @@ class LLMService:
         logger.error(f"All {max_retries} attempts failed. Last error: {last_error}")
         return f"Error: Could not generate text after {max_retries} attempts. Last error: {last_error}"
 
-    def get_model_usage_stats(self) -> Dict[str, Any]:
-        """获取模型使用统计（简化版本，实际应用中可以从数据库获取）"""
-        return {
-            "current_models": {task.value: model_id for task, model_id in self.current_models.items()},
-            "available_models_count": len(self.available_models),
-            "providers": list(set(config.provider.value for config in self.available_models.values()))
-        } 
+
+def get_llm_service_with_settings() -> 'LLMService':
+    """
+    获取配置了最新设置的LLM服务实例
+    这个函数应该被所有需要LLM服务的地方使用，以确保使用最新的前端设置
+    """
+    global _global_llm_service
+
+    try:
+        # 尝试导入设置获取函数
+        from ..api.v1.llm_settings import get_current_llm_settings
+        current_settings = get_current_llm_settings()
+
+        # 如果没有服务实例，创建新的
+        if _global_llm_service is None:
+            _global_llm_service = LLMService(current_settings)
+        elif current_settings is not None:
+            # 如果有新设置，更新现有服务
+            _global_llm_service.update_settings(current_settings)
+
+    except ImportError:
+        # 如果无法导入设置，使用默认设置
+        if _global_llm_service is None:
+            _global_llm_service = LLMService()
+
+    return _global_llm_service

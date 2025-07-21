@@ -7,7 +7,7 @@ from ...schemas.novel import Novel, NovelCreate, NovelConfig, NovelDeleteRespons
 from ...crud import novel as novel_crud
 from ...db.session import SessionLocal
 from ...services import novel_service
-from ...services.llm_service import LLMService
+from ...services.llm_service import LLMService, get_llm_service_with_settings
 from ...agents.orchestrator import PipelineOrchestrator
 from ...agents.base import AgentContext
 from fastapi.concurrency import run_in_threadpool
@@ -273,7 +273,7 @@ async def analyze_novel_blueprint(novel_id: int, db: Session = Depends(get_db)):
     
     try:
         def analysis_task():
-            llm_service = LLMService()
+            llm_service = get_llm_service_with_settings()
             orchestrator = PipelineOrchestrator(novel_id, llm_service)
             context = AgentContext(
                 novel_id=novel_id,

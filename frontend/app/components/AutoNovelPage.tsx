@@ -52,6 +52,11 @@ interface GenerationProgress {
   total_chapters?: number;
   percentage?: number;
   novel_id?: number;
+  message?: string;
+  result?: {
+    error?: string;
+    success?: boolean;
+  };
 }
 
 export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
@@ -97,7 +102,17 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
               }, 2000);
             } else if (data.stage === 'failed') {
               setIsGenerating(false);
-              setError('生成失败，请重试');
+              // 显示更具体的错误信息
+              const errorMsg = data.result?.error || data.message || '生成失败，请重试';
+              setError(errorMsg);
+
+              // 记录详细错误信息到控制台
+              console.error('小说生成失败:', {
+                stage: data.stage,
+                error: data.result?.error,
+                message: data.message,
+                fullData: data
+              });
             }
           }
         } catch (error) {
@@ -238,7 +253,17 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
       } else {
         const errorText = await response.text();
         console.error('API Error:', response.status, errorText);
-        throw new Error(`API Error ${response.status}: ${errorText}`);
+
+        // 尝试解析错误响应
+        let errorMessage = `API Error ${response.status}`;
+        try {
+          const errorData = JSON.parse(errorText);
+          errorMessage = errorData.detail || errorData.message || errorText;
+        } catch {
+          errorMessage = errorText || `HTTP ${response.status} 错误`;
+        }
+
+        throw new Error(errorMessage);
       }
     } catch (error) {
       console.error('Error starting novel generation:', error);
@@ -436,9 +461,44 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
 
             {/* 错误提示 */}
             {error && (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-center">
-                <p className="text-red-600">{error}</p>
-              </div>
+              <Card className="bg-red-50 border-red-200">
+                <CardContent className="pt-6">
+                  <div className="flex items-start gap-3">
+                    <div className="flex-shrink-0">
+                      <div className="w-8 h-8 bg-red-100 rounded-full flex items-center justify-center">
+                        <span className="text-red-600 text-lg">⚠️</span>
+                      </div>
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="text-red-800 font-semibold mb-2">生成失败</h3>
+                      <p className="text-red-700 text-sm leading-relaxed">{error}</p>
+                      <div className="mt-4 flex gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setError(null)}
+                          className="text-red-700 border-red-300 hover:bg-red-100"
+                        >
+                          关闭
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setError(null);
+                            setIsGenerating(false);
+                            setProgress(null);
+                            setTaskId(null);
+                          }}
+                          className="text-red-700 border-red-300 hover:bg-red-100"
+                        >
+                          重新开始
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
             )}
 
             {/* 创建按钮 */}
@@ -476,7 +536,7 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
                         {progress.stage === 'generating_structure' && '正在构建小说结构...'}
                         {progress.stage === 'generating_content' && `正在生成内容... (${progress.current_chapter}/${progress.total_chapters})`}
                         {progress.stage === 'completed' && '生成完成！即将跳转...'}
-                        {progress.stage === 'failed' && '生成失败'}
+                        {progress.stage === 'failed' && (progress.result?.error || progress.message || '生成失败')}
                       </p>
                     </div>
 

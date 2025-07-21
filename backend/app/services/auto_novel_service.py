@@ -196,7 +196,9 @@ class AutoNovelGenerationService:
             
             # 根据错误类型返回更具体的错误信息
             error_message = str(e)
-            if "rate limit" in error_message.lower() or "429" in error_message:
+            if "API余额不足" in error_message or "Insufficient API credits" in error_message or "more credits" in error_message.lower():
+                error_message = "API余额不足，请充值后重试"
+            elif "rate limit" in error_message.lower() or "429" in error_message:
                 error_message = "API速率限制，请稍后重试"
             elif "timeout" in error_message.lower():
                 error_message = "请求超时，请检查网络连接后重试"
@@ -311,9 +313,16 @@ class AutoNovelGenerationService:
             )
             
             # 检查响应是否包含错误信息
-            if "Error:" in response or "rate limit" in response.lower():
+            if "Error:" in response:
                 logger.error(f"配置生成失败: {response}")
-                raise Exception(f"配置生成失败，可能是API限制: {response}")
+                # 检查是否是余额不足错误
+                if "Insufficient API credits" in response or "more credits" in response.lower():
+                    raise Exception(f"API余额不足，请充值后重试: {response}")
+                # 检查是否是速率限制错误
+                elif "rate limit" in response.lower():
+                    raise Exception(f"API速率限制，请稍后重试: {response}")
+                else:
+                    raise Exception(f"配置生成失败: {response}")
             
             try:
                 # 直接解析JSON响应（因为使用了JSON模式）
@@ -330,8 +339,11 @@ class AutoNovelGenerationService:
                 
         except Exception as e:
             logger.error(f"生成小说配置时发生错误: {e}")
+            # 如果是余额不足错误，立即终止
+            if "API余额不足" in str(e) or "Insufficient API credits" in str(e) or "more credits" in str(e).lower():
+                raise Exception(f"API余额不足，请充值后重试: {e}")
             # 如果是API限制错误，抛出异常终止流程
-            if "rate limit" in str(e).lower() or "429" in str(e):
+            elif "rate limit" in str(e).lower() or "429" in str(e):
                 raise Exception(f"API速率限制，请稍后重试: {e}")
             # 其他错误使用默认配置
             logger.warning("使用默认配置继续")
