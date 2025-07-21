@@ -412,7 +412,7 @@ export default function VisualizationView({ novel, onNovelUpdate }: Visualizatio
       // Create a download link
       const link = document.createElement('a');
       link.href = data.url;
-      link.download = `${novel.title}_${selectedVisualization}.${format}`;
+      link.download = `${novel?.title || 'novel'}_${selectedVisualization}.${format}`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -452,7 +452,7 @@ export default function VisualizationView({ novel, onNovelUpdate }: Visualizatio
       // Create a download link
       const link = document.createElement('a');
       link.href = data.url;
-      link.download = `${novel.title}_${selectedVisualization}.${format}`;
+      link.download = `${novel?.title || 'novel'}_${selectedVisualization}.${format}`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -986,12 +986,12 @@ export default function VisualizationView({ novel, onNovelUpdate }: Visualizatio
                     <div className="border rounded-md p-2" role="region" aria-labelledby="viz-preview-title">
                       <h3 className="text-lg font-medium mb-2" id="viz-preview-title">预览</h3>
                       <div id="viz-description-text" className="sr-only">
-                        {`${novel.title}的${visualizationTypes.find(v => v.id === selectedVisualization)?.name}可视化图表，使用${colorSchemes[visualizationOptions.color_scheme as ColorSchemeKey].name}色彩方案${visualizationOptions.use_patterns ? '，包含图案' : ''}${visualizationOptions.use_labels ? '，包含文本标签' : ''}${visualizationOptions.use_symbols ? '，包含符号' : ''}`}
+                        {`${novel?.title || '未知小说'}的${visualizationTypes.find(v => v.id === selectedVisualization)?.name}可视化图表，使用${colorSchemes[visualizationOptions.color_scheme as ColorSchemeKey].name}色彩方案${visualizationOptions.use_patterns ? '，包含图案' : ''}${visualizationOptions.use_labels ? '，包含文本标签' : ''}${visualizationOptions.use_symbols ? '，包含符号' : ''}`}
                       </div>
                       {visualizationTypes.find(v => v.id === selectedVisualization)?.type === 'image' ? (
                         <img
                           src={visualizationUrl}
-                          alt={`${novel.title}的${visualizationTypes.find(v => v.id === selectedVisualization)?.name}可视化图表，显示了小说的相关数据和结构信息`}
+                          alt={`${novel?.title || '未知小说'}的${visualizationTypes.find(v => v.id === selectedVisualization)?.name}可视化图表，显示了小说的相关数据和结构信息`}
                           className="max-w-full h-auto"
                           role="img"
                           aria-describedby="viz-description-text"
@@ -999,14 +999,14 @@ export default function VisualizationView({ novel, onNovelUpdate }: Visualizatio
                       ) : (
                         <iframe
                           src={visualizationUrl}
-                          title={`${novel.title}的${visualizationTypes.find(v => v.id === selectedVisualization)?.name}交互式仪表盘`}
+                          title={`${novel?.title || '未知小说'}的${visualizationTypes.find(v => v.id === selectedVisualization)?.name}交互式仪表盘`}
                           className="w-full h-[600px] border-0"
-                          aria-label={`${novel.title}的${visualizationTypes.find(v => v.id === selectedVisualization)?.name}交互式可视化`}
+                          aria-label={`${novel?.title || '未知小说'}的${visualizationTypes.find(v => v.id === selectedVisualization)?.name}交互式可视化`}
                         />
                       )}
                       <div id="viz-description-details" className="sr-only">
                         这是一个{visualizationTypes.find(v => v.id === selectedVisualization)?.name}可视化，
-                        展示了小说《{novel.title}》的相关数据。
+                        展示了小说《{novel?.title || '未知小说'}》的相关数据。
                         {visualizationTypes.find(v => v.id === selectedVisualization)?.description}
                       </div>
                     </div>
@@ -1027,7 +1027,7 @@ export default function VisualizationView({ novel, onNovelUpdate }: Visualizatio
           onClose={() => setIsExportDialogOpen(false)}
           onExport={handleExportWithOptions}
           visualizationType={selectedVisualization || ''}
-          title={`${novel.title} - ${visualizationTypes.find(v => v.id === selectedVisualization)?.name || ''}`}
+          title={`${novel?.title || '未知小说'} - ${visualizationTypes.find(v => v.id === selectedVisualization)?.name || ''}`}
           isExporting={isExporting}
         />
 
@@ -1037,7 +1037,7 @@ export default function VisualizationView({ novel, onNovelUpdate }: Visualizatio
           onClose={() => setIsShareDialogOpen(false)}
           onShare={handleShareWithOptions}
           visualizationType={selectedVisualization || ''}
-          title={`${novel.title} - ${visualizationTypes.find(v => v.id === selectedVisualization)?.name || ''}`}
+          title={`${novel?.title || '未知小说'} - ${visualizationTypes.find(v => v.id === selectedVisualization)?.name || ''}`}
           isSharing={isSharing}
           shareUrl={shareUrl || undefined}
         />
