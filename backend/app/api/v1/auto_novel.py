@@ -98,13 +98,25 @@ async def generate_auto_novel(
         
         # 创建进度回调函数
         def progress_callback(step: int, message: str, stats: Optional[dict] = None):
-            generation_progress[task_id] = {
-                "step": step,
+            progress_data = {
+                "stage": "generating" if step < 100 else "completed",
                 "message": message,
-                "completed": False,
-                "result": None,
-                "stats": stats or {}
+                "step": step,
+                "completed": step >= 100,
+                "result": None
             }
+
+            # 添加统计信息
+            if stats:
+                progress_data.update({
+                    "current_chapter": stats.get("current_chapter", 0),
+                    "total_chapters": stats.get("total_chapters", 0),
+                    "novel_id": stats.get("novel_id"),
+                    "novel_title": stats.get("novel_title"),
+                    "percentage": (stats.get("current_chapter", 0) / max(stats.get("total_chapters", 1), 1)) * 100
+                })
+
+            generation_progress[task_id] = progress_data
         
         # 启动后台任务
         background_tasks.add_task(
@@ -156,10 +168,13 @@ async def generate_novel_background(
         
         # 更新最终结果
         generation_progress[task_id] = {
-            "step": 6,
+            "stage": "completed",
             "message": "生成完成！TXT文件已准备就绪",
+            "step": 100,
             "completed": True,
-            "result": result
+            "result": result,
+            "novel_id": result.get("novel_id") if result else None,
+            "percentage": 100
         }
         
         logger.info(f"任务 {task_id} 完成")
@@ -167,8 +182,9 @@ async def generate_novel_background(
     except Exception as e:
         logger.error(f"后台生成任务失败: {str(e)}", exc_info=True)
         generation_progress[task_id] = {
-            "step": -1,
+            "stage": "failed",
             "message": f"生成失败: {str(e)}",
+            "step": -1,
             "completed": True,
             "result": {
                 "success": False,

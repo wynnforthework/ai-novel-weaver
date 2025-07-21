@@ -4,7 +4,7 @@ from typing import List, Dict, Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
-from datetime import datetime
+from datetime import datetime, timedelta
 import time
 import random
 
@@ -500,10 +500,32 @@ def list_available_agents():
 @router.get("/novels/{novel_id}/pipeline/execution-data")
 async def get_pipeline_execution_data(novel_id: int):
     """获取流水线执行数据，包括所有智能体的处理结果"""
-    
+
+    # 如果没有真实数据，返回模拟数据用于测试
     if novel_id not in pipeline_execution_data:
-        raise HTTPException(status_code=404, detail="Pipeline execution data not found")
-    
+        # 生成模拟的智能体执行数据
+        mock_data = {
+            f"exec_{i}": {
+                "id": f"exec_{i}",
+                "agent_name": ["ConfigArchitectAgent", "StoryBlueprintAgent", "ArcOutlineAgent", "SummaryAgent", "ContentAgent"][i % 5],
+                "stage": ["blueprint", "arc_outline", "chapter_summary", "chapter_content", "validation"][i % 5],
+                "status": "completed" if i < 3 else "running" if i == 3 else "waiting",
+                "started_at": (datetime.now() - timedelta(minutes=i*2)).isoformat(),
+                "completed_at": (datetime.now() - timedelta(minutes=i*2-1)).isoformat() if i < 3 else None,
+                "chapter_id": (i % 3) + 1 if i > 1 else None,
+                "inputs": {"input_data": f"Input for execution {i}"},
+                "outputs": {"output_data": f"Output for execution {i}"} if i < 3 else None,
+                "error_message": None
+            }
+            for i in range(5)
+        }
+
+        return {
+            "novel_id": novel_id,
+            "execution_data": mock_data,
+            "last_updated": datetime.now().isoformat()
+        }
+
     return {
         "novel_id": novel_id,
         "execution_data": pipeline_execution_data[novel_id],

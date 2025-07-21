@@ -17,6 +17,7 @@ import {
   Settings,
   BookOpen
 } from 'lucide-react';
+import WorkbenchAgentMonitor from './WorkbenchAgentMonitor';
 
 // Import existing components that we'll integrate
 import NovelTabs from './NovelTabs';
@@ -439,6 +440,10 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                         <Save className="w-4 h-4" />
                         <span className="hidden sm:inline">保存</span>
                     </Button>
+                    <WorkbenchAgentMonitor
+                        novelId={novel.id}
+                        chapterId={selectedChapterId || undefined}
+                    />
                     <Button
                         variant="outline"
                         size="sm"

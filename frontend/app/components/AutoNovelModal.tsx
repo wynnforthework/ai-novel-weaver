@@ -8,7 +8,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { Zap, Download, BookOpen, X, AlertCircle } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Zap, Download, BookOpen, X, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import ChapterProgressMonitor from './ChapterProgressMonitor';
+import AgentMonitor from './AgentMonitor';
 
 interface GenerationProgress {
   stage: string;
@@ -34,6 +37,8 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
   const [taskId, setTaskId] = useState<string | null>(null);
   const [novelId, setNovelId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [startTime, setStartTime] = useState<Date | null>(null);
+  const [showAgentMonitor, setShowAgentMonitor] = useState(false);
 
   // 轮询进度
   useEffect(() => {
@@ -83,6 +88,7 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
     setError(null);
     setProgress(null);
     setTaskId(null);
+    setStartTime(new Date());
 
     try {
       const response = await fetch('/api/v1/auto-novel/generate', {
@@ -119,6 +125,8 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
       setError(null);
       setTaskId(null);
       setNovelId(null);
+      setStartTime(null);
+      setShowAgentMonitor(false);
       onClose();
     }
   };
@@ -281,24 +289,53 @@ export default function AutoNovelModal({ isOpen, onClose, onNovelCreated }: Auto
           </div>
         ) : (
           <div className="space-y-6">
-            <Card>
-              <CardContent className="pt-6">
-                <div className="text-center space-y-4">
-                  <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-primary mx-auto"></div>
-                  <div>
-                    <h3 className="text-lg font-semibold mb-2">正在生成您的小说...</h3>
-                    <p className="text-muted-foreground">{progress?.message || '准备开始...'}</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            <Tabs defaultValue="progress" className="w-full">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="progress">生成进度</TabsTrigger>
+                <TabsTrigger value="agents">智能体监控</TabsTrigger>
+              </TabsList>
 
-            <div className="space-y-2">
-              <Progress value={getCurrentProgressPercentage()} className="h-3" />
-              <div className="text-center text-sm text-muted-foreground">
-                {getCurrentProgressPercentage().toFixed(1)}% 完成
-              </div>
-            </div>
+              <TabsContent value="progress" className="space-y-4">
+                {/* 章节进度监控 */}
+                <ChapterProgressMonitor
+                  progress={progress ? {
+                    current_chapter: progress.current_chapter || 1,
+                    total_chapters: progress.total_chapters || targetChapters,
+                    completed_chapters: progress.current_chapter ? progress.current_chapter - 1 : 0,
+                    percentage: getCurrentProgressPercentage(),
+                    current_chapter_title: `第${progress.current_chapter || 1}章`,
+                    current_stage: progress.stage
+                  } : null}
+                  startTime={startTime || undefined}
+                  isGenerating={isGenerating}
+                  onComplete={() => {
+                    // 生成完成后的处理
+                  }}
+                />
+
+                {/* 基本进度信息 */}
+                <Card>
+                  <CardContent className="pt-6">
+                    <div className="text-center space-y-4">
+                      <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-primary mx-auto"></div>
+                      <div>
+                        <h3 className="text-lg font-semibold mb-2">正在生成您的小说...</h3>
+                        <p className="text-muted-foreground">{progress?.message || '准备开始...'}</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              <TabsContent value="agents" className="space-y-4">
+                {/* 智能体监控 */}
+                <AgentMonitor
+                  taskId={taskId || undefined}
+                  novelId={novelId || undefined}
+                  isVisible={true}
+                />
+              </TabsContent>
+            </Tabs>
 
             {progress?.stage === 'completed' && (
               <Card className="bg-green-50 border-green-200">
