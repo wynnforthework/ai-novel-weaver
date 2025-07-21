@@ -10,18 +10,26 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
-import { 
-  Settings, 
-  Bot, 
-  Globe, 
-  Zap, 
-  Save, 
+import {
+  Settings,
+  Bot,
+  Globe,
+  Zap,
+  Save,
   RotateCcw,
-  ArrowLeft,
   AlertCircle,
   CheckCircle
 } from 'lucide-react';
 import AppLayout from './layout/AppLayout';
+
+interface CustomProvider {
+  id: string;
+  name: string;
+  url: string;
+  model: string;
+  enabled: boolean;
+  apiKey?: string;
+}
 
 interface LLMSettings {
   mode: 'auto' | 'manual';
@@ -46,6 +54,7 @@ interface LLMSettings {
       enabled: boolean;
     };
   };
+  customProviders: CustomProvider[];
 }
 
 const DEFAULT_SETTINGS: LLMSettings = {
@@ -78,13 +87,20 @@ const DEFAULT_SETTINGS: LLMSettings = {
       model: 'moonlight/creative-writer',
       enabled: false
     }
-  }
+  },
+  customProviders: []
 };
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<LLMSettings>(DEFAULT_SETTINGS);
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'success' | 'error'>('idle');
+  const [newProvider, setNewProvider] = useState<Partial<CustomProvider>>({
+    name: '',
+    url: '',
+    model: '',
+    enabled: true
+  });
 
   // 加载设置
   useEffect(() => {
@@ -129,25 +145,70 @@ export default function SettingsPage() {
     setSaveStatus('idle');
   };
 
-  // 返回主页
-  const handleBack = () => {
-    window.location.href = '/';
-  };
+
 
   const updateSettings = (path: string, value: any) => {
     setSettings(prev => {
       const newSettings = { ...prev };
       const keys = path.split('.');
       let current: any = newSettings;
-      
+
       for (let i = 0; i < keys.length - 1; i++) {
         if (!current[keys[i]]) current[keys[i]] = {};
         current = current[keys[i]];
       }
-      
+
       current[keys[keys.length - 1]] = value;
       return newSettings;
     });
+  };
+
+  // 添加自定义提供商
+  const addCustomProvider = () => {
+    if (!newProvider.name || !newProvider.url || !newProvider.model) {
+      alert('请填写完整的提供商信息');
+      return;
+    }
+
+    const provider: CustomProvider = {
+      id: `custom_${Date.now()}`,
+      name: newProvider.name,
+      url: newProvider.url,
+      model: newProvider.model,
+      enabled: newProvider.enabled || true,
+      apiKey: newProvider.apiKey
+    };
+
+    setSettings(prev => ({
+      ...prev,
+      customProviders: [...prev.customProviders, provider]
+    }));
+
+    // 重置表单
+    setNewProvider({
+      name: '',
+      url: '',
+      model: '',
+      enabled: true
+    });
+  };
+
+  // 删除自定义提供商
+  const removeCustomProvider = (id: string) => {
+    setSettings(prev => ({
+      ...prev,
+      customProviders: prev.customProviders.filter(p => p.id !== id)
+    }));
+  };
+
+  // 更新自定义提供商
+  const updateCustomProvider = (id: string, updates: Partial<CustomProvider>) => {
+    setSettings(prev => ({
+      ...prev,
+      customProviders: prev.customProviders.map(p =>
+        p.id === id ? { ...p, ...updates } : p
+      )
+    }));
   };
 
   return (
@@ -159,47 +220,56 @@ export default function SettingsPage() {
       <div className="space-y-6">
         {/* 页面头部 */}
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleBack}
-              className="gap-2"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              返回
-            </Button>
-            <div>
-              <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
-                <Settings className="w-8 h-8" />
-                系统设置
-              </h1>
-              <p className="text-muted-foreground mt-1">
-                配置AI模型、任务设置和系统偏好
-              </p>
-            </div>
+          <div>
+            <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
+              <Settings className="w-8 h-8" />
+              系统设置
+            </h1>
+            <p className="text-muted-foreground mt-1">
+              配置AI模型、任务设置和系统偏好
+            </p>
           </div>
           
-          {/* 保存状态 */}
-          <div className="flex items-center gap-2">
-            {saveStatus === 'success' && (
-              <Badge variant="default" className="gap-2 bg-green-100 text-green-800">
-                <CheckCircle className="w-3 h-3" />
-                已保存
+          {/* 当前配置状态 */}
+          <div className="flex items-center gap-4">
+            {/* 当前模式 */}
+            <div className="text-sm">
+              <span className="text-muted-foreground">当前模式: </span>
+              <Badge variant="outline">
+                {settings.mode === 'auto' ? '自动选择' : '手动选择'}
               </Badge>
-            )}
-            {saveStatus === 'error' && (
-              <Badge variant="destructive" className="gap-2">
-                <AlertCircle className="w-3 h-3" />
-                保存失败
+            </div>
+
+            {/* 当前默认模型 */}
+            <div className="text-sm">
+              <span className="text-muted-foreground">默认模型: </span>
+              <Badge variant="outline">
+                {settings.defaultModel}
               </Badge>
-            )}
+            </div>
+
+            {/* 保存状态 */}
+            <div className="flex items-center gap-2">
+              {saveStatus === 'success' && (
+                <Badge variant="default" className="gap-2 bg-green-100 text-green-800">
+                  <CheckCircle className="w-3 h-3" />
+                  已保存
+                </Badge>
+              )}
+              {saveStatus === 'error' && (
+                <Badge variant="destructive" className="gap-2">
+                  <AlertCircle className="w-3 h-3" />
+                  保存失败
+                </Badge>
+              )}
+            </div>
           </div>
         </div>
 
         <Tabs defaultValue="llm" className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="llm">AI模型设置</TabsTrigger>
+            <TabsTrigger value="providers">服务提供商</TabsTrigger>
             <TabsTrigger value="tasks">任务配置</TabsTrigger>
             <TabsTrigger value="general">通用设置</TabsTrigger>
           </TabsList>
@@ -276,15 +346,20 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
 
-            {/* 服务提供商设置 */}
+
+          </TabsContent>
+
+          {/* 服务提供商配置 */}
+          <TabsContent value="providers" className="space-y-6">
+            {/* 内置提供商 */}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Globe className="w-5 h-5" />
-                  服务提供商
+                  内置服务提供商
                 </CardTitle>
                 <CardDescription>
-                  配置不同的AI服务提供商
+                  配置预设的AI服务提供商
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -297,7 +372,7 @@ export default function SettingsPage() {
                       onCheckedChange={(checked) => updateSettings('providers.openrouter.enabled', checked)}
                     />
                   </div>
-                  
+
                   {settings.providers.openrouter.enabled && (
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-2">
@@ -331,7 +406,7 @@ export default function SettingsPage() {
                       onCheckedChange={(checked) => updateSettings('providers.moonlight.enabled', checked)}
                     />
                   </div>
-                  
+
                   {settings.providers.moonlight.enabled && (
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-2">
@@ -353,6 +428,112 @@ export default function SettingsPage() {
                     </div>
                   )}
                 </div>
+              </CardContent>
+            </Card>
+
+            {/* 自定义提供商 */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Bot className="w-5 h-5" />
+                  自定义服务提供商
+                </CardTitle>
+                <CardDescription>
+                  添加支持OpenAI SDK的自定义AI服务提供商
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {/* 添加新提供商表单 */}
+                <div className="p-4 border rounded-lg bg-muted/50">
+                  <h3 className="text-lg font-semibold mb-4">添加新提供商</h3>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>提供商名称</Label>
+                      <Input
+                        value={newProvider.name || ''}
+                        onChange={(e) => setNewProvider(prev => ({ ...prev, name: e.target.value }))}
+                        placeholder="例如: DeepSeek"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>API地址</Label>
+                      <Input
+                        value={newProvider.url || ''}
+                        onChange={(e) => setNewProvider(prev => ({ ...prev, url: e.target.value }))}
+                        placeholder="https://api.deepseek.com/v1"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>默认模型</Label>
+                      <Input
+                        value={newProvider.model || ''}
+                        onChange={(e) => setNewProvider(prev => ({ ...prev, model: e.target.value }))}
+                        placeholder="deepseek-chat"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>API密钥 (可选)</Label>
+                      <Input
+                        type="password"
+                        value={newProvider.apiKey || ''}
+                        onChange={(e) => setNewProvider(prev => ({ ...prev, apiKey: e.target.value }))}
+                        placeholder="sk-..."
+                      />
+                    </div>
+                  </div>
+                  <div className="mt-4">
+                    <Button onClick={addCustomProvider} className="gap-2">
+                      <Bot className="w-4 h-4" />
+                      添加提供商
+                    </Button>
+                  </div>
+                </div>
+
+                {/* 自定义提供商列表 */}
+                {settings.customProviders.length > 0 && (
+                  <div className="space-y-4">
+                    <h3 className="text-lg font-semibold">已添加的提供商</h3>
+                    {settings.customProviders.map((provider) => (
+                      <div key={provider.id} className="p-4 border rounded-lg">
+                        <div className="flex items-center justify-between mb-4">
+                          <h4 className="font-semibold">{provider.name}</h4>
+                          <div className="flex items-center gap-2">
+                            <Switch
+                              checked={provider.enabled}
+                              onCheckedChange={(checked) => updateCustomProvider(provider.id, { enabled: checked })}
+                            />
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              onClick={() => removeCustomProvider(provider.id)}
+                            >
+                              删除
+                            </Button>
+                          </div>
+                        </div>
+
+                        {provider.enabled && (
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <Label>API地址</Label>
+                              <Input
+                                value={provider.url}
+                                onChange={(e) => updateCustomProvider(provider.id, { url: e.target.value })}
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label>模型</Label>
+                              <Input
+                                value={provider.model}
+                                onChange={(e) => updateCustomProvider(provider.id, { model: e.target.value })}
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
