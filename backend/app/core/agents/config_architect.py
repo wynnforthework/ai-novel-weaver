@@ -145,9 +145,19 @@ class ConfigArchitectAgent(BaseAgent):
         response_str = self.llm_service.generate_text(
             prompt,
             model=model_id,
-            max_tokens=4096 
+            max_tokens=4096
         )
-        
+
+        # 检查LLM是否返回错误
+        if response_str.startswith("Error:"):
+            logger.error(f"LLM返回错误: {response_str}")
+            # 检查是否是致命错误
+            if any(error_type in response_str for error_type in ["Invalid API key", "Insufficient API credits", "Access denied"]):
+                raise Exception(f"LLM服务错误: {response_str}")
+            # 对于其他错误，返回原始配置
+            logger.warning("⚠️ LLM错误，使用原始配置作为回退")
+            return current_config
+
         # 尝试解析JSON响应
         try:
             # 清理可能的Markdown代码块标记

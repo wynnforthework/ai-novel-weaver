@@ -848,6 +848,8 @@ class AgentCoordinator:
         
         # 执行代理
         try:
+            # 导入错误检查工具
+            from ...utils.llm_error_handler import check_llm_response_for_errors, is_fatal_error
             if step.stage == PipelineStage.BLUEPRINT:
                 # 检查是否已经有故事蓝图
                 if self.memory_manager.blueprint and self.memory_manager.blueprint.get("full_blueprint"):
@@ -895,7 +897,21 @@ class AgentCoordinator:
                 result = agent.execute(inputs.get("chapter_content", ""))
             else:
                 result = agent.execute(inputs)
-            
+
+            # 检查结果是否包含LLM错误
+            if isinstance(result, str) and check_llm_response_for_errors(result, raise_on_fatal=False):
+                if is_fatal_error(result):
+                    # 致命错误，立即终止流程
+                    logger.error(f"检测到致命LLM错误，终止流程: {result}")
+                    return AgentResult(
+                        success=False,
+                        content=None,
+                        feedback=f"LLM服务致命错误: {result}"
+                    )
+                else:
+                    # 非致命错误，记录但继续
+                    logger.warning(f"检测到LLM错误，但继续执行: {result}")
+
             # 记录执行历史（在保存执行数据之前）
             execution_record = {
                 "stage": step.stage.value,

@@ -134,7 +134,18 @@ class ContentAgent(BaseAgent):
                 max_retries=3
             )
 
-            
+            # 检查LLM是否返回错误
+            if response_str.startswith("Error:"):
+                logger.error(f"LLM返回错误: {response_str}")
+                # 检查是否是致命错误
+                if any(error_type in response_str for error_type in ["Invalid API key", "Insufficient API credits", "Access denied"]):
+                    raise Exception(f"LLM服务错误: {response_str}")
+                # 对于其他错误，使用fallback
+                fallback_data = {
+                    'content': f"章节内容生成失败，请重试。错误信息：{response_str}"
+                }
+                return json.dumps(fallback_data, ensure_ascii=False)
+
             # 准备fallback数据
             fallback_data = {
                 'content': f"章节内容生成失败，请重试。（章节标题：{existing_title}）"
@@ -383,7 +394,18 @@ class ContentAgent(BaseAgent):
                 max_retries=3
             )
 
-            
+            # 检查LLM是否返回错误
+            if response_str.startswith("Error:"):
+                logger.error(f"LLM返回错误: {response_str}")
+                # 检查是否是致命错误
+                if any(error_type in response_str for error_type in ["Invalid API key", "Insufficient API credits", "Access denied"]):
+                    raise Exception(f"LLM服务错误: {response_str}")
+                # 对于其他错误，使用fallback
+                fallback_data = {
+                    'content': f"章节内容生成失败，请重试。错误信息：{response_str}"
+                }
+                return json.dumps(fallback_data, ensure_ascii=False)
+
             # 准备fallback数据
             fallback_data = {
                 'content': f"章节内容生成失败，请重试。（章节标题：{title}）"

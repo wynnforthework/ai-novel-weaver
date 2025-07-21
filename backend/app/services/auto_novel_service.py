@@ -196,8 +196,12 @@ class AutoNovelGenerationService:
             
             # 根据错误类型返回更具体的错误信息
             error_message = str(e)
-            if "API余额不足" in error_message or "Insufficient API credits" in error_message or "more credits" in error_message.lower():
+            if "API密钥错误" in error_message or "Invalid API key" in error_message or "incorrect_api_key" in error_message.lower() or "unauthorized" in error_message.lower():
+                error_message = "API密钥错误，请检查配置"
+            elif "API余额不足" in error_message or "Insufficient API credits" in error_message or "more credits" in error_message.lower():
                 error_message = "API余额不足，请充值后重试"
+            elif "API权限不足" in error_message or "Access denied" in error_message or "forbidden" in error_message.lower():
+                error_message = "API权限不足，请检查配置"
             elif "rate limit" in error_message.lower() or "429" in error_message:
                 error_message = "API速率限制，请稍后重试"
             elif "timeout" in error_message.lower():
@@ -315,9 +319,15 @@ class AutoNovelGenerationService:
             # 检查响应是否包含错误信息
             if "Error:" in response:
                 logger.error(f"配置生成失败: {response}")
+                # 检查是否是认证错误
+                if "Invalid API key" in response or "incorrect_api_key" in response.lower() or "unauthorized" in response.lower():
+                    raise Exception(f"API密钥错误，请检查配置: {response}")
                 # 检查是否是余额不足错误
-                if "Insufficient API credits" in response or "more credits" in response.lower():
+                elif "Insufficient API credits" in response or "more credits" in response.lower():
                     raise Exception(f"API余额不足，请充值后重试: {response}")
+                # 检查是否是权限错误
+                elif "Access denied" in response or "forbidden" in response.lower():
+                    raise Exception(f"API权限不足，请检查配置: {response}")
                 # 检查是否是速率限制错误
                 elif "rate limit" in response.lower():
                     raise Exception(f"API速率限制，请稍后重试: {response}")
@@ -339,9 +349,15 @@ class AutoNovelGenerationService:
                 
         except Exception as e:
             logger.error(f"生成小说配置时发生错误: {e}")
+            # 如果是认证错误，立即终止
+            if "API密钥错误" in str(e) or "Invalid API key" in str(e) or "incorrect_api_key" in str(e).lower() or "unauthorized" in str(e).lower():
+                raise Exception(f"API密钥错误，请检查配置: {e}")
             # 如果是余额不足错误，立即终止
-            if "API余额不足" in str(e) or "Insufficient API credits" in str(e) or "more credits" in str(e).lower():
+            elif "API余额不足" in str(e) or "Insufficient API credits" in str(e) or "more credits" in str(e).lower():
                 raise Exception(f"API余额不足，请充值后重试: {e}")
+            # 如果是权限错误，立即终止
+            elif "API权限不足" in str(e) or "Access denied" in str(e) or "forbidden" in str(e).lower():
+                raise Exception(f"API权限不足，请检查配置: {e}")
             # 如果是API限制错误，抛出异常终止流程
             elif "rate limit" in str(e).lower() or "429" in str(e):
                 raise Exception(f"API速率限制，请稍后重试: {e}")

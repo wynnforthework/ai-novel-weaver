@@ -77,5 +77,16 @@ class StoryBlueprintAgent(BaseAgent):
         
         print("Generating story blueprint from concept...")
         blueprint = self.llm_service.generate_text(prompt, max_tokens=4000)
+
+        # 检查LLM是否返回错误
+        if blueprint.startswith("Error:"):
+            print(f"LLM返回错误: {blueprint}")
+            # 检查是否是致命错误
+            from ...utils.llm_error_handler import is_fatal_error
+            if is_fatal_error(blueprint):
+                raise Exception(f"LLM服务致命错误: {blueprint}")
+            # 对于其他错误，返回fallback
+            return f"故事蓝图生成失败，请重试。错误信息：{blueprint}"
+
         print("Successfully generated story blueprint.")
-        return blueprint 
+        return blueprint

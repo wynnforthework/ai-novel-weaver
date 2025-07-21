@@ -673,10 +673,20 @@ class LLMService:
                 last_error = e
                 logger.warning(f"LLM API call failed on attempt {attempt + 1}: {str(e)}")
                 
+                # 检查是否是认证错误 (401) - 立即终止，不重试
+                if "401" in str(e) or "incorrect_api_key" in str(e).lower() or "invalid api key" in str(e).lower() or "unauthorized" in str(e).lower():
+                    logger.error(f"Authentication error: {str(e)}")
+                    return f"Error: Invalid API key. Please check your API key configuration. Details: {str(e)}"
+
                 # 检查是否是余额不足错误 (402) - 立即终止，不重试
-                if "402" in str(e) or "more credits" in str(e).lower() or "can only afford" in str(e).lower():
+                elif "402" in str(e) or "more credits" in str(e).lower() or "can only afford" in str(e).lower():
                     logger.error(f"Insufficient credits error: {str(e)}")
                     return f"Error: Insufficient API credits. Please add more credits to your account. Details: {str(e)}"
+
+                # 检查是否是权限错误 (403) - 立即终止，不重试
+                elif "403" in str(e) or "forbidden" in str(e).lower() or "access denied" in str(e).lower():
+                    logger.error(f"Permission error: {str(e)}")
+                    return f"Error: Access denied. Please check your API permissions. Details: {str(e)}"
 
                 # 检查是否是速率限制错误 (429)
                 elif "429" in str(e) or "rate" in str(e).lower() and "limit" in str(e).lower():
