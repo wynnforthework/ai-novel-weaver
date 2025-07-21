@@ -131,6 +131,7 @@ export default function SettingsPage() {
       localStorage.setItem('llm_settings', JSON.stringify(settings));
 
       // 发送到后端API
+      console.log('🚀 Sending settings to backend:', settings);
       const response = await fetch('http://localhost:8000/api/v1/settings/llm-settings', {
         method: 'POST',
         headers: {

@@ -178,31 +178,41 @@ class LLMService:
 
     def _get_current_provider_config(self) -> tuple[str, str, str]:
         """根据设置获取当前提供商的配置"""
-        logger.info(f"Getting provider config: mode={self.settings.mode}, selected_provider={self.settings.selected_provider}")
+        logger.info(f"🔍 Getting provider config:")
+        logger.info(f"   Mode: {self.settings.mode}")
+        logger.info(f"   Selected provider: {self.settings.selected_provider}")
+        logger.info(f"   Available providers: {list(self.settings.providers.keys())}")
 
         # 如果是手动模式，使用默认配置
         if self.settings.mode == 'manual':
-            logger.info(f"Manual mode: using default config - url={self.settings.default_url}, model={self.settings.default_model}")
+            logger.info(f"📝 Manual mode: using default config")
+            logger.info(f"   URL: {self.settings.default_url}")
+            logger.info(f"   Model: {self.settings.default_model}")
             return "", self.settings.default_url, self.settings.default_model
 
         # 自动模式：根据选中的提供商获取配置
         if self.settings.selected_provider == 'openrouter':
             config = self.settings.providers.get('openrouter', {})
-            logger.info(f"OpenRouter config: {config}")
+            logger.info(f"🔗 Using OpenRouter config: {config}")
             return "", config.get('url', ''), config.get('model', '')
         elif self.settings.selected_provider == 'moonlight':
             config = self.settings.providers.get('moonlight', {})
-            logger.info(f"Moonlight config: {config}")
+            logger.info(f"🌙 Using Moonlight config: {config}")
+            logger.info(f"   URL: {config.get('url', 'NOT_SET')}")
+            logger.info(f"   Model: {config.get('model', 'NOT_SET')}")
+            logger.info(f"   Enabled: {config.get('enabled', 'NOT_SET')}")
             return "", config.get('url', ''), config.get('model', '')
         elif self.settings.selected_provider == 'custom' and self.settings.selected_custom_provider_id:
             # 查找选中的自定义提供商
             for provider in self.settings.custom_providers:
                 if provider.get('id') == self.settings.selected_custom_provider_id:
-                    logger.info(f"Custom provider config: {provider}")
+                    logger.info(f"🔧 Using custom provider config: {provider}")
                     return provider.get('apiKey', ''), provider.get('url', ''), provider.get('model', '')
 
         # 默认配置
-        logger.info(f"Using default config - url={self.settings.default_url}, model={self.settings.default_model}")
+        logger.warning(f"⚠️ No matching provider found, using default config")
+        logger.info(f"   URL: {self.settings.default_url}")
+        logger.info(f"   Model: {self.settings.default_model}")
         return "", self.settings.default_url, self.settings.default_model
 
     def _create_openai_client(self) -> openai.OpenAI:

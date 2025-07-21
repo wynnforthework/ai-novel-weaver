@@ -39,13 +39,19 @@ def get_llm_service():
     # 获取当前设置
     current_settings = get_current_llm_settings()
 
-    # 如果没有服务实例或设置已更新，重新创建
-    if llm_service is None:
-        llm_service = LLMService(current_settings)
-    elif current_settings is not None:
-        # 更新现有服务的设置
-        llm_service.update_settings(current_settings)
+    logger.info(f"🔄 Getting LLM service with settings:")
+    if current_settings:
+        logger.info(f"   Current settings found: mode={current_settings.mode}, provider={current_settings.selected_provider}")
+        logger.info(f"   Providers: {current_settings.providers}")
+    else:
+        logger.info(f"   No current settings found, will use defaults")
 
+    # 总是重新创建服务实例以确保使用最新设置
+    # 这样可以避免设置更新后服务实例没有同步的问题
+    logger.info(f"   Creating fresh LLM service instance with latest settings")
+    llm_service = LLMService(current_settings)
+
+    logger.info(f"   Final LLM service config: base_url={llm_service.base_url}, model={llm_service.current_model}")
     return llm_service
 
 def get_auto_novel_service():
@@ -53,13 +59,9 @@ def get_auto_novel_service():
     global auto_novel_service
     llm_svc = get_llm_service()
 
-    if auto_novel_service is None:
-        auto_novel_service = AutoNovelGenerationService(llm_svc)
-    else:
-        # 更新LLM服务引用
-        auto_novel_service.llm_service = llm_svc
-        auto_novel_service.config_architect.llm_service = llm_svc
-        auto_novel_service.structure_service.llm_service = llm_svc
+    # 总是重新创建服务实例以确保使用最新的LLM服务
+    logger.info(f"   Creating fresh AutoNovelGenerationService with latest LLM service")
+    auto_novel_service = AutoNovelGenerationService(llm_svc)
 
     return auto_novel_service
 

@@ -41,7 +41,13 @@ async def update_llm_settings(settings: LLMSettingsRequest):
     """更新LLM设置"""
     try:
         global _current_llm_settings
-        
+
+        logger.info(f"🔄 Received LLM settings update request:")
+        logger.info(f"   Mode: {settings.mode}")
+        logger.info(f"   Selected Provider: {settings.selectedProvider}")
+        logger.info(f"   Providers: {settings.providers}")
+        logger.info(f"   Custom Provider ID: {settings.selectedCustomProviderId}")
+
         # 转换为内部格式
         settings_dict = {
             'mode': settings.mode,
