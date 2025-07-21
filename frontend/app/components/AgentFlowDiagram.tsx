@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -86,8 +86,13 @@ export default function AgentFlowDiagram({
   isLoading = false 
 }: AgentFlowDiagramProps) {
   const svgRef = useRef<SVGSVGElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [nodePositions, setNodePositions] = useState<Record<string, { x: number; y: number }>>({});
+  const [viewBox, setViewBox] = useState({ x: 0, y: 0, width: 800, height: 500 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const [scale, setScale] = useState(1);
 
   // 计算节点位置
   useEffect(() => {
@@ -149,6 +154,94 @@ export default function AgentFlowDiagram({
     });
     
     setNodePositions(positions);
+  }, []);
+
+  // 自动居中到正在运行的节点
+  const centerOnRunningNode = useCallback(() => {
+    const runningExecution = executions.find(e => e.status === 'running');
+    if (runningExecution && nodePositions[runningExecution.agent_name]) {
+      const nodePos = nodePositions[runningExecution.agent_name];
+      const newViewBox = {
+        x: nodePos.x - viewBox.width / 2,
+        y: nodePos.y - viewBox.height / 2,
+        width: viewBox.width,
+        height: viewBox.height
+      };
+      setViewBox(newViewBox);
+    }
+  }, [executions, nodePositions, viewBox.width, viewBox.height]);
+
+  // 当有新的运行中节点时自动居中
+  useEffect(() => {
+    if (Object.keys(nodePositions).length > 0) {
+      centerOnRunningNode();
+    }
+  }, [executions, nodePositions, centerOnRunningNode]);
+
+  // 拖拽处理函数
+  const handleMouseDown = useCallback((e: React.MouseEvent) => {
+    if (e.button === 0) { // 左键
+      setIsDragging(true);
+      setDragStart({ x: e.clientX, y: e.clientY });
+      e.preventDefault();
+    }
+  }, []);
+
+  const handleMouseMove = useCallback((e: React.MouseEvent) => {
+    if (isDragging) {
+      const deltaX = e.clientX - dragStart.x;
+      const deltaY = e.clientY - dragStart.y;
+
+      setViewBox(prev => ({
+        ...prev,
+        x: prev.x - deltaX / scale,
+        y: prev.y - deltaY / scale
+      }));
+
+      setDragStart({ x: e.clientX, y: e.clientY });
+    }
+  }, [isDragging, dragStart, scale]);
+
+  const handleMouseUp = useCallback(() => {
+    setIsDragging(false);
+  }, []);
+
+  // 缩放处理
+  const handleWheel = useCallback((e: React.WheelEvent) => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? 0.9 : 1.1;
+    const newScale = Math.max(0.1, Math.min(3, scale * delta));
+
+    if (newScale !== scale) {
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (rect) {
+        const centerX = e.clientX - rect.left;
+        const centerY = e.clientY - rect.top;
+
+        // 计算缩放中心点在SVG坐标系中的位置
+        const svgX = viewBox.x + (centerX / rect.width) * viewBox.width;
+        const svgY = viewBox.y + (centerY / rect.height) * viewBox.height;
+
+        // 调整viewBox以保持缩放中心点不变
+        const newWidth = viewBox.width / newScale * scale;
+        const newHeight = viewBox.height / newScale * scale;
+
+        setViewBox({
+          x: svgX - (centerX / rect.width) * newWidth,
+          y: svgY - (centerY / rect.height) * newHeight,
+          width: newWidth,
+          height: newHeight
+        });
+
+        setScale(newScale);
+      }
+    }
+  }, [scale, viewBox]);
+
+  // 重置视图
+  const resetView = useCallback(() => {
+    setViewBox({ x: 0, y: 0, width: 800, height: 500 });
+    setScale(1);
   }, []);
 
   const getNodeStatus = (agentName: string) => {
@@ -317,38 +410,77 @@ export default function AgentFlowDiagram({
       
       <CardContent>
         <div className="space-y-4">
-          {/* 图例 */}
-          <div className="flex flex-wrap gap-4 text-xs">
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
-              <span>运行中</span>
+          {/* 图例和控制按钮 */}
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-wrap gap-4 text-xs">
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+                <span>运行中</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 bg-green-500 rounded-full"></div>
+                <span>已完成</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 bg-red-500 rounded-full"></div>
+                <span>失败</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 bg-gray-500 rounded-full"></div>
+                <span>等待中</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-6 h-0.5 bg-pink-500" style={{ borderStyle: 'dashed' }}></div>
+                <span>循环连接</span>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-              <span>已完成</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 bg-red-500 rounded-full"></div>
-              <span>失败</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 bg-gray-500 rounded-full"></div>
-              <span>等待中</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-0.5 bg-pink-500" style={{ borderStyle: 'dashed' }}></div>
-              <span>循环连接</span>
+
+            {/* 控制按钮 */}
+            <div className="flex gap-2">
+              <Button
+                onClick={centerOnRunningNode}
+                variant="outline"
+                size="sm"
+                className="gap-2 text-xs"
+                disabled={!executions.some(e => e.status === 'running')}
+              >
+                <Activity className="w-3 h-3" />
+                居中运行节点
+              </Button>
+              <Button
+                onClick={resetView}
+                variant="outline"
+                size="sm"
+                className="gap-2 text-xs"
+              >
+                <Eye className="w-3 h-3" />
+                重置视图
+              </Button>
             </div>
           </div>
           
+          {/* 操作提示 */}
+          <div className="text-xs text-gray-500 mb-2">
+            💡 提示: 拖拽移动视图，滚轮缩放，点击节点查看详情
+          </div>
+
           {/* SVG 流程图 */}
-          <div className="border rounded-lg bg-gray-50 overflow-auto">
+          <div
+            ref={containerRef}
+            className="border rounded-lg bg-gray-50 overflow-hidden relative"
+            style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
+          >
             <svg
               ref={svgRef}
               width="100%"
               height="500"
-              viewBox="0 0 800 500"
-              className="min-w-[800px]"
+              viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`}
+              className="min-w-[800px] min-h-[500px]"
+              onMouseDown={handleMouseDown}
+              onMouseMove={handleMouseMove}
+              onMouseUp={handleMouseUp}
+              onMouseLeave={handleMouseUp}
+              onWheel={handleWheel}
             >
               {/* 箭头标记定义 */}
               <defs>

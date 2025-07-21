@@ -21,39 +21,43 @@ export default function OnboardingGuide({ isOpen, onClose, onComplete }: Onboard
   const steps: OnboardingStep[] = [
     {
       id: 'welcome',
-      title: '欢迎使用AI创作工作台！',
-      content: '这是一个专为网络小说作者设计的智能创作平台。让我们快速了解一下主要功能。'
+      title: '欢迎使用AI小说创作平台！',
+      content: '这是一个专为网络小说作者设计的智能创作平台，集成了强大的AI智能体协作系统。让我们快速了解一下主要功能。'
     },
     {
-      id: 'left-panel',
-      title: '创作导航',
-      content: '左侧面板包含创作流程导航和作品信息。您可以在不同创作阶段间自由切换。',
-      target: '.left-panel',
-      position: 'right'
+      id: 'auto-novel',
+      title: '🚀 一键写小说',
+      content: '最强大的功能！只需提供一个创意想法，AI智能体团队会自动为您生成完整的小说，包括结构设计、章节大纲和具体内容。支持创意孵化和自定义配置。'
     },
     {
-      id: 'main-area',
-      title: '主工作区',
-      content: '中央区域是您的主要工作空间，会根据当前创作阶段显示不同的工具和编辑器。',
-      target: '.main-area',
-      position: 'top'
+      id: 'workbench',
+      title: '📝 创作工作台',
+      content: '专业的创作环境，包含完整的创作流程：创意孵化 → 小说设计 → 章节管理 → 内容创作 → 预览阅读。每个阶段都有专门的工具和AI助手。'
     },
     {
-      id: 'ai-assistant',
-      title: 'AI创作助手',
-      content: '右侧的AI助手可以帮助您扩展创意、优化内容、提供写作建议。',
-      target: '.ai-assistant',
-      position: 'left'
+      id: 'agent-monitor',
+      title: '🤖 智能体监控',
+      content: 'AI智能体执行监控系统，实时查看AI创作进度、执行状态和结果。支持自动居中、拖拽导航和详细的执行日志。'
     },
     {
-      id: 'stages',
-      title: '创作流程',
-      content: '从创意孵化到内容创作，再到预览导出，整个创作流程都在一个界面中完成。'
+      id: 'visualization',
+      title: '📊 数据可视化',
+      content: '小说数据的可视化展示，包括章节结构图、角色关系网络、情节发展曲线等，帮助您更好地理解和优化作品结构。'
     },
     {
-      id: 'shortcuts',
-      title: '快捷操作',
-      content: '使用 Ctrl+S 保存，Ctrl+Shift+A 切换AI助手。按 ? 键查看所有快捷键。'
+      id: 'creative-process',
+      title: '💡 创作流程详解',
+      content: '1️⃣ 创意孵化：生成角色、情节、设定、主题创意\n2️⃣ 小说设计：配置基本信息和创作参数\n3️⃣ 章节管理：管理卷、弧、章节结构\n4️⃣ 内容创作：编写和优化章节内容\n5️⃣ 预览阅读：查看完整作品效果'
+    },
+    {
+      id: 'ai-features',
+      title: '🤖 AI智能体功能',
+      content: '• 配置架构师：分析需求，生成创作配置\n• 故事蓝图师：构建故事框架和大纲\n• 弧线设计师：设计情节发展弧线\n• 内容创作师：生成具体章节内容\n• 验证专家：检查内容质量和一致性'
+    },
+    {
+      id: 'tips',
+      title: '💡 使用技巧',
+      content: '• 善用创意孵化功能激发灵感\n• 利用智能体监控了解AI工作状态\n• 在内容创作中结合AI建议和人工编辑\n• 使用数据可视化分析作品结构\n• 定期保存和备份您的创作成果'
     }
   ];
 

@@ -30,12 +30,13 @@ class AutoNovelGenerationService:
         self.structure_service = NovelStructureService(llm_service)
     
     async def generate_complete_novel(
-        self, 
-        db: Session, 
+        self,
+        db: Session,
         idea: str,
         target_chapters: int = 50,
         auto_create_content: bool = True,
-        progress_callback: Optional[Callable] = None
+        progress_callback: Optional[Callable] = None,
+        title: Optional[str] = None
     ) -> Dict[str, Any]:
         """
         完整的自动小说生成流程 - 使用智能体协调器
@@ -79,7 +80,7 @@ class AutoNovelGenerationService:
             
             # 创建小说
             logger.info("📚 创建小说...")
-            novel = await self._create_novel_from_config(db, config)
+            novel = await self._create_novel_from_config(db, config, title)
             
             if not novel:
                 logger.error("❌ 小说创建失败")
@@ -336,18 +337,19 @@ class AutoNovelGenerationService:
             logger.warning("使用默认配置继续")
             return default_config
     
-    async def _create_novel_from_config(self, db: Session, config: Dict[str, Any]) -> Novel:
+    async def _create_novel_from_config(self, db: Session, config: Dict[str, Any], title: Optional[str] = None) -> Novel:
         """根据配置创建小说"""
         logger.info("开始创建小说")
         
         # 从配置中提取基本信息
         basic_settings = config.get("novel_config", {}).get("basic_settings", {})
-        title = basic_settings.get("title", "未命名小说")
+        # 优先使用传入的title，否则使用配置中的title
+        novel_title = title if title else basic_settings.get("title", "未命名小说")
         central_theme = basic_settings.get("central_theme", "未知主题")
         
         # 创建小说数据
         novel_data = NovelCreate(
-            title=title,
+            title=novel_title,
             high_level_concept=central_theme,
             config=config
         )
@@ -360,7 +362,7 @@ class AutoNovelGenerationService:
         db.commit()
         db.refresh(novel)
         
-        logger.info(f"小说 '{title}' 创建成功")
+        logger.info(f"小说 '{novel_title}' 创建成功")
         return novel
     
     async def _generate_novel_structure(self, db: Session, novel: Novel, target_chapters: int):

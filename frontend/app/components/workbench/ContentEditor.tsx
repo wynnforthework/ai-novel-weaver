@@ -10,11 +10,21 @@ interface Chapter {
 
 interface ContentEditorProps {
   chapter: Chapter | null;
+  chapters?: Chapter[];
   onChapterUpdate: (chapter: Chapter) => void;
+  onChapterSelect?: (chapterId: number) => void;
+  onChapterCreate?: (arcId: number) => void;
   onClose: () => void;
 }
 
-export default function ContentEditor({ chapter, onChapterUpdate, onClose }: ContentEditorProps) {
+export default function ContentEditor({
+  chapter,
+  chapters = [],
+  onChapterUpdate,
+  onChapterSelect,
+  onChapterCreate,
+  onClose
+}: ContentEditorProps) {
   const [editMode, setEditMode] = useState<'split' | 'outline' | 'content' | 'immersive'>('split');
   const [content, setContent] = useState(chapter?.content || '');
   const [outline, setOutline] = useState(chapter?.summary || '');
@@ -34,10 +44,58 @@ export default function ContentEditor({ chapter, onChapterUpdate, onClose }: Con
 
   if (!chapter) {
     return (
-      <div className="h-full flex items-center justify-center text-gray-500">
-        <div className="text-center">
-          <p className="text-lg mb-2">请选择一个章节开始编辑</p>
-          <p className="text-sm">或者创建一个新章节</p>
+      <div className="h-full p-6">
+        <div className="max-w-4xl mx-auto">
+          <div className="text-center mb-8">
+            <h2 className="text-2xl font-bold text-gray-800 mb-2">内容创作</h2>
+            <p className="text-gray-600">选择一个章节开始编辑，或创建新的章节</p>
+          </div>
+
+          {/* 章节选择器 */}
+          {chapters.length > 0 && (
+            <div className="mb-8">
+              <h3 className="text-lg font-semibold mb-4">选择章节</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {chapters.map((ch) => (
+                  <div
+                    key={ch.id}
+                    className="p-4 border border-gray-200 rounded-lg hover:border-blue-300 hover:shadow-md cursor-pointer transition-all"
+                    onClick={() => onChapterSelect?.(ch.id)}
+                  >
+                    <h4 className="font-medium text-gray-800 mb-2">{ch.title}</h4>
+                    <p className="text-sm text-gray-600 mb-3 line-clamp-2">{ch.summary || '暂无章节概要'}</p>
+                    <div className="flex justify-between items-center text-xs text-gray-500">
+                      <span>章节 {ch.id}</span>
+                      <span className={`px-2 py-1 rounded ${
+                        ch.content ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'
+                      }`}>
+                        {ch.content ? '已完成' : '待编写'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 创建新章节 */}
+          <div className="text-center">
+            <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 hover:border-blue-400 transition-colors">
+              <div className="text-gray-400 mb-4">
+                <svg className="w-12 h-12 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                </svg>
+              </div>
+              <h3 className="text-lg font-medium text-gray-700 mb-2">创建新章节</h3>
+              <p className="text-gray-500 mb-4">开始编写新的章节内容</p>
+              <button
+                onClick={() => onChapterCreate?.(1)} // 默认使用第一个弧线ID
+                className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+              >
+                创建章节
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     );

@@ -150,89 +150,9 @@ export default function VisualizationPage({
           </div>
         </div>
 
-        {/* 概览卡片 */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <Card>
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">总章节数</p>
-                  <p className="text-2xl font-bold">--</p>
-                </div>
-                <BarChart3 className="w-8 h-8 text-blue-600" />
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">总字数</p>
-                  <p className="text-2xl font-bold">--</p>
-                </div>
-                <TrendingUp className="w-8 h-8 text-green-600" />
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">角色数量</p>
-                  <p className="text-2xl font-bold">--</p>
-                </div>
-                <PieChart className="w-8 h-8 text-purple-600" />
-              </div>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">完成度</p>
-                  <p className="text-2xl font-bold">--%</p>
-                </div>
-                <Activity className="w-8 h-8 text-orange-600" />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
 
-        {/* 小说基本信息 */}
-        <Card>
-          <CardHeader>
-            <CardTitle>小说信息</CardTitle>
-            <CardDescription>
-              基本信息和配置概览
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <Label className="text-sm font-medium text-muted-foreground">标题</Label>
-                <p className="text-lg font-semibold">{novel.title}</p>
-              </div>
-              <div>
-                <Label className="text-sm font-medium text-muted-foreground">创作理念</Label>
-                <p className="text-sm">{novel.high_level_concept}</p>
-              </div>
-            </div>
-            
-            {novel.config && (
-              <div>
-                <Label className="text-sm font-medium text-muted-foreground">配置信息</Label>
-                <div className="mt-2 p-3 bg-muted rounded-lg">
-                  <pre className="text-xs overflow-auto">
-                    {JSON.stringify(novel.config, null, 2)}
-                  </pre>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+
+
 
         {/* 可视化组件 */}
         <Card>

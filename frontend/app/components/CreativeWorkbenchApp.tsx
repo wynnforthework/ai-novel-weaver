@@ -6,10 +6,9 @@ import OnboardingGuide from './workbench/OnboardingGuide';
 import ModernNavigation from './layout/ModernNavigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
-import { Loader2, HelpCircle, Save } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 
 interface Novel {
   id: number;
@@ -132,19 +131,7 @@ const CreativeWorkbenchApp = ({ initialNovel, onNovelUpdate, initialStage }: Cre
     return totalChapters > 0 ? (completedChapters / totalChapters) * 100 : 0;
   };
 
-  // 保存功能
-  const handleSave = async () => {
-    setIsLoading(true);
-    try {
-      // 这里可以添加保存逻辑
-      await new Promise(resolve => setTimeout(resolve, 1000)); // 模拟保存
-      console.log('Novel saved successfully');
-    } catch (error) {
-      console.error('Failed to save novel:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+
 
   return (
     <ErrorBoundary>
@@ -192,27 +179,7 @@ const CreativeWorkbenchApp = ({ initialNovel, onNovelUpdate, initialStage }: Cre
                   </span>
                 </div>
 
-                {/* 工具按钮 */}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowOnboarding(true)}
-                  className="gap-2"
-                >
-                  <HelpCircle className="w-4 h-4" />
-                  <span className="hidden sm:inline">帮助</span>
-                </Button>
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleSave}
-                  disabled={isLoading}
-                  className="gap-2"
-                >
-                  <Save className="w-4 h-4" />
-                  <span className="hidden sm:inline">保存</span>
-                </Button>
+                {/* 工具按钮已移除 */}
               </div>
             </div>
 

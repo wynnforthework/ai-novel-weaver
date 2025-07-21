@@ -38,8 +38,7 @@ import EnhancedContextMenu from './workbench/EnhancedContextMenu';
 // 导入拆书工作台
 import BookAnalysisWorkbench from './workbench/BookAnalysisWorkbench';
 
-// 导入流水线执行监控
-import PipelineExecutionView from './PipelineExecutionView';
+
 
 // Types
 interface Novel {
@@ -91,8 +90,7 @@ enum CreativeStage {
     NOVEL_DESIGN = 'novel_design',
     CHAPTER_MANAGEMENT = 'chapter_management',
     CONTENT_CREATION = 'content_creation',
-    PREVIEW_READING = 'preview_reading',
-    PIPELINE_MONITOR = 'pipeline_monitor'
+    PREVIEW_READING = 'preview_reading'
 }
 
 export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWorkbenchProps) {
@@ -151,12 +149,25 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
             title: '作品预览',
             icon: '👁️',
             description: '阅读预览与最终检查'
-        },
-        [CreativeStage.PIPELINE_MONITOR]: {
-            title: '流水线监控',
-            icon: '🔍',
-            description: 'AI智能体执行过程监控'
         }
+    };
+
+    // 获取章节的实际编号（基于顺序而不是ID）
+    const getChapterNumber = (chapterId: number) => {
+        // 按照章节在小说中的实际顺序排序，然后找到索引
+        const sortedChapters = [...allChapters].sort((a, b) => {
+            // 首先按卷排序，然后按弧线排序，最后按章节ID排序
+            if (a.volumeId !== b.volumeId) {
+                return a.volumeId - b.volumeId;
+            }
+            if (a.arcId !== b.arcId) {
+                return a.arcId - b.arcId;
+            }
+            return a.id - b.id;
+        });
+
+        const index = sortedChapters.findIndex(c => c.id === chapterId);
+        return index + 1;
     };
 
     // 处理章节选择
@@ -532,7 +543,7 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                                                 >
                                                     <div className="flex-1 text-left">
                                                         <div className="text-sm font-medium truncate">
-                                                            第{chapter.id}章 {chapter.title || '未命名'}
+                                                            第{getChapterNumber(chapter.id)}章 {chapter.title || '未命名'}
                                                         </div>
                                                         <div className="text-xs text-muted-foreground">
                                                             {chapter.content ? (
@@ -561,8 +572,18 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                         <div className="flex items-center space-x-3">
                             <span className="text-2xl">{stageConfig[currentStage].icon}</span>
                             <div>
-                                <h2 className="font-semibold text-gray-800">{stageConfig[currentStage].title}</h2>
-                                <p className="text-xs text-gray-500">{stageConfig[currentStage].description}</p>
+                                <h2 className="font-semibold text-gray-800">
+                                    {currentStage === CreativeStage.CONTENT_CREATION && selectedChapter
+                                        ? `内容创作 - ${selectedChapter.title}`
+                                        : stageConfig[currentStage].title
+                                    }
+                                </h2>
+                                <p className="text-xs text-gray-500">
+                                    {currentStage === CreativeStage.CONTENT_CREATION && selectedChapter
+                                        ? `正在编辑第${getChapterNumber(selectedChapter.id)}章`
+                                        : stageConfig[currentStage].description
+                                    }
+                                </p>
                             </div>
                         </div>
                         <div className="flex items-center space-x-2">
@@ -612,7 +633,10 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                         {currentStage === CreativeStage.CONTENT_CREATION && (
                             <ContentEditor
                                 chapter={selectedChapter}
+                                chapters={allChapters}
                                 onChapterUpdate={handleChapterUpdate}
+                                onChapterSelect={handleChapterSelect}
+                                onChapterCreate={handleChapterCreate}
                                 onClose={() => {
                                     setSelectedChapter(null);
                                     setSelectedChapterId(null);
@@ -628,11 +652,7 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                             />
                         )}
 
-                        {currentStage === CreativeStage.PIPELINE_MONITOR && (
-                            <div className="h-full overflow-y-auto p-6">
-                                <PipelineExecutionView novelId={novel.id} />
-                            </div>
-                        )}
+
 
                     </div>
                 </div>
@@ -712,7 +732,7 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                                         type="text"
                                         value={aiInput}
                                         onChange={(e) => setAiInput(e.target.value)}
-                                        onKeyPress={(e) => e.key === 'Enter' && handleAiChat()}
+                                        onKeyDown={(e) => e.key === 'Enter' && handleAiChat()}
                                         placeholder="输入您的问题或需求..."
                                         className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                         disabled={isAiThinking}

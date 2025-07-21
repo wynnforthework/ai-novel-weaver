@@ -77,8 +77,9 @@ export default function ModernNavigation({
   };
 
   const handleHelp = () => {
-    // 可以打开帮助文档或帮助页面
-    alert('帮助功能开发中...');
+    // 触发新手帮助引导
+    const event = new CustomEvent('openOnboardingGuide');
+    window.dispatchEvent(event);
     setIsMobileMenuOpen(false);
   };
 
@@ -88,9 +89,8 @@ export default function ModernNavigation({
   };
 
   const handleAutoNovel = () => {
-    // 触发一键写小说模态框
-    const event = new CustomEvent('openAutoNovelModal');
-    window.dispatchEvent(event);
+    // 跳转到一键写小说页面
+    window.location.href = '/?view=auto_novel';
     setIsMobileMenuOpen(false);
   };
 

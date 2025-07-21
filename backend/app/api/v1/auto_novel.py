@@ -35,6 +35,7 @@ class AutoNovelRequest(BaseModel):
     idea: str
     target_chapters: int = 50
     auto_create_content: bool = True
+    title: Optional[str] = None
 
 class AutoNovelResponse(BaseModel):
     success: bool
@@ -126,7 +127,8 @@ async def generate_auto_novel(
             request.idea,
             request.target_chapters,
             request.auto_create_content,
-            progress_callback
+            progress_callback,
+            request.title
         )
         
         return AutoNovelResponse(
@@ -153,7 +155,8 @@ async def generate_novel_background(
     idea: str,
     target_chapters: int,
     auto_create_content: bool,
-    progress_callback
+    progress_callback,
+    title: Optional[str] = None
 ):
     """后台生成小说任务"""
     try:
@@ -163,7 +166,8 @@ async def generate_novel_background(
             idea=idea,
             target_chapters=target_chapters,
             auto_create_content=auto_create_content,
-            progress_callback=progress_callback
+            progress_callback=progress_callback,
+            title=title
         )
         
         # 更新最终结果
