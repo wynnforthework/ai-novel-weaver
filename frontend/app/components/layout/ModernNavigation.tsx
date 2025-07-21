@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { Menu, BookOpen, Search, Zap, Home, List } from 'lucide-react';
+import { Menu, BookOpen, Search, Zap, Home, List, Settings, HelpCircle } from 'lucide-react';
 
 interface NavigationItem {
   id: string;
@@ -71,6 +71,17 @@ export default function ModernNavigation({
     setIsMobileMenuOpen(false);
   };
 
+  const handleSettings = () => {
+    window.location.href = '/?view=settings';
+    setIsMobileMenuOpen(false);
+  };
+
+  const handleHelp = () => {
+    // 可以打开帮助文档或帮助页面
+    alert('帮助功能开发中...');
+    setIsMobileMenuOpen(false);
+  };
+
   const NavItems = ({ mobile = false }: { mobile?: boolean }) => (
     <div className={cn(
       "flex gap-1",
@@ -125,13 +136,37 @@ export default function ModernNavigation({
             <NavItems />
           </div>
 
-          {/* Current Novel Info */}
-          {novelTitle && (
-            <div className="hidden lg:flex items-center gap-2 text-sm text-muted-foreground">
-              <span>当前作品：</span>
-              <Badge variant="outline">{novelTitle}</Badge>
-            </div>
-          )}
+          {/* Right Side Actions */}
+          <div className="hidden md:flex items-center gap-2">
+            {/* Current Novel Info */}
+            {novelTitle && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground mr-4">
+                <span>当前作品：</span>
+                <Badge variant="outline">{novelTitle}</Badge>
+              </div>
+            )}
+
+            {/* Action Buttons */}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleHelp}
+              className="gap-2"
+              title="帮助"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleSettings}
+              className="gap-2"
+              title="设置"
+            >
+              <Settings className="w-4 h-4" />
+            </Button>
+          </div>
 
           {/* Mobile Menu */}
           <div className="md:hidden">
@@ -156,6 +191,29 @@ export default function ModernNavigation({
                   )}
                   
                   <NavItems mobile />
+
+                  {/* Mobile Action Buttons */}
+                  <div className="space-y-2">
+                    <Button
+                      variant="ghost"
+                      size="default"
+                      onClick={handleHelp}
+                      className="w-full justify-start gap-2"
+                    >
+                      <HelpCircle className="w-4 h-4" />
+                      帮助
+                    </Button>
+
+                    <Button
+                      variant="ghost"
+                      size="default"
+                      onClick={handleSettings}
+                      className="w-full justify-start gap-2"
+                    >
+                      <Settings className="w-4 h-4" />
+                      设置
+                    </Button>
+                  </div>
                 </div>
               </SheetContent>
             </Sheet>

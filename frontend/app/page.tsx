@@ -8,6 +8,8 @@ import TaskManager from './components/TaskManager';
 import BookAnalysisWorkbench from './components/BookAnalysisWorkbench';
 import CreativeWorkbenchApp from './components/CreativeWorkbenchApp';
 import AgentMonitorPage from './components/AgentMonitorPage';
+import SettingsPage from './components/SettingsPage';
+import VisualizationPage from './components/VisualizationPage';
 import { PlatformProvider } from './components/platform/PlatformProvider';
 import NovelCard from './components/layout/NovelCard';
 import AppLayout from './components/layout/AppLayout';
@@ -193,6 +195,24 @@ function HomeContent() {
       alert('删除失败，请重试');
     }
   };
+
+  // 设置页面
+  if (view === 'settings') {
+    return (
+      <PlatformProvider>
+        <SettingsPage />
+      </PlatformProvider>
+    );
+  }
+
+  // 可视化页面
+  if (view === 'visualization') {
+    return (
+      <PlatformProvider>
+        <VisualizationPage />
+      </PlatformProvider>
+    );
+  }
 
   // 智能体监控页面
   if (view === 'agent-monitor') {
