@@ -18,7 +18,7 @@ Base.metadata.create_all(bind=engine)
 
 from .api.v1 import novels, chapters, workspace, database, pipeline, novel_structure, llm_models, auto_novel
 from .api.v1 import book_analysis, characters, llm_settings, websocket, error_report, agent_data
-# from .api.v1 import visualizations
+from .api.endpoints import visualizations
 
 app = FastAPI(
     title="AI Novel Weaver API",
@@ -74,6 +74,9 @@ api_router.include_router(error_report.router, prefix="", tags=["Error Report"])
 
 # 添加智能体数据路由
 api_router.include_router(agent_data.router, prefix="", tags=["Agent Data"])
+
+# 添加可视化路由
+api_router.include_router(visualizations.router, prefix="/visualizations", tags=["Visualizations"])
 
 app.include_router(api_router, prefix="/api/v1")
 

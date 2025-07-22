@@ -178,9 +178,44 @@ class CharacterRelationshipDataProvider(DataProvider):
             # Create a new session
             db = SessionLocal()
             try:
-                # Get characters
+                # Get characters from Character table
                 characters = db.query(Character).filter(Character.novel_id == self.novel_id).all()
-                
+
+                # If no characters found in Character table, try agent_data table
+                if not characters:
+                    logger.info("No characters found in Character table, trying agent_data table")
+                    from ...models.agent_data import AgentData
+
+                    agent_characters = db.query(AgentData).filter(
+                        AgentData.novel_id == self.novel_id,
+                        AgentData.agent_type == 'character',
+                        AgentData.data_type == 'character_profile'
+                    ).all()
+
+                    # Convert agent_data to character-like objects
+                    characters = []
+                    for i, agent_char in enumerate(agent_characters):
+                        try:
+                            # Check if content is already a dict or needs parsing
+                            if isinstance(agent_char.content, dict):
+                                content = agent_char.content
+                            else:
+                                import json
+                                content = json.loads(agent_char.content)
+
+                            # Create a character-like object
+                            class CharacterLike:
+                                def __init__(self, data, index):
+                                    self.id = index + 1000  # Use high IDs to avoid conflicts
+                                    self.name = data.get('name', agent_char.data_key)
+                                    self.role = data.get('role', 'supporting')
+                                    self.description = data.get('description', '')
+                                    self.importance = 5  # Default importance
+
+                            characters.append(CharacterLike(content, i))
+                        except Exception as e:
+                            logger.warning(f"Failed to parse agent character data: {e}")
+
                 # Apply character filter if specified
                 if filter_characters:
                     characters = [c for c in characters if c.id in filter_characters or c.name in filter_characters]

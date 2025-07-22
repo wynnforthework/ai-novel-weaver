@@ -503,6 +503,11 @@ class CharacterRelationshipVisualizer(BaseVisualizer):
         
         if not characters:
             raise VisualizationError("No characters found for visualization")
+
+        # Handle single character case
+        if len(characters) == 1:
+            logger.info("Only one character found, creating single character visualization")
+            return self._create_single_character_visualization(characters[0], options)
         
         # Create figure
         fig, ax = plt.subplots(figsize=(options.width / 100, options.height / 100), dpi=options.dpi)
@@ -582,7 +587,63 @@ class CharacterRelationshipVisualizer(BaseVisualizer):
             return result
         except Exception as e:
             raise VisualizationError(f"Failed to save character relationship visualization: {e}")
-    
+
+    def _create_single_character_visualization(self, character: Dict, options: CharacterRelationshipOptions) -> plt.Figure:
+        """
+        Create a visualization for a single character.
+
+        Args:
+            character: Character data
+            options: Visualization options
+
+        Returns:
+            A matplotlib Figure object
+        """
+        # Create figure
+        fig, ax = plt.subplots(figsize=(options.width / 100, options.height / 100), dpi=options.dpi)
+
+        # Set title
+        fig.suptitle(f"Character Profile: {character['name']}", fontsize=16, fontweight='bold')
+
+        # Create a simple character card visualization
+        ax.text(0.5, 0.7, character['name'],
+                horizontalalignment='center', verticalalignment='center',
+                fontsize=20, fontweight='bold', transform=ax.transAxes)
+
+        # Add role
+        role = character.get('role', 'supporting').title()
+        ax.text(0.5, 0.6, f"Role: {role}",
+                horizontalalignment='center', verticalalignment='center',
+                fontsize=14, transform=ax.transAxes)
+
+        # Add description if available
+        description = character.get('description', '')
+        if description:
+            # Wrap long descriptions
+            import textwrap
+            wrapped_desc = textwrap.fill(description, width=50)
+            ax.text(0.5, 0.4, wrapped_desc,
+                    horizontalalignment='center', verticalalignment='center',
+                    fontsize=10, transform=ax.transAxes)
+
+        # Add a note about single character
+        ax.text(0.5, 0.2, "Note: Only one character found.\nAdd more characters to see relationships.",
+                horizontalalignment='center', verticalalignment='center',
+                fontsize=10, style='italic', color='gray', transform=ax.transAxes)
+
+        # Remove axes
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.axis('off')
+
+        # Add a border
+        from matplotlib.patches import Rectangle
+        border = Rectangle((0.1, 0.1), 0.8, 0.8, linewidth=2, edgecolor='black', facecolor='none')
+        ax.add_patch(border)
+
+        plt.tight_layout()
+        return fig
+
     def _create_network_graph(self, characters: List[Dict], relationships: List[Dict]) -> nx.Graph:
         """
         Create a NetworkX graph from character and relationship data.
