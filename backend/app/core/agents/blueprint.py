@@ -15,22 +15,76 @@ class StoryBlueprintAgent(BaseAgent):
     def __init__(self, llm_service: LLMService):
         super().__init__(llm_service)
 
-    def execute(self, concept: str, pacing_metadata: Optional[dict] = None, novel_id: Optional[int] = None, db: Optional[Session] = None) -> str:
+    def execute(self, concept: str, pacing_metadata: Optional[dict] = None, novel_config: Optional[dict] = None, novel_id: Optional[int] = None, db: Optional[Session] = None) -> str:
         """
         Generates the story blueprint.
 
         Args:
             concept: The high-level idea for the novel.
             pacing_metadata: Optional data about pacing, e.g., target word count.
+            novel_config: The novel configuration containing world_building, characters, etc.
 
         Returns:
             A string containing the structured story blueprint.
         """
+
+        # 提取novel_config中的关键信息
+        world_building = {}
+        characters = {}
+        plot_structure = {}
+
+        if novel_config:
+            world_building = novel_config.get('world_building', {})
+            characters = novel_config.get('characters', {})
+            plot_structure = novel_config.get('plot_structure', {})
+
+        # 构建包含配置信息的prompt
+        config_context = ""
+        if world_building:
+            config_context += f"\n**世界设定：**\n"
+            if world_building.get('world_map'):
+                config_context += f"- 主要地点：{', '.join(world_building['world_map'])}\n"
+            if world_building.get('location'):
+                config_context += f"- 核心地点：{world_building['location']}\n"
+            if world_building.get('setting'):
+                config_context += f"- 世界背景：{world_building['setting']}\n"
+            if world_building.get('time_period'):
+                config_context += f"- 时代背景：{world_building['time_period']}\n"
+            if world_building.get('power_system'):
+                config_context += f"- 力量体系：{world_building['power_system']}\n"
+
+        if characters:
+            config_context += f"\n**角色设定：**\n"
+            if characters.get('protagonist'):
+                protagonist = characters['protagonist']
+                if isinstance(protagonist, dict):
+                    config_context += f"- 主角：{protagonist.get('name', '未命名')} - {protagonist.get('description', '无描述')}\n"
+                else:
+                    config_context += f"- 主角：{protagonist}\n"
+            if characters.get('antagonists'):
+                config_context += f"- 反派：{characters['antagonists']}\n"
+
+        if plot_structure:
+            config_context += f"\n**情节结构：**\n"
+            if plot_structure.get('main_conflict'):
+                config_context += f"- 主要冲突：{plot_structure['main_conflict']}\n"
+            if plot_structure.get('core_hook'):
+                config_context += f"- 核心悬念：{plot_structure['core_hook']}\n"
+            if plot_structure.get('main_quest'):
+                config_context += f"- 主线任务：{plot_structure['main_quest']}\n"
+
         prompt = f"""
 你是一位资深的网络小说策划大师，擅长创作引人入胜的长篇史诗故事。你的任务是将一个简单的概念扩展成宏大的多卷本故事蓝图，确保每一卷都有强烈的戏剧冲突和读者粘性。
 
 **核心概念:**
 {concept}
+{config_context}
+
+**重要要求：**
+- 必须基于上述世界设定、角色设定和情节结构来构建故事蓝图
+- 蓝图中的地点必须使用配置中的主要地点
+- 角色发展必须与配置中的角色设定保持一致
+- 情节发展必须围绕配置中的主要冲突和核心悬念展开
 
 **创作要求:**
 

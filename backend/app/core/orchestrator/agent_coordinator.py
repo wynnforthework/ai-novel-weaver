@@ -334,10 +334,20 @@ class AgentCoordinator:
             )
             logger.info(f"✅ 配置创建成功: {config_response.get('novel_config', {}).get('basic_settings', {}).get('title', '未命名')}")
 
-            # 步骤2: 使用StoryBlueprintAgent生成故事蓝图
+            # 步骤2: 使用StoryBlueprintAgent生成故事蓝图（基于配置）
             logger.info("📝 步骤2: 使用StoryBlueprintAgent生成故事蓝图...")
-            blueprint = self.blueprint_agent.execute(concept, novel_id=self.novel_id, db=db)
-            logger.info(f"✅ 故事蓝图生成成功: {blueprint[:100]}...")
+
+            # 将novel_config传递给蓝图生成，确保数据连贯性
+            novel_config = config_response.get('novel_config', {})
+            logger.info(f"传递给蓝图的配置包含: world_building={bool(novel_config.get('world_building'))}, characters={bool(novel_config.get('characters'))}")
+
+            blueprint = self.blueprint_agent.execute(
+                concept,
+                novel_config=novel_config,
+                novel_id=self.novel_id,
+                db=db
+            )
+            logger.info(f"✅ 故事蓝图生成成功（基于配置）: {blueprint[:100]}...")
             
             # 步骤3: 将故事蓝图保存到记忆管理器
             logger.info("💾 步骤3: 保存故事蓝图到记忆管理器...")
