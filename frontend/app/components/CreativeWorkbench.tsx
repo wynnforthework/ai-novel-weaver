@@ -31,14 +31,8 @@ import PreviewReader from './workbench/PreviewReader';
 import ExportManager from './workbench/ExportManager';
 
 // 添加导入
-import SmartSuggestions from './workbench/SmartSuggestions';
 import KeyboardShortcuts, { ShortcutHelp } from './workbench/KeyboardShortcuts';
 import EnhancedContextMenu from './workbench/EnhancedContextMenu';
-
-// 导入拆书工作台
-import BookAnalysisWorkbench from './workbench/BookAnalysisWorkbench';
-
-
 
 // Types
 interface Novel {
@@ -220,6 +214,8 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
         // 这里可以将扩展的创意数据传递给小说设计组件
     };
 
+
+
     // AI助手对话
     const handleAiChat = async () => {
         if (!aiInput.trim()) return;
@@ -313,22 +309,22 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
         console.log('Search...');
     };
 
-    // 自动生成功能
+    // 自动生成功能（章节级别）
     const startAutoGeneration = async (config: AutoGenerationConfig) => {
-        console.log('开始自动生成，配置:', config);
-        
+        console.log('开始自动生成章节，配置:', config);
+
         let generatedCount = 0;
         const maxCount = config.mode === 'count' ? (config.targetCount || 5) : 999;
         let shouldContinue = true;
-        
+
         while (generatedCount < maxCount && shouldContinue) {
             try {
                 console.log(`正在生成第 ${generatedCount + 1} 章，目标: ${maxCount} 章`);
-                
+
                 // 获取最后一个arc的ID用于创建新章节
                 const lastVolume = novel.volumes[novel.volumes.length - 1];
                 const lastArc = lastVolume?.arcs[lastVolume.arcs.length - 1];
-                
+
                 if (!lastArc) {
                     console.error('没有找到可用的故事线');
                     alert('没有找到可用的故事线，请先创建小说结构');
@@ -382,16 +378,16 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
 
                 generatedCount++;
                 console.log(`已生成 ${generatedCount} 章，目标 ${maxCount} 章`);
-                
+
                 // 更新小说数据
                 onNovelUpdate();
-                
+
                 // 延迟后继续下一章
                 if (generatedCount < maxCount) {
                     console.log(`等待 ${config.delayBetweenChapters}ms 后继续...`);
                     await new Promise(resolve => setTimeout(resolve, config.delayBetweenChapters));
                 }
-                
+
             } catch (error) {
                 console.error('自动生成过程中出错:', error);
                 alert(`自动生成失败: ${error}`);
@@ -399,10 +395,10 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                 break;
             }
         }
-        
+
         setIsAutoGenerating(false);
         console.log(`自动生成完成，共生成 ${generatedCount} 章`);
-        
+
         if (generatedCount > 0) {
             alert(`自动生成完成！成功生成了 ${generatedCount} 章`);
         }
