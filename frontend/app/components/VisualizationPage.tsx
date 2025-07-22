@@ -15,6 +15,7 @@ interface Novel {
   title: string;
   high_level_concept: string;
   config: any;
+  volumes: any[];
 }
 
 interface VisualizationPageProps {
@@ -161,7 +162,7 @@ export default function VisualizationPage({
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <VisualizationView novelId={novel.id} />
+            <VisualizationView novel={novel} onNovelUpdate={() => {}} />
           </CardContent>
         </Card>
 

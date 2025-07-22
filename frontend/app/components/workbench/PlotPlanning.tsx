@@ -41,6 +41,36 @@ export default function PlotPlanning({ novel, onUpdate }: PlotPlanningProps) {
   const [showStorylineModal, setShowStorylineModal] = useState(false);
   const [showStructureModal, setShowStructureModal] = useState(false);
 
+  // 从多个数据源获取情节数据
+  const plotStructure = novel.config?.novel_config?.plot_structure || {};
+  const [agentData, setAgentData] = useState<any>({});
+
+  // 获取智能体数据
+  useEffect(() => {
+    const fetchAgentData = async () => {
+      try {
+        const { apiGet } = await import('../../../lib/api-config');
+        const data = await apiGet(`/api/v1/novels/${novel.id}/agent-data`);
+        setAgentData(data.agent_data || {});
+      } catch (error) {
+        console.error('Failed to fetch agent data:', error);
+      }
+    };
+
+    fetchAgentData();
+  }, [novel.id]);
+
+  // 获取故事蓝图数据
+  const storyBlueprint = agentData.story_blueprint?.story_blueprint?.default?.content?.blueprint || '';
+
+  // 获取故事梗概（优先级：theme > high_level_concept > global_outline）
+  const getStoryConcept = () => {
+    return novel.config?.novel_config?.basic_settings?.theme ||
+           novel.high_level_concept ||
+           novel.config?.global_outline ||
+           '暂无故事概念';
+  };
+
   // 选择卷
   const handleVolumeSelect = (volumeId: number) => {
     setSelectedVolumeId(volumeId);
@@ -135,17 +165,52 @@ export default function PlotPlanning({ novel, onUpdate }: PlotPlanningProps) {
       {activeLevel === 'novel' && (
         <div className="bg-white rounded-lg border border-gray-200 p-6">
           <h4 className="text-lg font-semibold text-gray-800 mb-4">整体故事大纲</h4>
-          
+
+          {/* 情节结构数据 */}
+          {plotStructure && Object.keys(plotStructure).length > 0 && (
+            <div className="mb-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+              <h5 className="text-md font-medium text-blue-800 mb-3">情节结构设定</h5>
+              <div className="space-y-3">
+                {plotStructure.main_conflict && (
+                  <div>
+                    <span className="text-sm font-medium text-blue-700">主要冲突：</span>
+                    <p className="text-sm text-blue-600 mt-1">{plotStructure.main_conflict}</p>
+                  </div>
+                )}
+                {plotStructure.resolution && (
+                  <div>
+                    <span className="text-sm font-medium text-blue-700">解决方案：</span>
+                    <p className="text-sm text-blue-600 mt-1">{plotStructure.resolution}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="mb-6">
             <label className="block text-sm font-medium text-gray-700 mb-2">
               故事梗概
             </label>
             <textarea
               className="w-full h-32 p-3 border border-gray-300 rounded-lg resize-none focus:ring-2 focus:ring-blue-500"
-              defaultValue={novel.high_level_concept || ''}
+              defaultValue={getStoryConcept()}
               placeholder="描述故事的整体梗概..."
             />
           </div>
+
+          {/* 故事蓝图显示 */}
+          {storyBlueprint && (
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                AI生成的故事蓝图
+              </label>
+              <div className="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                <pre className="text-sm whitespace-pre-wrap text-gray-700">
+                  {storyBlueprint}
+                </pre>
+              </div>
+            </div>
+          )}
 
           <div className="mb-6">
             <h5 className="text-md font-medium text-gray-700 mb-3">卷结构</h5>

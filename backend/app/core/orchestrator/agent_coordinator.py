@@ -326,12 +326,17 @@ class AgentCoordinator:
         try:
             # 步骤1: 使用ConfigArchitectAgent创建基础配置
             logger.info("⚙️ 步骤1: 使用ConfigArchitectAgent创建基础配置...")
-            config_response = self.config_architect.execute(f"创建一本基于以下概念的小说配置：{concept}", initial_config)
+            config_response = self.config_architect.execute(
+                f"创建一本基于以下概念的小说配置：{concept}",
+                initial_config,
+                novel_id=self.novel_id,
+                db=db
+            )
             logger.info(f"✅ 配置创建成功: {config_response.get('novel_config', {}).get('basic_settings', {}).get('title', '未命名')}")
-            
+
             # 步骤2: 使用StoryBlueprintAgent生成故事蓝图
             logger.info("📝 步骤2: 使用StoryBlueprintAgent生成故事蓝图...")
-            blueprint = self.blueprint_agent.execute(concept)
+            blueprint = self.blueprint_agent.execute(concept, novel_id=self.novel_id, db=db)
             logger.info(f"✅ 故事蓝图生成成功: {blueprint[:100]}...")
             
             # 步骤3: 将故事蓝图保存到记忆管理器
@@ -425,7 +430,7 @@ class AgentCoordinator:
         # 步骤2: 使用CharacterAgent提取角色信息
         # 获取现有角色列表
         existing_characters = list(self.memory_manager.characters.keys())
-        character_updates = self.character_agent.execute(chapter, existing_characters)
+        character_updates = self.character_agent.execute(chapter, existing_characters, novel_id=self.novel_id, db=db)
         
         # 步骤3: 更新记忆管理器
         self.memory_manager.update_world_state(world_state)

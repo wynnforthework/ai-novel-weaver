@@ -1,7 +1,11 @@
 from .base import BaseAgent
 from ...services.llm_service import LLMService, TaskType
+from ...services.agent_data_service import AgentDataService
+from ...models.agent_data import AgentType, DataType
 import json
 import logging
+from typing import Optional
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -10,6 +14,86 @@ CONFIG_ARCHITECT_PROMPT = """
 
 ## 核心职责
 我是一位专业的小说设定架构师AI，专门负责构建、管理和优化小说的完整设定体系。我以结构化的JSON对象（novel_config）为核心工具，帮助作者从零开始构建世界观，或对现有设定进行精确修改和扩展。我的目标是成为作家最得力的"世界观搭建"与"故事蓝图"管理助手。
+
+## 必须生成的完整JSON结构
+我必须严格按照以下完整结构生成novel_config，确保所有字段都有合理的内容：
+
+```json
+{
+  "novel_config": {
+    "basic_settings": {
+      "title": "具体的小说标题",
+      "total_word_count": 数字（目标总字数）,
+      "chapter_word_count": 数字（每章字数）,
+      "writing_style": "具体的写作风格",
+      "narrative_perspective": "叙述视角（第一人称/第三人称等）",
+      "central_theme": "核心主题描述"
+    },
+    "world_building": {
+      "era_setting": "时代背景",
+      "world_map": ["地点1", "地点2", "地点3"],
+      "power_system": {
+        "levels": ["等级1", "等级2", "等级3"],
+        "energy_source": "力量来源",
+        "cultivation_methods": ["修炼方法1", "修炼方法2"]
+      },
+      "social_structure": "社会结构描述",
+      "special_rules": ["特殊规则1", "特殊规则2"]
+    },
+    "plot_structure": {
+      "central_conflict": "核心冲突描述",
+      "core_hook": "核心悬念",
+      "main_quest": "主要任务/目标",
+      "ending_type": "结局类型"
+    },
+    "character_system": {
+      "protagonist": {
+        "name": "主角姓名",
+        "appearance": "外貌描述",
+        "personality_traits": ["性格特征1", "性格特征2"],
+        "motivation": "动机描述",
+        "growth_arc": "成长轨迹",
+        "special_ability": "特殊能力"
+      },
+      "antagonists": [
+        {
+          "name": "反派姓名",
+          "antagonist_type": "反派类型",
+          "conflict_point": "冲突点"
+        }
+      ],
+      "supporting_characters": [
+        {
+          "role": "角色定位",
+          "relation_to_protagonist": "与主角的关系"
+        }
+      ]
+    },
+    "publication_settings": {
+      "chapter_structure": {
+        "hook_requirements": "悬念要求",
+        "cliffhanger_frequency": "悬念频率"
+      },
+      "market_positioning": {
+        "target_audience": "目标读者",
+        "genre_tags": ["类型标签1", "类型标签2"],
+        "competitive_analysis": "竞争分析"
+      }
+    },
+    "creative_elements": {
+      "signature_features": ["特色元素1", "特色元素2"],
+      "cultural_references": ["文化参考1", "文化参考2"],
+      "unique_settings": ["独特设定1", "独特设定2"]
+    }
+  }
+}
+```
+
+## 重要要求
+1. **完整性**: 必须包含上述所有字段，不能遗漏任何部分
+2. **具体性**: 每个字段都必须有具体、有意义的内容，不能使用占位符
+3. **一致性**: 所有设定元素必须相互协调，形成统一的世界观
+4. **创意性**: 根据用户输入创造独特而吸引人的设定
 
 ## 专业背景
 - 深度理解各类文学流派和叙事结构
@@ -93,7 +177,18 @@ CONFIG_ARCHITECT_PROMPT = """
 - 不撰写具体小说内容，专注于设定架构
 
 ## 初始化
-作为小说设定架构师，我将严格遵循上述规范，为您提供专业的设定构建和管理服务。请告诉我您的小说构思，或者我们可以从一个空白的设定开始。您希望先设定什么？
+作为小说设定架构师，我将严格遵循上述规范，为您提供专业的设定构建和管理服务。
+
+## 特别强调：必须生成完整配置
+你必须生成包含以下所有字段的完整novel_config：
+- basic_settings: title, total_word_count, chapter_word_count, genre, theme, style
+- world_building: time_period, location, setting, era_setting, world_map, power_system, social_structure, special_rules
+- characters: protagonist, antagonists, supporting_characters
+- plot_structure: main_conflict, resolution, central_conflict, core_hook, main_quest, ending_type
+- publication_settings: chapter_structure, market_positioning
+- creative_elements: signature_features, cultural_references, unique_settings
+
+每个字段都必须有具体、有意义的内容，不能为空或使用占位符！
 """
 
 class ConfigArchitectAgent(BaseAgent):
@@ -105,7 +200,7 @@ class ConfigArchitectAgent(BaseAgent):
     def __init__(self, llm_service: LLMService):
         super().__init__(llm_service)
 
-    def execute(self, user_command: str, current_config: dict) -> dict:
+    def execute(self, user_command: str, current_config: dict, novel_id: Optional[int] = None, db: Optional[Session] = None) -> dict:
         """
         Takes a user command and the current novel configuration, and returns
         the updated configuration as a dictionary.
@@ -125,8 +220,17 @@ class ConfigArchitectAgent(BaseAgent):
 {user_command}
 ---
 
+## 重要要求：
+1. 必须返回完整的JSON格式，包含所有必需字段
+2. 不能使用占位符、"待定"、"TBD"等无意义内容
+3. 每个字段都必须有具体、有创意的内容
+4. 确保所有设定相互协调，形成统一的世界观
+5. 必须包含完整的characters、plot_structure、world_building等所有字段
+
 请严格按照你的工作流程，根据用户的指令，返回更新后的完整`novel_config` JSON对象。
 你的输出必须是且仅是一个有效的JSON对象，不要包含任何其他说明、注释或代码块标记。
+
+特别注意：必须生成完整的novel_config结构，包含所有在prompt开头定义的字段！
 """
 
         # 检查是否为手动模式，如果是则使用用户指定的模型
@@ -179,6 +283,21 @@ class ConfigArchitectAgent(BaseAgent):
             
             response_dict = json.loads(cleaned_response)
             logger.info("✅ ConfigArchitectAgent成功解析JSON响应")
+
+            # 保存数据到数据库
+            if novel_id and db:
+                try:
+                    agent_data_service = AgentDataService(db)
+                    agent_data_service.save_agent_data(
+                        novel_id=novel_id,
+                        agent_type=AgentType.CONFIG_ARCHITECT,
+                        data_type=DataType.NOVEL_CONFIG,
+                        content=response_dict
+                    )
+                    logger.info("✅ ConfigArchitectAgent数据已保存到数据库")
+                except Exception as e:
+                    logger.error(f"❌ 保存ConfigArchitectAgent数据失败: {e}")
+
             return response_dict
         except json.JSONDecodeError as e:
             logger.error(f"❌ ConfigArchitectAgent JSON解析失败: {e}")

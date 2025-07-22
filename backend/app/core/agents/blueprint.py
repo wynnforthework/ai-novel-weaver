@@ -1,6 +1,12 @@
 from .base import BaseAgent
 from ...services.llm_service import LLMService
+from ...services.agent_data_service import AgentDataService
+from ...models.agent_data import AgentType, DataType
 from typing import Optional
+from sqlalchemy.orm import Session
+import logging
+
+logger = logging.getLogger(__name__)
 
 class StoryBlueprintAgent(BaseAgent):
     """
@@ -9,7 +15,7 @@ class StoryBlueprintAgent(BaseAgent):
     def __init__(self, llm_service: LLMService):
         super().__init__(llm_service)
 
-    def execute(self, concept: str, pacing_metadata: Optional[dict] = None) -> str:
+    def execute(self, concept: str, pacing_metadata: Optional[dict] = None, novel_id: Optional[int] = None, db: Optional[Session] = None) -> str:
         """
         Generates the story blueprint.
 
@@ -89,4 +95,19 @@ class StoryBlueprintAgent(BaseAgent):
             return f"故事蓝图生成失败，请重试。错误信息：{blueprint}"
 
         print("Successfully generated story blueprint.")
+
+        # 保存数据到数据库
+        if novel_id and db:
+            try:
+                agent_data_service = AgentDataService(db)
+                agent_data_service.save_agent_data(
+                    novel_id=novel_id,
+                    agent_type=AgentType.STORY_BLUEPRINT,
+                    data_type=DataType.STORY_BLUEPRINT,
+                    content={"blueprint": blueprint, "concept": concept}
+                )
+                logger.info("✅ StoryBlueprintAgent数据已保存到数据库")
+            except Exception as e:
+                logger.error(f"❌ 保存StoryBlueprintAgent数据失败: {e}")
+
         return blueprint

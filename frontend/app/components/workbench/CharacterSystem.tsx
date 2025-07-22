@@ -15,6 +15,7 @@ interface Character {
 interface Novel {
   id: number;
   title: string;
+  config?: any;
 }
 
 interface CharacterSystemProps {
@@ -39,24 +40,102 @@ export default function CharacterSystem({ novel, onUpdate }: CharacterSystemProp
   const fetchCharacters = async () => {
     setIsLoading(true);
     try {
+      // 1. 首先尝试从智能体数据获取角色信息
+      try {
+        const agentData = await apiGet(`/api/v1/novels/${novel.id}/agent-data`);
+        const characterAgentData = agentData.agent_data?.character?.character_profile;
+
+        if (characterAgentData && Object.keys(characterAgentData).length > 0) {
+          console.log('Found characters in agent data:', characterAgentData);
+
+          const convertedCharacters: Character[] = [];
+          Object.entries(characterAgentData).forEach(([characterName, characterInfo]: [string, any], index) => {
+            const info = characterInfo.content || characterInfo;
+            convertedCharacters.push({
+              id: index + 1,
+              name: characterName,
+              role: info.role || 'supporting',
+              description: info.description || '',
+              traits: info.personality_traits || info.traits || [],
+              background: info.background || '',
+              relationships: []
+            });
+          });
+
+          setCharacters(convertedCharacters);
+          return;
+        }
+      } catch (error) {
+        console.log('No agent character data found, trying novel config...');
+      }
+
+      // 2. 尝试从novel.config.novel_config.characters获取数据
+      const novelConfigCharacters = novel.config?.novel_config?.characters;
+      if (novelConfigCharacters) {
+        console.log('Found characters in novel config:', novelConfigCharacters);
+
+        const convertedCharacters: Character[] = [];
+
+        // 处理主角
+        if (novelConfigCharacters.protagonist) {
+          convertedCharacters.push({
+            id: 1,
+            name: novelConfigCharacters.protagonist.name || '主角',
+            role: 'protagonist',
+            description: novelConfigCharacters.protagonist.description || '',
+            traits: novelConfigCharacters.protagonist.personality_traits || [],
+            background: novelConfigCharacters.protagonist.background || '',
+            relationships: []
+          });
+        }
+
+        // 处理反派角色
+        if (Array.isArray(novelConfigCharacters.antagonists)) {
+          novelConfigCharacters.antagonists.forEach((antagonist: any, index: number) => {
+            convertedCharacters.push({
+              id: index + 10,
+              name: antagonist.name || `反派${index + 1}`,
+              role: 'antagonist',
+              description: antagonist.description || '',
+              traits: antagonist.personality_traits || [],
+              background: antagonist.background || '',
+              relationships: []
+            });
+          });
+        }
+
+        // 处理配角
+        if (Array.isArray(novelConfigCharacters.supporting_characters)) {
+          novelConfigCharacters.supporting_characters.forEach((supporting: any, index: number) => {
+            convertedCharacters.push({
+              id: index + 100,
+              name: supporting.name || `配角${index + 1}`,
+              role: 'supporting',
+              description: supporting.description || '',
+              traits: supporting.personality_traits || [],
+              background: supporting.background || '',
+              relationships: []
+            });
+          });
+        }
+
+        setCharacters(convertedCharacters);
+        return;
+      }
+
+      // 3. 如果都没有，尝试从API获取
       const charactersData = await apiGet(`/api/v1/novels/${novel.id}/characters`);
 
-      // 确保返回的数据是数组
       if (Array.isArray(charactersData)) {
         setCharacters(charactersData);
       } else if (charactersData && Array.isArray(charactersData.characters)) {
         setCharacters(charactersData.characters);
-      } else if (charactersData && typeof charactersData === 'object') {
-        // 如果是NovelCharacters对象但没有characters字段，设为空数组
-        console.warn('Characters data structure unexpected:', charactersData);
-        setCharacters([]);
       } else {
-        console.warn('Characters data is not valid:', charactersData);
+        console.warn('No character data found, showing empty state');
         setCharacters([]);
       }
     } catch (error) {
       console.error('Failed to fetch characters:', error);
-      // 显示空状态而不是模拟数据
       setCharacters([]);
     } finally {
       setIsLoading(false);

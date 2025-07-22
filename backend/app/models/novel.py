@@ -33,6 +33,8 @@ class Novel(Base):
     # Relationships
     volumes = relationship("Volume", back_populates="novel", cascade="all, delete-orphan")
     novel_config = relationship("NovelConfig", back_populates="novel", uselist=False, cascade="all, delete-orphan")
+    agent_data = relationship("AgentData", back_populates="novel", cascade="all, delete-orphan")
+    agent_sessions = relationship("AgentSession", back_populates="novel", cascade="all, delete-orphan")
     # memory = relationship("NovelMemory", uselist=False, cascade="all, delete-orphan", overlaps="novel")  # 暂时注释避免循环依赖
     # tasks = relationship("Task", back_populates="novel", cascade="all, delete-orphan")  # 暂时注释避免循环依赖
 

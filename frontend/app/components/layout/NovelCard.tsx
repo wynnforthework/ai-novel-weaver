@@ -35,9 +35,30 @@ export default function NovelCard({
   onWorkbench,
   className
 }: NovelCardProps) {
-  // 计算进度（基于卷数或章节数）
-  const totalVolumes = novel.volumes?.length || 0;
-  const progress = totalVolumes > 0 ? Math.min((totalVolumes / 3) * 100, 100) : 0;
+  // 计算进度（基于章节完成度）
+  const calculateProgress = () => {
+    if (!novel.volumes || novel.volumes.length === 0) return 0;
+
+    let totalChapters = 0;
+    let completedChapters = 0;
+
+    novel.volumes.forEach((volume: any) => {
+      if (volume.arcs) {
+        volume.arcs.forEach((arc: any) => {
+          if (arc.chapters) {
+            totalChapters += arc.chapters.length;
+            completedChapters += arc.chapters.filter((chapter: any) =>
+              chapter.content && chapter.content.trim().length > 0
+            ).length;
+          }
+        });
+      }
+    });
+
+    return totalChapters > 0 ? (completedChapters / totalChapters) * 100 : 0;
+  };
+
+  const progress = calculateProgress();
 
   return (
     <Card className={cn(
@@ -86,7 +107,7 @@ export default function NovelCard({
 
         {/* 次要操作 */}
         <div className="flex justify-between items-center w-full text-xs text-muted-foreground">
-          <span>{totalVolumes} 卷</span>
+          <span>{novel.volumes?.length || 0} 卷</span>
           <div className="flex gap-1">
             {onEdit && (
               <Button

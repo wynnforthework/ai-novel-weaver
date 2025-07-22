@@ -1,7 +1,15 @@
 import re
+import json
+import logging
 from .base import BaseAgent
 from ...models.novel import Chapter
 from ...services.llm_service import LLMService
+from ...services.agent_data_service import AgentDataService
+from ...models.agent_data import AgentType, DataType
+from typing import Optional
+from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
 
 def _extract_json_from_markdown(text: str) -> str:
     """Finds and extracts a JSON object from a markdown code block."""
@@ -22,7 +30,7 @@ class CharacterAgent(BaseAgent):
     def __init__(self, llm_service: LLMService):
         self.llm_service = llm_service
 
-    def execute(self, chapter: Chapter, existing_characters: list) -> dict:
+    def execute(self, chapter: Chapter, existing_characters: list, novel_id: Optional[int] = None, db: Optional[Session] = None) -> dict:
         """
         Processes a chapter and extracts updates for character profiles.
 
@@ -118,4 +126,22 @@ class CharacterAgent(BaseAgent):
         
         extracted_data = safe_extract_json_with_fallback(response_text, fallback_data)
         print("Successfully extracted character data from chapter.")
-        return extracted_data 
+
+        # 保存数据到数据库
+        if novel_id and db and extracted_data:
+            try:
+                agent_data_service = AgentDataService(db)
+                # 为每个角色单独保存数据
+                for character_name, character_data in extracted_data.items():
+                    agent_data_service.save_agent_data(
+                        novel_id=novel_id,
+                        agent_type=AgentType.CHARACTER,
+                        data_type=DataType.CHARACTER_PROFILE,
+                        data_key=character_name,
+                        content=character_data
+                    )
+                logger.info(f"✅ CharacterAgent数据已保存到数据库，角色数量: {len(extracted_data)}")
+            except Exception as e:
+                logger.error(f"❌ 保存CharacterAgent数据失败: {e}")
+
+        return extracted_data
