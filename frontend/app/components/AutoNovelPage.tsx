@@ -83,15 +83,19 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
   // 监控生成进度
   useEffect(() => {
     let interval: NodeJS.Timeout;
+    let retryCount = 0; // 将retryCount移到外层作用域
+    let isMounted = true; // 添加组件挂载状态检查
+    const maxRetries = 3;
+
+    console.log('进度监控useEffect触发:', { isGenerating, taskId }); // 调试日志
 
     if (isGenerating && taskId) {
-      let retryCount = 0;
-      const maxRetries = 3;
+      const fetchProgress = async () => {
+        if (!isMounted) return; // 检查组件是否仍然挂载
 
-      interval = setInterval(async () => {
         try {
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 10000); // 10秒超时
+          const timeoutId = setTimeout(() => controller.abort(), 15000); // 增加到15秒超时
 
           const response = await fetch(`/api/v1/auto-novel/progress/${taskId}`, {
             signal: controller.signal,
@@ -103,10 +107,15 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
 
           clearTimeout(timeoutId);
 
+          if (!isMounted) return; // 再次检查组件状态
+
           if (response.ok) {
             const data = await response.json();
             setProgress(data);
+            setError(null); // 清除之前的错误
             retryCount = 0; // 重置重试计数
+
+            console.log('进度更新:', data); // 添加调试日志
 
             if (data.stage === 'completed') {
               setIsGenerating(false);
@@ -141,31 +150,59 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
           } else {
             console.warn('进度查询响应错误:', response.status, response.statusText);
             retryCount++;
-            if (retryCount >= maxRetries) {
+            if (retryCount >= maxRetries && isMounted) {
               setIsGenerating(false);
-              setError('无法获取生成进度，请检查网络连接');
+              setError(`无法获取生成进度: HTTP ${response.status}`);
             }
           }
         } catch (error) {
           console.error('Error fetching progress:', error);
+
+          // 如果是AbortError且组件已卸载，不需要处理
+          if (error instanceof Error && error.name === 'AbortError' && !isMounted) {
+            return;
+          }
+
           retryCount++;
 
           if (error instanceof Error && error.name === 'AbortError') {
-            console.warn('进度查询超时');
+            console.warn('进度查询超时，重试中...');
           }
 
-          if (retryCount >= maxRetries) {
+          if (retryCount >= maxRetries && isMounted) {
             setIsGenerating(false);
-            setError('网络连接异常，请检查后重试');
+            const errorMsg = error instanceof Error ? error.message : '网络连接异常';
+            setError(`网络连接异常: ${errorMsg}`);
           }
         }
-      }, 2000);
+      };
+
+      // 立即执行一次，然后设置定时器
+      fetchProgress();
+      interval = setInterval(fetchProgress, 3000); // 改为3秒间隔，减少服务器压力
     }
 
     return () => {
+      isMounted = false; // 标记组件已卸载
       if (interval) clearInterval(interval);
     };
   }, [isGenerating, taskId]);
+
+  // 重置生成状态
+  const resetGenerationState = () => {
+    setIsGenerating(false);
+    setProgress(null);
+    setTaskId(null);
+    setError(null);
+    setStartTime(null);
+    setNovelId(null);
+  };
+
+  // 停止生成
+  const stopGeneration = () => {
+    console.log('用户停止生成');
+    resetGenerationState();
+  };
 
   // 生成创意想法
   const generateIdeas = async (type: string) => {
@@ -250,10 +287,11 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
       return;
     }
 
+    console.log('开始生成小说...'); // 调试日志
+
+    // 重置所有状态
+    resetGenerationState();
     setIsGenerating(true);
-    setError(null);
-    setProgress(null);
-    setTaskId(null);
     setStartTime(new Date());
 
     try {
