@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>时间管理测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .test-section h3 {
+            margin-top: 0;
+            color: #333;
+        }
+        .button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        .button:hover {
+            background: #0056b3;
+        }
+        .button.reset {
+            background: #dc3545;
+        }
+        .button.reset:hover {
+            background: #c82333;
+        }
+        .status {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        .status.info {
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+        .status.success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .status.warning {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            color: #856404;
+        }
+        .time-display {
+            font-size: 18px;
+            font-weight: bold;
+            color: #007bff;
+        }
+        .log {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            padding: 10px;
+            border-radius: 5px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🕐 时间管理测试工具</h1>
+        <p>这个工具用于测试和验证时间管理功能的正确性，模拟AutoNovelPage中的时间计算逻辑。</p>
+
+        <div class="test-section">
+            <h3>📊 当前状态</h3>
+            <div id="currentStatus" class="status info">
+                状态: 未开始
+            </div>
+            <div id="timeDisplay" class="time-display">
+                已用时: 0秒
+            </div>
+        </div>
+
+        <div class="test-section">
+            <h3>🎮 控制面板</h3>
+            <button class="button" onclick="startTimer()">开始计时</button>
+            <button class="button reset" onclick="resetTimer()">重置计时器</button>
+            <button class="button" onclick="simulateRestart()">模拟重新开始</button>
+            <button class="button" onclick="testLargeTimestamp()">测试大时间戳</button>
+            <button class="button" onclick="testNegativeTime()">测试负时间</button>
+        </div>
+
+        <div class="test-section">
+            <h3>🧪 测试结果</h3>
+            <div id="testResults"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>📝 调试日志</h3>
+            <div id="debugLog" class="log"></div>
+        </div>
+    </div>
+
+    <script>
+        let startTime = null;
+        let isRunning = false;
+        let timerInterval = null;
+
+        // 安全的时间计算函数（与AutoNovelPage中的逻辑相同）
+        function calculateElapsedTime(start) {
+            if (!start) return 0;
+            const currentTime = Date.now();
+            const startTimeValue = start.getTime();
+            const elapsedSeconds = Math.floor((currentTime - startTimeValue) / 1000);
+            // 防止显示异常的时间（如负数或过大的数字）
+            return elapsedSeconds >= 0 && elapsedSeconds < 86400 ? elapsedSeconds : 0;
+        }
+
+        // 日志函数
+        function log(message) {
+            const logElement = document.getElementById('debugLog');
+            const timestamp = new Date().toLocaleTimeString();
+            logElement.innerHTML += `[${timestamp}] ${message}\n`;
+            logElement.scrollTop = logElement.scrollHeight;
+            console.log(message);
+        }
+
+        // 更新显示
+        function updateDisplay() {
+            const statusElement = document.getElementById('currentStatus');
+            const timeElement = document.getElementById('timeDisplay');
+            
+            if (isRunning && startTime) {
+                const elapsed = calculateElapsedTime(startTime);
+                statusElement.textContent = `状态: 运行中 (开始时间: ${startTime.toLocaleTimeString()})`;
+                statusElement.className = 'status success';
+                timeElement.textContent = `已用时: ${elapsed}秒`;
+            } else {
+                statusElement.textContent = '状态: 未开始';
+                statusElement.className = 'status info';
+                timeElement.textContent = '已用时: 0秒';
+            }
+        }
+
+        // 开始计时
+        function startTimer() {
+            log('🔄 重置状态并开始新的计时');
+            
+            // 模拟resetGenerationState()
+            isRunning = false;
+            startTime = null;
+            
+            // 设置新的开始时间
+            const newStartTime = new Date();
+            log(`⏰ 设置新的开始时间: ${newStartTime.getTime()}`);
+            
+            isRunning = true;
+            startTime = newStartTime;
+            
+            // 开始定时更新显示
+            if (timerInterval) {
+                clearInterval(timerInterval);
+            }
+            timerInterval = setInterval(updateDisplay, 1000);
+            
+            updateDisplay();
+            addTestResult('✅ 正常开始计时', 'success');
+        }
+
+        // 重置计时器
+        function resetTimer() {
+            log('🔄 重置计时器状态');
+            
+            isRunning = false;
+            startTime = null;
+            
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            
+            updateDisplay();
+            addTestResult('✅ 计时器已重置', 'info');
+        }
+
+        // 模拟重新开始（测试缓存问题）
+        function simulateRestart() {
+            log('🔄 模拟重新开始任务（测试缓存问题）');
+            
+            // 模拟有旧的startTime的情况
+            if (!startTime) {
+                // 设置一个很大的时间戳（模拟缓存问题）
+                startTime = new Date(Date.now() - 3600000); // 1小时前
+                log(`⚠️ 模拟缓存的旧时间: ${startTime.getTime()}`);
+            }
+            
+            // 现在重新开始
+            startTimer();
+        }
+
+        // 测试大时间戳
+        function testLargeTimestamp() {
+            log('🧪 测试大时间戳处理');
+            
+            // 设置一个很大的时间戳
+            const largeTimestamp = new Date(Date.now() + 86400000); // 明天
+            const elapsed = calculateElapsedTime(largeTimestamp);
+            
+            log(`大时间戳测试: ${largeTimestamp.getTime()}, 计算结果: ${elapsed}秒`);
+            
+            if (elapsed === 0) {
+                addTestResult('✅ 大时间戳处理正确（返回0）', 'success');
+            } else {
+                addTestResult('❌ 大时间戳处理错误', 'warning');
+            }
+        }
+
+        // 测试负时间
+        function testNegativeTime() {
+            log('🧪 测试负时间处理');
+            
+            // 设置一个未来的时间戳（会产生负的elapsed time）
+            const futureTime = new Date(Date.now() + 1000); // 1秒后
+            const elapsed = calculateElapsedTime(futureTime);
+            
+            log(`未来时间测试: ${futureTime.getTime()}, 计算结果: ${elapsed}秒`);
+            
+            if (elapsed === 0) {
+                addTestResult('✅ 负时间处理正确（返回0）', 'success');
+            } else {
+                addTestResult('❌ 负时间处理错误', 'warning');
+            }
+        }
+
+        // 添加测试结果
+        function addTestResult(message, type) {
+            const resultsElement = document.getElementById('testResults');
+            const resultDiv = document.createElement('div');
+            resultDiv.className = `status ${type}`;
+            resultDiv.textContent = message;
+            resultsElement.appendChild(resultDiv);
+        }
+
+        // 页面加载时初始化
+        window.onload = function() {
+            log('📱 时间管理测试工具已加载');
+            updateDisplay();
+            
+            // 运行自动测试
+            setTimeout(() => {
+                log('🔄 运行自动测试...');
+                testLargeTimestamp();
+                testNegativeTime();
+            }, 1000);
+        };
+
+        // 页面卸载时清理
+        window.onbeforeunload = function() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+            }
+        };
+    </script>
+</body>
+</html>

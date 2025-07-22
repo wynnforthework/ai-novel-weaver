@@ -66,6 +66,22 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
   const [taskId, setTaskId] = useState<string | null>(null);
   const [novelId, setNovelId] = useState<number | null>(null);
   const [startTime, setStartTime] = useState<Date | null>(null);
+
+  // 安全的时间计算函数
+  const calculateElapsedTime = (start: Date | null): number => {
+    if (!start) return 0;
+    const currentTime = Date.now();
+    const startTimeValue = start.getTime();
+    const elapsedSeconds = Math.floor((currentTime - startTimeValue) / 1000);
+    // 防止显示异常的时间（如负数或过大的数字）
+    return elapsedSeconds >= 0 && elapsedSeconds < 86400 ? elapsedSeconds : 0;
+  };
+
+  // 组件挂载时确保状态清洁
+  useEffect(() => {
+    console.log('🔄 AutoNovelPage组件挂载，重置状态');
+    resetGenerationState();
+  }, []); // 空依赖数组，只在组件挂载时执行一次
   const [error, setError] = useState<string | null>(null);
   const [novelConfig, setNovelConfig] = useState<NovelConfig>({
     title: '',
@@ -131,7 +147,14 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
 
             // 优先使用后端提供的准确时间，否则使用前端计算的时间
             const backendTime = progressData.total_elapsed_time || progressData.result?.total_time;
-            const frontendTime = startTime ? Math.round((Date.now() - startTime.getTime()) / 1000) : 0;
+            const frontendTime = calculateElapsedTime(startTime);
+
+            console.log('⏱️ WebSocket时间计算:', {
+              frontendTime,
+              backendTime,
+              startTime: startTime?.getTime()
+            }); // 调试日志
+
             const generationTime = backendTime ? Math.round(backendTime) : frontendTime;
 
             // 设置完成数据并显示弹窗
@@ -235,7 +258,14 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
 
               // 优先使用后端提供的准确时间，否则使用前端计算的时间
               const backendTime = data.total_elapsed_time || data.result?.total_time;
-              const frontendTime = startTime ? Math.round((Date.now() - startTime.getTime()) / 1000) : 0;
+              const frontendTime = calculateElapsedTime(startTime);
+
+              console.log('⏱️ HTTP轮询时间计算:', {
+                frontendTime,
+                backendTime,
+                startTime: startTime?.getTime()
+              }); // 调试日志
+
               const generationTime = backendTime ? Math.round(backendTime) : frontendTime;
 
               // 设置完成数据并显示弹窗
@@ -351,6 +381,7 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
 
   // 重置生成状态
   const resetGenerationState = () => {
+    console.log('🔄 重置生成状态，清除startTime'); // 调试日志
     setIsGenerating(false);
     setProgress(null);
     setTaskId(null);
@@ -477,8 +508,12 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
 
     // 重置所有状态
     resetGenerationState();
+
+    // 确保状态重置后再设置新的开始时间
+    const newStartTime = new Date();
+    console.log('⏰ 设置新的开始时间:', newStartTime.getTime()); // 调试日志
     setIsGenerating(true);
-    setStartTime(new Date());
+    setStartTime(newStartTime);
 
     try {
       // 构建创意描述
@@ -873,7 +908,7 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
                     {startTime && (
                       <div className="text-center text-sm text-blue-600">
                         <Clock className="w-4 h-4 inline mr-1" />
-                        已用时: {Math.floor((new Date().getTime() - startTime.getTime()) / 1000)}秒
+                        已用时: {calculateElapsedTime(startTime)}秒
                       </div>
                     )}
 
