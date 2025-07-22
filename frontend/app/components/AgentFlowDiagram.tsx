@@ -5,11 +5,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { 
-  Bot, 
-  CheckCircle, 
-  XCircle, 
-  Clock, 
+import { AgentExecution, AgentFlowDiagramProps } from '../types/agent';
+import {
+  Bot,
+  CheckCircle,
+  XCircle,
+  Clock,
   RefreshCw,
   Activity,
   Zap,
@@ -18,27 +19,6 @@ import {
   Settings,
   Eye
 } from 'lucide-react';
-
-interface AgentExecution {
-  id: string;
-  agent_name: string;
-  stage: string;
-  status: 'running' | 'completed' | 'failed' | 'waiting';
-  started_at: string;
-  completed_at?: string;
-  chapter_id?: number;
-  inputs?: any;
-  outputs?: any;
-  error_message?: string;
-}
-
-interface AgentFlowDiagramProps {
-  taskId?: string;
-  novelId?: number;
-  executions: AgentExecution[];
-  onRefresh?: () => void;
-  isLoading?: boolean;
-}
 
 const AGENT_ICONS: Record<string, any> = {
   'ConfigArchitectAgent': Settings,
@@ -65,7 +45,7 @@ const STAGE_COLORS: Record<string, string> = {
 };
 
 // 定义智能体流程图的节点连接关系
-const AGENT_FLOW = {
+const AGENT_FLOW: Record<string, string[]> = {
   'ConfigArchitectAgent': ['StoryBlueprintAgent'],
   'StoryBlueprintAgent': ['ArcOutlineAgent'],
   'ArcOutlineAgent': ['SummaryAgent'],
@@ -159,8 +139,9 @@ export default function AgentFlowDiagram({
   // 自动居中到正在运行的节点
   const centerOnRunningNode = useCallback(() => {
     const runningExecution = executions.find(e => e.status === 'running');
-    if (runningExecution && nodePositions[runningExecution.agent_name]) {
-      const nodePos = nodePositions[runningExecution.agent_name];
+    const agentName = runningExecution?.agent_name || runningExecution?.agent;
+    if (runningExecution && agentName && nodePositions[agentName]) {
+      const nodePos = nodePositions[agentName];
       const newViewBox = {
         x: nodePos.x - viewBox.width / 2,
         y: nodePos.y - viewBox.height / 2,
@@ -245,9 +226,9 @@ export default function AgentFlowDiagram({
   }, []);
 
   const getNodeStatus = (agentName: string) => {
-    const agentExecutions = executions.filter(e => e.agent_name === agentName);
+    const agentExecutions = executions.filter(e => (e.agent_name || e.agent) === agentName);
     if (agentExecutions.length === 0) return 'waiting';
-    
+
     const latest = agentExecutions[agentExecutions.length - 1];
     return latest.status;
   };
@@ -530,11 +511,11 @@ export default function AgentFlowDiagram({
                     </Badge>
                   </div>
                   
-                  {executions.filter(e => e.agent_name === selectedNode).length > 0 && (
+                  {executions.filter(e => (e.agent_name || e.agent) === selectedNode).length > 0 && (
                     <div>
                       <span className="text-sm font-medium">执行次数:</span>
                       <span className="ml-2 text-sm">
-                        {executions.filter(e => e.agent_name === selectedNode).length}
+                        {executions.filter(e => (e.agent_name || e.agent) === selectedNode).length}
                       </span>
                     </div>
                   )}

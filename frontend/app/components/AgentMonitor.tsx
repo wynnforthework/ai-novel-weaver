@@ -9,12 +9,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import AgentFlowDiagram from './AgentFlowDiagram';
-import { 
-  Bot, 
-  Clock, 
-  CheckCircle, 
-  XCircle, 
-  AlertCircle, 
+import { AgentExecution, AgentMonitorProps } from '../types/agent';
+import {
+  Bot,
+  Clock,
+  CheckCircle,
+  XCircle,
+  AlertCircle,
   RefreshCw,
   Eye,
   EyeOff,
@@ -24,28 +25,6 @@ import {
   FileText,
   Settings
 } from 'lucide-react';
-
-interface AgentExecution {
-  id: string;
-  stage: string;
-  agent: string;
-  status: 'running' | 'completed' | 'failed' | 'waiting';
-  started_at: string;
-  completed_at?: string;
-  duration?: number;
-  inputs?: any;
-  outputs?: any;
-  error_message?: string;
-  execution_count?: number;
-  is_loop?: boolean;
-}
-
-interface AgentMonitorProps {
-  taskId?: string;
-  novelId?: number;
-  isVisible?: boolean;
-  onToggleVisibility?: () => void;
-}
 
 const AGENT_ICONS: Record<string, any> = {
   'ConfigArchitectAgent': Settings,
@@ -104,12 +83,16 @@ export default function AgentMonitor({ taskId, novelId, isVisible = true, onTogg
       const executionList: AgentExecution[] = [];
       if (data.executions) {
         // 来自 pipeline-executions API
-        executionList.push(...data.executions);
+        executionList.push(...data.executions.map((exec: any) => ({
+          ...exec,
+          agent: exec.agent_name || exec.agent // 统一字段名
+        })));
       } else if (data.execution_data) {
         // 来自 execution-data API
         Object.entries(data.execution_data).forEach(([key, value]: [string, any]) => {
           executionList.push({
             id: key,
+            agent: value.agent_name || value.agent, // 统一字段名
             ...value
           });
         });
@@ -275,7 +258,7 @@ export default function AgentMonitor({ taskId, novelId, isVisible = true, onTogg
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-3">
                             {getStatusIcon(execution.status)}
-                            {getAgentIcon(execution.agent)}
+                            {getAgentIcon(execution.agent || '')}
                             <div>
                               <div className="font-medium">{execution.agent}</div>
                               <div className="text-sm text-muted-foreground">
@@ -347,7 +330,7 @@ export default function AgentMonitor({ taskId, novelId, isVisible = true, onTogg
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
-                    {getAgentIcon(selectedExecution.agent)}
+                    {getAgentIcon(selectedExecution.agent || '')}
                     {selectedExecution.agent}
                   </CardTitle>
                   <CardDescription>

@@ -25,7 +25,7 @@ export default function AgentMonitorPage({
   const urlTaskId = searchParams.get('taskId');
   const urlNovelId = searchParams.get('novelId');
   
-  const finalTaskId = taskId || urlTaskId;
+  const finalTaskId = taskId || urlTaskId || undefined;
   const finalNovelId = novelId || (urlNovelId ? parseInt(urlNovelId) : undefined);
 
   const [progress, setProgress] = useState<any>(null);
@@ -40,6 +40,14 @@ export default function AgentMonitorPage({
           if (response.ok) {
             const data = await response.json();
             setProgress(data);
+
+            // 设置开始时间（如果还没有设置的话）
+            if (!startTime && data.start_time) {
+              setStartTime(new Date(data.start_time));
+            } else if (!startTime) {
+              // 如果进度数据中没有开始时间，使用当前时间作为开始时间
+              setStartTime(new Date());
+            }
           }
         } catch (error) {
           console.error('Failed to fetch progress:', error);
@@ -129,7 +137,7 @@ export default function AgentMonitorPage({
                   current_chapter_title: `第${progress.current_chapter || 1}章`,
                   current_stage: progress.stage
                 } : null}
-                startTime={startTime}
+                startTime={startTime || undefined}
                 isGenerating={!progress?.completed}
                 onComplete={() => {
                   console.log('Generation completed');
@@ -152,7 +160,7 @@ export default function AgentMonitorPage({
           </CardHeader>
           <CardContent>
             <AgentMonitor
-              taskId={finalTaskId}
+              taskId={finalTaskId || undefined}
               novelId={finalNovelId}
               isVisible={true}
             />
