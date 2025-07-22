@@ -3,7 +3,7 @@
 import React from 'react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { BookOpen, Edit, Trash2 } from 'lucide-react';
@@ -39,20 +39,6 @@ export default function NovelCard({
   const totalVolumes = novel.volumes?.length || 0;
   const progress = totalVolumes > 0 ? Math.min((totalVolumes / 3) * 100, 100) : 0;
 
-  // 获取语言标签颜色
-  const getLanguageBadgeVariant = (language: string) => {
-    switch (language.toLowerCase()) {
-      case 'chinese':
-      case '中文':
-        return 'default';
-      case 'english':
-      case '英文':
-        return 'secondary';
-      default:
-        return 'outline';
-    }
-  };
-
   return (
     <Card className={cn(
       "group hover:shadow-lg transition-all duration-200 hover:-translate-y-1",
@@ -65,21 +51,13 @@ export default function NovelCard({
             <CardTitle className="text-lg font-semibold line-clamp-2 group-hover:text-primary transition-colors">
               {novel.title}
             </CardTitle>
-            <div className="flex items-center gap-2 mt-2">
-              <Badge variant={getLanguageBadgeVariant(novel.config.language)}>
-                {novel.config.language === 'chinese' ? '中文' : novel.config.language}
-              </Badge>
-              <Badge variant="outline" className="text-xs">
-                {novel.config.word_count_min.toLocaleString()}-{novel.config.word_count_max.toLocaleString()}字
-              </Badge>
-            </div>
           </div>
           <BookOpen className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors" />
         </div>
       </CardHeader>
 
       <CardContent className="pb-4">
-        <CardDescription className="line-clamp-3 text-sm leading-relaxed">
+        <CardDescription className="line-clamp-3 text-sm leading-relaxed h-16 overflow-hidden">
           {novel.high_level_concept}
         </CardDescription>
         
