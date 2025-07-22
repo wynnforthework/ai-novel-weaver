@@ -37,7 +37,7 @@ interface LLMSettings {
   taskSpecific: boolean;
   defaultModel: string;
   defaultUrl: string;
-  selectedProvider: 'openrouter' | 'moonlight' | 'custom' | 'none'; // 新增：当前选中的提供商
+  selectedProvider: 'openrouter' | 'moonlight' | 'moonshot' | 'custom' | 'none'; // 新增：当前选中的提供商
   taskModels: {
     [taskType: string]: {
       model: string;
@@ -49,11 +49,19 @@ interface LLMSettings {
       url: string;
       model: string;
       enabled: boolean;
+      apiKey?: string;
     };
     moonlight: {
       url: string;
       model: string;
       enabled: boolean;
+      apiKey?: string;
+    };
+    moonshot: {
+      url: string;
+      model: string;
+      enabled: boolean;
+      apiKey?: string;
     };
   };
   customProviders: CustomProvider[];
@@ -84,12 +92,20 @@ const DEFAULT_SETTINGS: LLMSettings = {
     openrouter: {
       url: 'https://openrouter.ai/api/v1',
       model: 'anthropic/claude-3-sonnet',
-      enabled: true
+      enabled: true,
+      apiKey: ''
     },
     moonlight: {
       url: 'https://api.moonlight.ai/v1',
       model: 'moonlight/creative-writer',
-      enabled: false
+      enabled: false,
+      apiKey: ''
+    },
+    moonshot: {
+      url: 'https://api.moonshot.cn/v1',
+      model: 'moonshot-v1-auto',
+      enabled: false,
+      apiKey: ''
     }
   },
   customProviders: []
@@ -108,16 +124,41 @@ export default function SettingsPage() {
 
   // 加载设置
   useEffect(() => {
-    const loadSettings = () => {
+    const loadSettings = async () => {
+      try {
+        // 优先从后端加载设置
+        console.log('🔄 Loading settings from backend...');
+        const response = await fetch('http://localhost:8000/api/v1/settings/llm-settings');
+
+        if (response.ok) {
+          const backendSettings = await response.json();
+          console.log('✅ Loaded settings from backend:', backendSettings);
+          setSettings({ ...DEFAULT_SETTINGS, ...backendSettings });
+
+          // 同步到localStorage作为备份
+          localStorage.setItem('llm_settings', JSON.stringify(backendSettings));
+          return;
+        } else {
+          console.warn('⚠️ Failed to load from backend, trying localStorage...');
+        }
+      } catch (error) {
+        console.warn('⚠️ Backend not available, trying localStorage:', error);
+      }
+
+      // 如果后端加载失败，从localStorage加载
       try {
         const saved = localStorage.getItem('llm_settings');
         if (saved) {
+          console.log('📱 Loaded settings from localStorage');
           setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(saved) });
+        } else {
+          console.log('🔧 Using default settings');
         }
       } catch (error) {
-        console.error('Failed to load settings:', error);
+        console.error('❌ Failed to load settings:', error);
       }
     };
+
     loadSettings();
   }, []);
 

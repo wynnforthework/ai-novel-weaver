@@ -15,6 +15,7 @@ interface ContentEditorProps {
   onChapterSelect?: (chapterId: number) => void;
   onChapterCreate?: (arcId: number) => void;
   onClose: () => void;
+  isCreatingChapter?: boolean;
 }
 
 export default function ContentEditor({
@@ -23,7 +24,8 @@ export default function ContentEditor({
   onChapterUpdate,
   onChapterSelect,
   onChapterCreate,
-  onClose
+  onClose,
+  isCreatingChapter = false
 }: ContentEditorProps) {
   const [editMode, setEditMode] = useState<'split' | 'outline' | 'content' | 'immersive'>('split');
   const [content, setContent] = useState(chapter?.content || '');
@@ -90,9 +92,21 @@ export default function ContentEditor({
               <p className="text-gray-500 mb-4">开始编写新的章节内容</p>
               <button
                 onClick={() => onChapterCreate?.(1)} // 默认使用第一个弧线ID
-                className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                disabled={isCreatingChapter}
+                className={`px-6 py-2 rounded-lg transition-colors ${
+                  isCreatingChapter
+                    ? 'bg-gray-400 text-gray-200 cursor-not-allowed'
+                    : 'bg-blue-600 text-white hover:bg-blue-700'
+                }`}
               >
-                创建章节
+                {isCreatingChapter ? (
+                  <div className="flex items-center gap-2">
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                    创建中...
+                  </div>
+                ) : (
+                  '创建章节'
+                )}
               </button>
             </div>
           </div>

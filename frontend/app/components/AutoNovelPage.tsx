@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -80,8 +80,107 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
   const [selectedIdeas, setSelectedIdeas] = useState<string[]>([]);
   const [ideaPrompt, setIdeaPrompt] = useState('');
 
-  // 监控生成进度
+  // 完成弹窗状态
+  const [showCompletionModal, setShowCompletionModal] = useState(false);
+  const [completionData, setCompletionData] = useState<{
+    novelTitle: string;
+    totalChapters: number;
+    generationTime: number;
+    novelId: number;
+  } | null>(null);
+
+  // WebSocket连接状态
+  const [wsConnection, setWsConnection] = useState<WebSocket | null>(null);
+
+  // 建立WebSocket连接
+  const connectWebSocket = useCallback((taskId: string) => {
+    console.log(`🔌 建立WebSocket连接，任务ID: ${taskId}`);
+
+    // 关闭现有连接
+    if (wsConnection) {
+      wsConnection.close();
+    }
+
+    // 创建新的WebSocket连接
+    const wsUrl = `ws://localhost:8000/api/v1/ws/progress/${taskId}`;
+    const ws = new WebSocket(wsUrl);
+
+    ws.onopen = () => {
+      console.log('✅ WebSocket连接已建立');
+      setWsConnection(ws);
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const message = JSON.parse(event.data);
+        console.log('📨 收到WebSocket消息:', message);
+
+        if (message.type === 'progress' && message.data) {
+          const progressData = message.data;
+          setProgress(progressData);
+
+          // 处理不同的生成阶段
+          if (progressData.stage === 'completed') {
+            setIsGenerating(false);
+            setNovelId(progressData.novel_id);
+
+            // 计算生成时间
+            const generationTime = startTime ? Math.round((Date.now() - startTime.getTime()) / 1000) : 0;
+
+            // 设置完成数据并显示弹窗
+            setCompletionData({
+              novelTitle: progressData.novel_title || progressData.result?.novel_title || novelConfig.title || '未命名小说',
+              totalChapters: progressData.total_chapters || progressData.result?.total_chapters || novelConfig.target_chapters,
+              generationTime: generationTime,
+              novelId: progressData.novel_id
+            });
+            setShowCompletionModal(true);
+
+            // 关闭WebSocket连接
+            ws.close();
+          } else if (progressData.stage === 'failed' || progressData.stage === 'error') {
+            setIsGenerating(false);
+            const errorMsg = progressData.result?.error || progressData.message || '生成失败，请重试';
+            setError(errorMsg);
+
+            // 关闭WebSocket连接
+            ws.close();
+          } else if (progressData.stage === 'stopped') {
+            setIsGenerating(false);
+            setError('生成已停止');
+            console.log('任务已被停止');
+
+            // 关闭WebSocket连接
+            ws.close();
+          }
+        } else if (message.type === 'connection') {
+          console.log('🔗 WebSocket连接确认:', message.message);
+        } else if (message.type === 'heartbeat') {
+          console.log('💓 收到心跳包');
+        }
+      } catch (error) {
+        console.error('❌ 解析WebSocket消息失败:', error);
+      }
+    };
+
+    ws.onerror = (error) => {
+      console.error('❌ WebSocket连接错误:', error);
+    };
+
+    ws.onclose = (event) => {
+      console.log('🔌 WebSocket连接已关闭:', event.code, event.reason);
+      setWsConnection(null);
+    };
+
+    return ws;
+  }, [wsConnection, startTime, novelConfig]);
+
+  // 监控生成进度（保留作为WebSocket的备用方案，暂时禁用）
   useEffect(() => {
+    // 现在使用WebSocket，暂时禁用HTTP轮询
+    return;
+
+    /* HTTP轮询备用代码（已禁用）
     let interval: NodeJS.Timeout;
     let retryCount = 0; // 将retryCount移到外层作用域
     let isMounted = true; // 添加组件挂载状态检查
@@ -95,13 +194,14 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
 
         try {
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 15000); // 增加到15秒超时
+          const timeoutId = setTimeout(() => controller.abort(), 30000); // 减少到30秒，避免代理超时
 
           const response = await fetch(`/api/v1/auto-novel/progress/${taskId}`, {
             signal: controller.signal,
             headers: {
               'Cache-Control': 'no-cache',
-              'Pragma': 'no-cache'
+              'Pragma': 'no-cache',
+              'Connection': 'keep-alive'
             }
           });
 
@@ -121,15 +221,26 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
               setIsGenerating(false);
               setNovelId(data.novel_id);
 
-              // 生成完成后跳转到工作台
-              setTimeout(() => {
-                window.location.href = `/?view=workbench&novelId=${data.novel_id}`;
-              }, 2000);
+              // 计算生成时间
+              const generationTime = startTime ? Math.round((Date.now() - startTime.getTime()) / 1000) : 0;
+
+              // 设置完成数据并显示弹窗
+              setCompletionData({
+                novelTitle: data.novel_title || novelConfig.title || '未命名小说',
+                totalChapters: data.total_chapters || novelConfig.target_chapters,
+                generationTime: generationTime,
+                novelId: data.novel_id
+              });
+              setShowCompletionModal(true);
             } else if (data.stage === 'failed' || data.stage === 'error') {
               setIsGenerating(false);
               // 显示更具体的错误信息
               const errorMsg = data.result?.error || data.message || '生成失败，请重试';
               setError(errorMsg);
+            } else if (data.stage === 'stopped') {
+              setIsGenerating(false);
+              setError('生成已停止');
+              console.log('任务已被停止');
 
               // 记录详细错误信息到控制台
               console.error('小说生成失败:', {
@@ -163,30 +274,66 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
             return;
           }
 
-          retryCount++;
-
-          if (error instanceof Error && error.name === 'AbortError') {
-            console.warn('进度查询超时，重试中...');
+          // 如果是AbortError或连接错误，这在LLM生成过程中是正常的，不计入重试次数
+          if (error instanceof Error && (
+            error.name === 'AbortError' ||
+            error.message.includes('socket hang up') ||
+            error.message.includes('ECONNRESET') ||
+            error.message.includes('Failed to fetch')
+          )) {
+            console.warn('进度查询连接中断，这在LLM生成过程中是正常的，将重试...');
+            setTimeout(() => {
+              if (isMounted) fetchProgress();
+            }, 5000); // 增加到5秒后重试，给后端更多时间
+            return;
           }
 
-          if (retryCount >= maxRetries && isMounted) {
-            setIsGenerating(false);
-            const errorMsg = error instanceof Error ? error.message : '网络连接异常';
-            setError(`网络连接异常: ${errorMsg}`);
+          // 只有非AbortError才增加重试计数
+          retryCount++;
+
+          if (retryCount >= maxRetries) {
+            if (isMounted) {
+              setIsGenerating(false);
+              let errorMsg = '网络连接异常';
+              if (error instanceof Error) {
+                if (error.message.includes('Failed to fetch')) {
+                  errorMsg = '网络连接失败，请检查网络状态';
+                } else {
+                  errorMsg = error.message;
+                }
+              }
+              setError(`${errorMsg}，已重试${maxRetries}次`);
+            }
+          } else {
+            // 重试前等待一段时间
+            console.log(`进度获取失败，将重试 (${retryCount}/${maxRetries}):`, error);
+            setTimeout(() => {
+              if (isMounted) fetchProgress();
+            }, 3000); // 增加重试间隔到3秒
           }
         }
       };
 
       // 立即执行一次，然后设置定时器
       fetchProgress();
-      interval = setInterval(fetchProgress, 3000); // 改为3秒间隔，减少服务器压力
+      interval = setInterval(fetchProgress, 12000); // 改为12秒间隔，减少连接压力
     }
 
     return () => {
       isMounted = false; // 标记组件已卸载
       if (interval) clearInterval(interval);
     };
+    */ // 结束HTTP轮询备用代码注释
   }, [isGenerating, taskId]);
+
+  // 组件卸载时清理WebSocket连接
+  useEffect(() => {
+    return () => {
+      if (wsConnection) {
+        wsConnection.close();
+      }
+    };
+  }, [wsConnection]);
 
   // 重置生成状态
   const resetGenerationState = () => {
@@ -196,11 +343,36 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
     setError(null);
     setStartTime(null);
     setNovelId(null);
+
+    // 关闭WebSocket连接
+    if (wsConnection) {
+      wsConnection.close();
+      setWsConnection(null);
+    }
   };
 
   // 停止生成
-  const stopGeneration = () => {
+  const stopGeneration = async () => {
     console.log('用户停止生成');
+
+    if (taskId) {
+      try {
+        // 调用后端API停止任务
+        const response = await fetch(`/api/v1/auto-novel/stop/${taskId}`, {
+          method: 'POST'
+        });
+
+        if (response.ok) {
+          console.log('任务停止成功');
+        } else {
+          console.warn('停止任务失败，但将重置前端状态');
+        }
+      } catch (error) {
+        console.error('停止任务请求失败:', error);
+      }
+    }
+
+    // 重置前端状态
     resetGenerationState();
   };
 
@@ -312,6 +484,13 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
 - 目标章数: ${novelConfig.target_chapters}章
 - 语言: ${novelConfig.language}`;
 
+      // 创建AbortController用于超时控制
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => {
+        controller.abort();
+        console.log('请求超时，已取消');
+      }, 30000); // 30秒超时，因为这是启动任务的请求
+
       const response = await fetch('/api/v1/auto-novel/generate', {
         method: 'POST',
         headers: {
@@ -323,12 +502,18 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
           auto_create_content: true,
           title: novelConfig.title
         }),
+        signal: controller.signal
       });
+
+      clearTimeout(timeoutId);
 
       if (response.ok) {
         const data = await response.json();
         setTaskId(data.task_id);
         console.log('Auto novel generation started:', data);
+
+        // 建立WebSocket连接监听进度
+        connectWebSocket(data.task_id);
       } else {
         const errorText = await response.text();
         console.error('API Error:', response.status, errorText);
@@ -346,7 +531,25 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
       }
     } catch (error) {
       console.error('Error starting novel generation:', error);
-      setError(`启动小说生成失败: ${error instanceof Error ? error.message : String(error)}`);
+
+      // 处理不同类型的错误
+      let errorMessage = '启动小说生成失败';
+
+      if (error instanceof Error) {
+        if (error.name === 'AbortError') {
+          errorMessage = '请求超时，请检查网络连接后重试';
+        } else if (error.message.includes('Failed to fetch')) {
+          errorMessage = '网络连接失败，请检查网络状态';
+        } else if (error.message.includes('NetworkError')) {
+          errorMessage = '网络错误，请稍后重试';
+        } else {
+          errorMessage = `启动失败: ${error.message}`;
+        }
+      } else {
+        errorMessage = `启动失败: ${String(error)}`;
+      }
+
+      setError(errorMessage);
       setIsGenerating(false);
     }
   };
@@ -582,7 +785,7 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
             )}
 
             {/* 创建按钮 */}
-            <div className="flex justify-center">
+            <div className="flex justify-center gap-3">
               <Button
                 onClick={handleCreateNovel}
                 disabled={!novelConfig.title || !novelConfig.concept || isGenerating}
@@ -601,6 +804,20 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
                   </>
                 )}
               </Button>
+
+              {isGenerating && (
+                <Button
+                  onClick={stopGeneration}
+                  size="lg"
+                  variant="outline"
+                  className="gap-2 border-red-300 text-red-600 hover:bg-red-50"
+                >
+                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                    <rect x="6" y="6" width="8" height="8" rx="1"/>
+                  </svg>
+                  停止生成
+                </Button>
+              )}
             </div>
 
             {/* 生成进度 */}
@@ -617,6 +834,10 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
                         {progress.stage === 'generating_content' && `正在生成内容... (${progress.current_chapter}/${progress.total_chapters})`}
                         {progress.stage === 'completed' && '生成完成！即将跳转...'}
                         {progress.stage === 'failed' && (progress.result?.error || progress.message || '生成失败')}
+                        {!progress.stage && '正在初始化生成任务...'}
+                      </p>
+                      <p className="text-sm text-blue-500 mt-2">
+                        💡 小说生成是一个复杂的过程，通常需要2-5分钟，请耐心等待...
                       </p>
                     </div>
 
@@ -782,6 +1003,89 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* 完成弹窗 */}
+      {showCompletionModal && completionData && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-8 max-w-md w-full mx-4 shadow-2xl">
+            <div className="text-center">
+              <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
+
+              <h3 className="text-2xl font-bold text-gray-900 mb-2">🎉 小说生成完成！</h3>
+
+              <div className="space-y-3 mb-6 text-left">
+                <div className="flex justify-between">
+                  <span className="text-gray-600">小说名称：</span>
+                  <span className="font-medium">{completionData.novelTitle}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">生成章数：</span>
+                  <span className="font-medium">{completionData.totalChapters} 章</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">耗时：</span>
+                  <span className="font-medium">
+                    {Math.floor(completionData.generationTime / 60)}分{completionData.generationTime % 60}秒
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <Button
+                  onClick={() => {
+                    window.location.href = `/?view=workbench&novelId=${completionData.novelId}`;
+                  }}
+                  className="w-full bg-blue-600 hover:bg-blue-700"
+                >
+                  进入工作台
+                </Button>
+
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => setShowCompletionModal(false)}
+                    variant="outline"
+                    className="flex-1"
+                  >
+                    留在当前页面
+                  </Button>
+
+                  <Button
+                    onClick={async () => {
+                      try {
+                        const response = await fetch(`/api/v1/novels/${completionData.novelId}/export/txt`);
+                        if (response.ok) {
+                          const blob = await response.blob();
+                          const url = window.URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = `${completionData.novelTitle}.txt`;
+                          document.body.appendChild(a);
+                          a.click();
+                          window.URL.revokeObjectURL(url);
+                          document.body.removeChild(a);
+                        } else {
+                          alert('导出失败，请稍后重试');
+                        }
+                      } catch (error) {
+                        console.error('Export error:', error);
+                        alert('导出失败，请稍后重试');
+                      }
+                    }}
+                    variant="outline"
+                    className="flex-1"
+                  >
+                    导出TXT
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </AppLayout>
   );
 }

@@ -7,6 +7,8 @@ from typing import Dict, Any, Optional
 from pydantic import BaseModel
 import asyncio
 import logging
+import time
+from .websocket import broadcast_progress
 
 from ...db.session import SessionLocal
 from ...services.llm_service import LLMService
@@ -87,6 +89,18 @@ generation_progress = {}
 # 存储时间统计信息
 time_stats = {}
 
+async def update_progress_with_websocket(task_id: str, progress_data: dict):
+    """更新进度并通过WebSocket广播"""
+    generation_progress[task_id] = progress_data
+
+    # 通过WebSocket广播进度更新
+    try:
+        await broadcast_progress(task_id, progress_data)
+        logger.debug(f"WebSocket广播成功，任务ID: {task_id}")
+    except Exception as e:
+        logger.warning(f"WebSocket广播失败: {e}")
+        # 不影响主要功能，继续执行
+
 # 清理过期进度数据的函数
 def cleanup_expired_progress():
     """清理超过1小时的过期进度数据"""
@@ -149,13 +163,17 @@ async def generate_auto_novel(
         
         # 初始化进度
         import time
-        generation_progress[task_id] = {
+        initial_progress = {
             "step": 0,
             "message": "准备开始生成...",
             "completed": False,
             "result": None,
             "timestamp": time.time()
         }
+        generation_progress[task_id] = initial_progress
+
+        # 通过WebSocket广播初始进度（异步执行，不阻塞）
+        asyncio.create_task(broadcast_progress(task_id, initial_progress))
         
         # 创建进度回调函数
         def progress_callback(step: int, message: str, stats: Optional[dict] = None):
@@ -195,6 +213,9 @@ async def generate_auto_novel(
                     progress_data["novel_id"] = progress_callback._novel_id
 
             generation_progress[task_id] = progress_data
+
+            # 通过WebSocket广播进度更新（异步执行，不阻塞）
+            asyncio.create_task(broadcast_progress(task_id, progress_data))
         
         # 启动后台任务
         background_tasks.add_task(
@@ -226,12 +247,15 @@ async def generate_auto_novel(
 
         # 更新进度为失败状态
         if 'task_id' in locals():
-            generation_progress[task_id] = {
+            error_progress = {
                 "stage": "failed",
                 "message": error_msg,
                 "completed": True,
                 "error": str(e)
             }
+            generation_progress[task_id] = error_progress
+            # 通过WebSocket广播错误状态
+            asyncio.create_task(broadcast_progress(task_id, error_progress))
 
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -266,7 +290,7 @@ async def generate_novel_background(
         )
         
         # 更新最终结果
-        generation_progress[task_id] = {
+        completion_progress = {
             "stage": "completed",
             "message": "生成完成！TXT文件已准备就绪",
             "step": 100,
@@ -275,12 +299,16 @@ async def generate_novel_background(
             "novel_id": result.get("novel_id") if result else None,
             "percentage": 100
         }
+        generation_progress[task_id] = completion_progress
+
+        # 通过WebSocket广播完成状态
+        await broadcast_progress(task_id, completion_progress)
         
         logger.info(f"任务 {task_id} 完成")
         
     except Exception as e:
         logger.error(f"后台生成任务失败: {str(e)}", exc_info=True)
-        generation_progress[task_id] = {
+        error_progress = {
             "stage": "failed",
             "message": f"生成失败: {str(e)}",
             "step": -1,
@@ -291,6 +319,13 @@ async def generate_novel_background(
                 "message": "生成失败"
             }
         }
+        generation_progress[task_id] = error_progress
+
+        # 通过WebSocket广播错误状态
+        try:
+            await broadcast_progress(task_id, error_progress)
+        except Exception as ws_error:
+            logger.warning(f"WebSocket广播失败: {ws_error}")
 
 @router.get("/test")
 async def test_service():
@@ -454,4 +489,59 @@ async def clear_generation_progress(task_id: str):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="任务不存在"
-        ) 
+        )
+
+@router.post("/stop/{task_id}")
+async def stop_auto_novel_generation(task_id: str):
+    """
+    停止自动小说生成任务
+
+    Args:
+        task_id: 任务ID
+
+    Returns:
+        停止结果
+    """
+    try:
+        logger.info(f"收到停止任务请求: {task_id}")
+
+        # 检查任务是否存在
+        if task_id not in generation_progress:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="任务不存在或已完成"
+            )
+
+        # 更新任务状态为已停止
+        stop_progress = {
+            "stage": "stopped",
+            "message": "任务已被用户停止",
+            "completed": True,
+            "stopped": True,
+            "timestamp": time.time()
+        }
+        generation_progress[task_id] = stop_progress
+
+        # 通过WebSocket广播停止状态
+        try:
+            await broadcast_progress(task_id, stop_progress)
+        except Exception as ws_error:
+            logger.warning(f"WebSocket广播失败: {ws_error}")
+
+        logger.info(f"任务 {task_id} 已标记为停止")
+
+        return {
+            "success": True,
+            "message": "任务已停止",
+            "task_id": task_id
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        error_msg = f"停止任务失败: {str(e)}"
+        logger.error(error_msg, exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=error_msg
+        )

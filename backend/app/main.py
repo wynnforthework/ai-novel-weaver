@@ -18,7 +18,7 @@ Base.metadata.create_all(bind=engine)
 
 
 from .api.v1 import novels, chapters, workspace, database, pipeline, novel_structure, llm_models, auto_novel
-from .api.v1 import book_analysis, characters, llm_settings
+from .api.v1 import book_analysis, characters, llm_settings, websocket
 # from .api.v1 import visualizations
 
 app = FastAPI(
@@ -66,6 +66,9 @@ api_router.include_router(llm_settings.router, prefix="/settings", tags=["LLM Se
 # 导入任务API
 from .api.v1 import tasks
 api_router.include_router(tasks.router, prefix="/tasks", tags=["Tasks"])
+
+# 添加WebSocket路由
+api_router.include_router(websocket.router, prefix="/ws", tags=["WebSocket"])
 
 app.include_router(api_router, prefix="/api/v1")
 

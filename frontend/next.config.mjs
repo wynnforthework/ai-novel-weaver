@@ -9,6 +9,17 @@ const nextConfig = {
       },
     ];
   },
+
+  // 增加代理超时配置
+  experimental: {
+    proxyTimeout: 120000, // 2分钟超时，适合长时间运行的LLM任务
+  },
+
+  // 配置服务器选项
+  serverRuntimeConfig: {
+    // 增加请求超时
+    requestTimeout: 120000,
+  },
 };
 
 export default nextConfig;

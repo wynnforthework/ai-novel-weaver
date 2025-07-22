@@ -106,6 +106,9 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
     const [isAutoGenerationModalOpen, setIsAutoGenerationModalOpen] = useState(false);
     const [isAutoGenerating, setIsAutoGenerating] = useState(false);
 
+    // 章节创建状态
+    const [isCreatingChapter, setIsCreatingChapter] = useState(false);
+
     // 获取所有章节的扁平化列表
     const allChapters = novel.volumes.flatMap(volume =>
         volume.arcs.flatMap(arc =>
@@ -180,7 +183,15 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
 
     // 处理创建章节
     const handleChapterCreate = async (arcId: number) => {
+        if (isCreatingChapter) {
+            console.log('章节创建中，请稍候...');
+            return;
+        }
+
+        setIsCreatingChapter(true);
         try {
+            console.log(`开始创建章节，弧线ID: ${arcId}`);
+
             const response = await fetch(`/api/v1/chapters/arcs/${arcId}/chapters`, {
                 method: 'POST',
                 headers: {
@@ -195,15 +206,36 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
             if (!response.ok) {
                 const errorText = await response.text();
                 console.error('创建章节失败:', errorText);
-                throw new Error(`Failed to create chapter: ${response.status} ${errorText}`);
+
+                // 提供更详细的错误信息
+                let errorMessage = '创建章节失败';
+                if (response.status === 401) {
+                    errorMessage = 'API认证失败，请检查API密钥配置';
+                } else if (response.status === 500) {
+                    errorMessage = '服务器内部错误，请稍后重试';
+                } else {
+                    errorMessage = `创建失败 (${response.status}): ${errorText}`;
+                }
+
+                throw new Error(errorMessage);
             }
 
             const newChapter = await response.json();
             console.log('成功创建章节:', newChapter);
             onNovelUpdate();
+
+            // 可选：自动选择新创建的章节
+            if (newChapter.id) {
+                setSelectedChapterId(newChapter.id);
+                setCurrentStage(CreativeStage.CONTENT_CREATION);
+            }
+
         } catch (error) {
             console.error('Error creating chapter:', error);
-            alert('创建章节失败，请重试');
+            const errorMessage = error instanceof Error ? error.message : '创建章节失败，请重试';
+            alert(errorMessage);
+        } finally {
+            setIsCreatingChapter(false);
         }
     };
 
@@ -633,6 +665,7 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                                 onChapterUpdate={handleChapterUpdate}
                                 onChapterSelect={handleChapterSelect}
                                 onChapterCreate={handleChapterCreate}
+                                isCreatingChapter={isCreatingChapter}
                                 onClose={() => {
                                     setSelectedChapter(null);
                                     setSelectedChapterId(null);
