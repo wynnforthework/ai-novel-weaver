@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import AutoNovelModal from './AutoNovelModal';
 import OnboardingGuide from './OnboardingGuide';
 
 interface GlobalModalsProps {
@@ -9,16 +8,12 @@ interface GlobalModalsProps {
 }
 
 export function GlobalModals({ children }: GlobalModalsProps) {
-  const [showAutoNovelModal, setShowAutoNovelModal] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showOnboardingGuide, setShowOnboardingGuide] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
 
   // 监听导航栏的自定义事件
   useEffect(() => {
-    const handleOpenAutoNovelModal = () => {
-      setShowAutoNovelModal(true);
-    };
 
     const handleOpenCreateNovelModal = () => {
       setShowCreateModal(true);
@@ -28,12 +23,10 @@ export function GlobalModals({ children }: GlobalModalsProps) {
       setShowOnboardingGuide(true);
     };
 
-    window.addEventListener('openAutoNovelModal', handleOpenAutoNovelModal);
     window.addEventListener('openCreateNovelModal', handleOpenCreateNovelModal);
     window.addEventListener('openOnboardingGuide', handleOpenOnboardingGuide);
 
     return () => {
-      window.removeEventListener('openAutoNovelModal', handleOpenAutoNovelModal);
       window.removeEventListener('openCreateNovelModal', handleOpenCreateNovelModal);
       window.removeEventListener('openOnboardingGuide', handleOpenOnboardingGuide);
     };
@@ -138,18 +131,6 @@ export function GlobalModals({ children }: GlobalModalsProps) {
             </form>
           </div>
         </div>
-      )}
-
-      {/* 一键写小说模态框 */}
-      {showAutoNovelModal && (
-        <AutoNovelModal
-          isOpen={showAutoNovelModal}
-          onClose={() => setShowAutoNovelModal(false)}
-          onNovelCreated={(novelId: number) => {
-            setShowAutoNovelModal(false);
-            window.location.href = `/?view=workbench&novelId=${novelId}`;
-          }}
-        />
       )}
 
       {/* 新手帮助引导 */}
