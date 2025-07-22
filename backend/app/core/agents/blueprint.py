@@ -93,7 +93,7 @@ class StoryBlueprintAgent(BaseAgent):
 {{
   "story_blueprint": {{
     "overall_theme": "整体主题",
-    "main_storyline": "主线剧情概述",
+    "main_storyline": "简介",
     "total_volumes": 数字,
     "estimated_chapters": 数字,
     "volumes": [
