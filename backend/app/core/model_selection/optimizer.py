@@ -106,10 +106,10 @@ class ModelSelectionOptimizer:
         if sorted_models:
             best_model_id, best_model_score = sorted_models[0]
         else:
-            # 如果没有符合条件的模型，使用默认模型
-            best_model_id = "openai/gpt-4o"
+            # 如果没有符合条件的模型，使用当前LLM服务的模型
+            best_model_id = self.llm_service.current_model or "moonshot-v1-8k"
             best_model_score = {
-                "model_name": "GPT-4o",
+                "model_name": "Current Model",
                 "quality_score": 0.8,
                 "cost_score": 0.5,
                 "combined_score": 0.7,

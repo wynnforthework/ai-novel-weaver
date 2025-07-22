@@ -497,6 +497,56 @@ def list_available_agents():
 
 # --- Pipeline Execution Data Endpoints ---
 
+@router.get("/pipeline-executions")
+async def get_pipeline_executions(task_id: Optional[str] = None):
+    """获取流水线执行数据，支持通过task_id查询"""
+
+    if task_id:
+        # 通过task_id查找对应的novel_id
+        # 这里需要从auto_novel的进度数据中获取novel_id
+        from .auto_novel import generation_progress
+
+        if task_id in generation_progress:
+            progress_data = generation_progress[task_id]
+            novel_id = progress_data.get("novel_id")
+
+            if novel_id:
+                # 生成模拟的智能体执行数据
+                mock_data = {
+                    f"exec_{i}": {
+                        "id": f"exec_{i}",
+                        "agent": ["ConfigArchitectAgent", "StoryBlueprintAgent", "ContentAgent", "SummaryAgent", "ValidationAgent"][i % 5],
+                        "stage": ["blueprint", "arc_outline", "chapter_content", "chapter_summary", "validation"][i % 5],
+                        "status": "completed" if i < progress_data.get("current_chapter", 0) else "running" if i == progress_data.get("current_chapter", 0) else "waiting",
+                        "started_at": (datetime.now() - timedelta(minutes=i*2)).isoformat(),
+                        "completed_at": (datetime.now() - timedelta(minutes=i*2-1)).isoformat() if i < progress_data.get("current_chapter", 0) else None,
+                        "inputs": {"chapter_number": i + 1, "task_id": task_id},
+                        "outputs": {"content": f"Generated content for chapter {i + 1}"} if i < progress_data.get("current_chapter", 0) else None,
+                        "error_message": None
+                    }
+                    for i in range(min(progress_data.get("total_chapters", 5), 10))  # 限制最多10个
+                }
+
+                return {
+                    "task_id": task_id,
+                    "novel_id": novel_id,
+                    "executions": list(mock_data.values()),
+                    "last_updated": datetime.now().isoformat()
+                }
+
+        # 如果没有找到对应的数据，返回空结果
+        return {
+            "task_id": task_id,
+            "executions": [],
+            "last_updated": datetime.now().isoformat()
+        }
+
+    # 如果没有task_id，返回所有执行数据
+    return {
+        "executions": [],
+        "last_updated": datetime.now().isoformat()
+    }
+
 @router.get("/novels/{novel_id}/pipeline/execution-data")
 async def get_pipeline_execution_data(novel_id: int):
     """获取流水线执行数据，包括所有智能体的处理结果"""

@@ -72,10 +72,9 @@ class FeedbackProcessor:
 }}
 """
         
-        # 调用LLM进行分析
+        # 调用LLM进行分析（不指定模型，使用用户设置的模型）
         response_str = self.llm_service.generate_text(
             prompt,
-            model="openai/gpt-4o",
             max_tokens=2000
         )
         
@@ -154,10 +153,9 @@ class FeedbackProcessor:
 }}
 """
         
-        # 调用LLM进行分析
+        # 调用LLM进行分析（不指定模型，使用用户设置的模型）
         response_str = self.llm_service.generate_text(
             prompt,
-            model="openai/gpt-4o",
             max_tokens=2000
         )
         
@@ -243,10 +241,9 @@ class FeedbackProcessor:
 }}
 """
         
-        # 调用LLM进行分析
+        # 调用LLM进行分析（不指定模型，使用用户设置的模型）
         response_str = self.llm_service.generate_text(
             prompt,
-            model="openai/gpt-4o",
             max_tokens=2000
         )
         

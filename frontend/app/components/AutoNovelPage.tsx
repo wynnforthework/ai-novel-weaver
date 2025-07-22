@@ -33,7 +33,7 @@ interface NovelConfig {
   concept: string;
   genre: string;
   style: string;
-  length: string;
+  target_chapters: number;
   language: string;
 }
 
@@ -72,7 +72,7 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
     concept: '',
     genre: '奇幻',
     style: '第三人称',
-    length: '短篇',
+    target_chapters: 3,
     language: 'zh'
   });
   
@@ -85,12 +85,28 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
     let interval: NodeJS.Timeout;
 
     if (isGenerating && taskId) {
+      let retryCount = 0;
+      const maxRetries = 3;
+
       interval = setInterval(async () => {
         try {
-          const response = await fetch(`/api/v1/auto-novel/progress/${taskId}`);
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 10000); // 10秒超时
+
+          const response = await fetch(`/api/v1/auto-novel/progress/${taskId}`, {
+            signal: controller.signal,
+            headers: {
+              'Cache-Control': 'no-cache',
+              'Pragma': 'no-cache'
+            }
+          });
+
+          clearTimeout(timeoutId);
+
           if (response.ok) {
             const data = await response.json();
             setProgress(data);
+            retryCount = 0; // 重置重试计数
 
             if (data.stage === 'completed') {
               setIsGenerating(false);
@@ -100,7 +116,7 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
               setTimeout(() => {
                 window.location.href = `/?view=workbench&novelId=${data.novel_id}`;
               }, 2000);
-            } else if (data.stage === 'failed') {
+            } else if (data.stage === 'failed' || data.stage === 'error') {
               setIsGenerating(false);
               // 显示更具体的错误信息
               const errorMsg = data.result?.error || data.message || '生成失败，请重试';
@@ -113,10 +129,35 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
                 message: data.message,
                 fullData: data
               });
+            } else if (data.stage === 'not_found') {
+              // 任务不存在，可能已过期
+              console.warn('任务不存在或已过期:', taskId);
+              retryCount++;
+              if (retryCount >= maxRetries) {
+                setIsGenerating(false);
+                setError('任务已过期或不存在，请重新开始生成');
+              }
+            }
+          } else {
+            console.warn('进度查询响应错误:', response.status, response.statusText);
+            retryCount++;
+            if (retryCount >= maxRetries) {
+              setIsGenerating(false);
+              setError('无法获取生成进度，请检查网络连接');
             }
           }
         } catch (error) {
           console.error('Error fetching progress:', error);
+          retryCount++;
+
+          if (error instanceof Error && error.name === 'AbortError') {
+            console.warn('进度查询超时');
+          }
+
+          if (retryCount >= maxRetries) {
+            setIsGenerating(false);
+            setError('网络连接异常，请检查后重试');
+          }
         }
       }, 2000);
     }
@@ -230,7 +271,7 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
       ideaDescription += `\n\n小说配置:
 - 类型: ${novelConfig.genre}
 - 风格: ${novelConfig.style}
-- 篇幅: ${novelConfig.length}
+- 目标章数: ${novelConfig.target_chapters}章
 - 语言: ${novelConfig.language}`;
 
       const response = await fetch('/api/v1/auto-novel/generate', {
@@ -240,7 +281,7 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
         },
         body: JSON.stringify({
           idea: ideaDescription,
-          target_chapters: parseInt(novelConfig.length) || 50,
+          target_chapters: novelConfig.target_chapters,
           auto_create_content: true,
           title: novelConfig.title
         }),
@@ -385,17 +426,18 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
                   </div>
                   
                   <div className="space-y-2">
-                    <Label htmlFor="length">篇幅长度</Label>
-                    <select
-                      id="length"
-                      value={novelConfig.length}
-                      onChange={(e) => setNovelConfig(prev => ({ ...prev, length: e.target.value }))}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="短篇">短篇 (1-5万字)</option>
-                      <option value="中篇">中篇 (5-15万字)</option>
-                      <option value="长篇">长篇 (15万字以上)</option>
-                    </select>
+                    <Label htmlFor="target_chapters">目标章数</Label>
+                    <Input
+                      id="target_chapters"
+                      type="number"
+                      min="1"
+                      max="100"
+                      value={novelConfig.target_chapters}
+                      onChange={(e) => setNovelConfig(prev => ({ ...prev, target_chapters: parseInt(e.target.value) || 3 }))}
+                      placeholder="请输入目标章数"
+                      className="w-full"
+                    />
+                    <p className="text-sm text-gray-500">建议：短篇3-5章，中篇10-20章，长篇30章以上</p>
                   </div>
                 </CardContent>
               </Card>

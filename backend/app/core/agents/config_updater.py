@@ -65,7 +65,6 @@ class ConfigUpdaterAgent(BaseAgent):
         # Attempt to get a structured response from the LLM
         response_str = self.llm_service.generate_text(
             prompt=full_prompt,
-            model="openai/gpt-4o",
             max_tokens=4000
         )
 

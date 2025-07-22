@@ -87,6 +87,29 @@ generation_progress = {}
 # 存储时间统计信息
 time_stats = {}
 
+# 清理过期进度数据的函数
+def cleanup_expired_progress():
+    """清理超过1小时的过期进度数据"""
+    import time
+    current_time = time.time()
+    expired_tasks = []
+
+    for task_id, progress_data in generation_progress.items():
+        # 检查是否有时间戳，如果没有则添加当前时间
+        if 'timestamp' not in progress_data:
+            progress_data['timestamp'] = current_time
+
+        # 如果超过1小时（3600秒），标记为过期
+        if current_time - progress_data.get('timestamp', current_time) > 3600:
+            expired_tasks.append(task_id)
+
+    # 删除过期任务
+    for task_id in expired_tasks:
+        del generation_progress[task_id]
+        logger.info(f"清理过期任务进度: {task_id}")
+
+    return len(expired_tasks)
+
 @router.post("/generate", response_model=AutoNovelResponse)
 async def generate_auto_novel(
     request: AutoNovelRequest,
@@ -125,32 +148,51 @@ async def generate_auto_novel(
         task_id = str(uuid.uuid4())
         
         # 初始化进度
+        import time
         generation_progress[task_id] = {
             "step": 0,
             "message": "准备开始生成...",
             "completed": False,
-            "result": None
+            "result": None,
+            "timestamp": time.time()
         }
         
         # 创建进度回调函数
         def progress_callback(step: int, message: str, stats: Optional[dict] = None):
+            # 根据进度和消息内容确定stage
+            stage = "generating"
+            if stats and stats.get("current_chapter", 0) > 0:
+                stage = "generating_content"
+            elif "结构" in message or "初始化" in message:
+                stage = "generating_structure"
+            elif step >= 100:
+                stage = "completed"
+
+            import time
             progress_data = {
-                "stage": "generating" if step < 100 else "completed",
+                "stage": stage,
                 "message": message,
                 "step": step,
                 "completed": step >= 100,
-                "result": None
+                "result": None,
+                "timestamp": time.time()
             }
 
             # 添加统计信息
             if stats:
+                current_chapter = stats.get("current_chapter", 0)
+                total_chapters = stats.get("total_chapters", 0)
                 progress_data.update({
-                    "current_chapter": stats.get("current_chapter", 0),
-                    "total_chapters": stats.get("total_chapters", 0),
+                    "current_chapter": current_chapter,
+                    "total_chapters": total_chapters,
                     "novel_id": stats.get("novel_id"),
                     "novel_title": stats.get("novel_title"),
-                    "percentage": (stats.get("current_chapter", 0) / max(stats.get("total_chapters", 1), 1)) * 100
+                    "percentage": (current_chapter / max(total_chapters, 1)) * 100 if total_chapters > 0 else 0
                 })
+            else:
+                # 确保即使没有stats也有基本的novel_id信息
+                if hasattr(progress_callback, '_novel_id'):
+                    progress_data["novel_id"] = progress_callback._novel_id
 
             generation_progress[task_id] = progress_data
         
@@ -279,20 +321,77 @@ async def test_service():
 async def get_generation_progress(task_id: str):
     """
     获取生成进度
-    
+
     Args:
         task_id: 任务ID
-    
+
     Returns:
         进度信息
     """
-    if task_id not in generation_progress:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="任务不存在"
-        )
-    
-    return generation_progress[task_id]
+    try:
+        # 定期清理过期数据（每10次查询清理一次）
+        import random
+        if random.randint(1, 10) == 1:
+            cleanup_expired_progress()
+
+        if task_id not in generation_progress:
+            # 返回默认进度而不是404错误，避免前端轮询时出错
+            return {
+                "stage": "not_found",
+                "message": "任务不存在或已过期",
+                "step": 0,
+                "completed": False,
+                "result": None,
+                "current_chapter": 0,
+                "total_chapters": 0,
+                "novel_id": None,
+                "percentage": 0
+            }
+
+        # 获取进度数据并确保所有字段都可序列化
+        progress_data = generation_progress[task_id]
+
+        # 创建安全的响应数据，避免序列化问题
+        safe_response = {
+            "stage": str(progress_data.get("stage", "unknown")),
+            "message": str(progress_data.get("message", "")),
+            "step": int(progress_data.get("step", 0)),
+            "completed": bool(progress_data.get("completed", False)),
+            "current_chapter": int(progress_data.get("current_chapter", 0)),
+            "total_chapters": int(progress_data.get("total_chapters", 0)),
+            "novel_id": progress_data.get("novel_id"),
+            "novel_title": str(progress_data.get("novel_title", "")) if progress_data.get("novel_title") else None,
+            "percentage": float(progress_data.get("percentage", 0))
+        }
+
+        # 只在完成时包含result，避免大数据传输
+        if progress_data.get("completed") and progress_data.get("result"):
+            result = progress_data.get("result", {})
+            safe_response["result"] = {
+                "novel_id": result.get("novel_id"),
+                "novel_title": str(result.get("novel_title", "")) if result.get("novel_title") else None,
+                "total_chapters": int(result.get("total_chapters", 0)),
+                "txt_content": str(result.get("txt_content", ""))[:1000] + "..." if len(str(result.get("txt_content", ""))) > 1000 else str(result.get("txt_content", ""))  # 限制内容长度
+            }
+        else:
+            safe_response["result"] = None
+
+        return safe_response
+
+    except Exception as e:
+        logger.error(f"获取进度时发生错误: {e}", exc_info=True)
+        # 返回错误状态而不是抛出异常
+        return {
+            "stage": "error",
+            "message": f"获取进度失败: {str(e)}",
+            "step": 0,
+            "completed": False,
+            "result": None,
+            "current_chapter": 0,
+            "total_chapters": 0,
+            "novel_id": None,
+            "percentage": 0
+        }
 
 @router.post("/download/{novel_id}")
 async def download_novel_txt(novel_id: int, db: Session = Depends(get_db)):

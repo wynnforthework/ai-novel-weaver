@@ -84,7 +84,6 @@ class ArcOutlineAgent(BaseAgent):
 
         arc_outline = self.llm_service.generate_text(
             prompt,
-            model="openai/gpt-4o",
             max_tokens=3000,
             max_retries=2
         )

@@ -100,14 +100,15 @@ class ModelConfigManager:
     
     def __init__(self):
         self.config_file = os.path.join(os.path.dirname(__file__), '..', '..', 'model_config.json')
+        # 使用更通用的默认模型，避免硬编码特定提供商
         self.default_models = {
-            TaskType.CREATIVE_WRITING: "anthropic/claude-3-sonnet-20240229",
-            TaskType.PLOT_DEVELOPMENT: "openai/gpt-4o",
-            TaskType.CHARACTER_DEVELOPMENT: "anthropic/claude-3-haiku-20240307",
-            TaskType.DIALOGUE: "openai/gpt-4o-mini",
-            TaskType.WORLD_BUILDING: "google/gemini-pro-1.5",
-            TaskType.EDITING: "openai/gpt-4o",
-            TaskType.ANALYSIS: "anthropic/claude-3-opus-20240229"
+            TaskType.CREATIVE_WRITING: "moonshot-v1-8k",
+            TaskType.PLOT_DEVELOPMENT: "moonshot-v1-8k",
+            TaskType.CHARACTER_DEVELOPMENT: "moonshot-v1-8k",
+            TaskType.DIALOGUE: "moonshot-v1-8k",
+            TaskType.WORLD_BUILDING: "moonshot-v1-8k",
+            TaskType.EDITING: "moonshot-v1-8k",
+            TaskType.ANALYSIS: "moonshot-v1-8k"
         }
     
     def load_config(self) -> Dict[TaskType, str]:
@@ -618,22 +619,30 @@ class LLMService:
 
     def get_current_model_for_task(self, task_type: TaskType) -> str:
         """获取当前任务类型使用的模型"""
-        return self.current_models.get(task_type, "openai/gpt-4o")
+        # 在手动模式下，所有任务都使用当前提供商的模型
+        if self.settings.mode == 'manual':
+            return self.current_model or self.settings.default_model
+
+        # 非手动模式下，使用任务特定模型或默认模型
+        return self.current_models.get(task_type, self.current_model or self.settings.default_model)
 
     def _select_model_for_task(self, task_type: Optional[TaskType]) -> str:
         """根据前端设置选择模型"""
-        # 如果是手动模式，使用默认模型
+        # 如果是手动模式，强制使用当前提供商的模型，忽略任务特定设置
         if self.settings.mode == 'manual':
-            return self.settings.default_model
+            logger.info(f"手动模式：使用当前提供商模型 {self.current_model}")
+            return self.current_model or self.settings.default_model
 
-        # 如果启用了任务特定模型
+        # 如果启用了任务特定模型（仅在非手动模式下）
         if self.settings.task_specific and task_type:
             task_key = self._task_type_to_key(task_type)
             task_model_config = self.settings.task_models.get(task_key)
             if task_model_config:
+                logger.info(f"任务特定模式：为任务 {task_type} 使用模型 {task_model_config.get('model')}")
                 return task_model_config.get('model', self.settings.default_model)
 
         # 自动模式：使用当前提供商的模型
+        logger.info(f"自动模式：使用当前提供商模型 {self.current_model}")
         return self.current_model or self.settings.default_model
 
     def _task_type_to_key(self, task_type: TaskType) -> str:

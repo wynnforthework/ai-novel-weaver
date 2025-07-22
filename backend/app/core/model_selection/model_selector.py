@@ -253,11 +253,11 @@ class ModelSelector:
         candidates.sort(key=lambda x: x[2], reverse=True)
         
         if not candidates:
-            # 如果没有合适的候选者，使用默认模型
-            default_model = "openai/gpt-4o"
-            logger.warning(f"No suitable models found, using default: {default_model}")
+            # 如果没有合适的候选者，使用当前LLM服务的模型
+            default_model = self.llm_service.current_model or "moonshot-v1-8k"
+            logger.warning(f"No suitable models found, using current model: {default_model}")
             return default_model, complexity, {
-                "reason": "使用默认模型，因为没有找到合适的候选模型",
+                "reason": "使用当前模型，因为没有找到合适的候选模型",
                 "complexity": complexity.value,
                 "candidates_count": 0
             }

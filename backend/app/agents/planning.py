@@ -43,7 +43,6 @@ class StoryBlueprintAgent(PlanningAgent):
             # 调用LLM生成蓝图
             llm_response = self.llm_service.generate_text(
                 blueprint_prompt,
-                model="openai/gpt-4o",
                 max_tokens=1500
             )
             
@@ -226,10 +225,9 @@ class ArcOutlineAgent(PlanningAgent):
                 context.current_arc or 1
             )
             
-            # 调用LLM生成情节段
+            # 调用LLM生成情节段（不指定模型，使用用户设置的模型）
             llm_response = self.llm_service.generate_text(
                 outline_prompt,
-                model="openai/gpt-4o",
                 max_tokens=1500
             )
             
@@ -453,7 +451,6 @@ class PlanningEvaluationAgent(PlanningAgent):
         # 调用LLM进行评估
         llm_response = self.llm_service.generate_text(
             prompt,
-            model="openai/gpt-4o",
             max_tokens=1000
         )
         
@@ -523,7 +520,6 @@ class PlanningEvaluationAgent(PlanningAgent):
         # 调用LLM进行评估
         llm_response = self.llm_service.generate_text(
             prompt,
-            model="openai/gpt-4o",
             max_tokens=1000
         )
         
