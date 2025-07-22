@@ -352,12 +352,12 @@ class AgentCoordinator:
             # 步骤3: 将故事蓝图保存到记忆管理器
             logger.info("💾 步骤3: 保存故事蓝图到记忆管理器...")
             try:
-                # 尝试解析蓝图为结构化数据
-                # 注意：实际实现中可能需要更复杂的解析逻辑
-                self.memory_manager.set_story_blueprint({"full_blueprint": blueprint})
+                # 直接传递蓝图字符串，让MemoryManager处理解析
+                self.memory_manager.set_story_blueprint(blueprint)
                 logger.info("✅ 故事蓝图已保存到记忆管理器")
             except Exception as e:
-                logger.error(f"❌ 解析蓝图失败: {e}")
+                logger.error(f"❌ 保存蓝图失败: {e}")
+                # 如果保存失败，尝试保存为原始文本
                 self.memory_manager.set_story_blueprint({"raw_blueprint": blueprint})
                 logger.info("✅ 原始蓝图已保存到记忆管理器")
             

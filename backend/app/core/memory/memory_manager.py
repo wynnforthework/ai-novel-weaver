@@ -67,9 +67,21 @@ class MemoryManager:
         if len(self.recent_chapters) > 10:
             self.recent_chapters.pop(0)
     
-    def set_story_blueprint(self, blueprint: Dict) -> None:
+    def set_story_blueprint(self, blueprint) -> None:
         """设置或更新故事蓝图"""
-        self.blueprint = blueprint
+        if isinstance(blueprint, str):
+            # 如果是字符串，尝试解析为JSON
+            try:
+                parsed_blueprint = json.loads(blueprint)
+                self.blueprint = parsed_blueprint
+            except json.JSONDecodeError:
+                # 如果解析失败，保存为原始文本
+                self.blueprint = {"raw_blueprint": blueprint}
+        elif isinstance(blueprint, dict):
+            self.blueprint = blueprint
+        else:
+            # 其他类型，转换为字符串保存
+            self.blueprint = {"raw_blueprint": str(blueprint)}
     
     def set_arc_outline(self, arc_outline: str) -> None:
         """设置当前情节弧线大纲"""
@@ -114,9 +126,75 @@ class MemoryManager:
     
     def _extract_volume_blueprint(self, volume_id: int) -> str:
         """从蓝图中提取特定卷的信息"""
-        # 实际实现中，这里应该根据volume_id从blueprint中提取相关信息
-        # 简化版本，直接返回整个蓝图
-        return json.dumps(self.blueprint)
+        try:
+            # 尝试解析结构化蓝图
+            if isinstance(self.blueprint, dict):
+                story_blueprint = self.blueprint.get('story_blueprint')
+                if story_blueprint and isinstance(story_blueprint, dict):
+                    volumes = story_blueprint.get('volumes', [])
+
+                    # 查找对应的卷（volume_id通常从1开始）
+                    target_volume = None
+                    for volume in volumes:
+                        if volume.get('volume_number') == volume_id:
+                            target_volume = volume
+                            break
+
+                    if target_volume:
+                        # 返回特定卷的详细信息
+                        volume_info = {
+                            "volume_blueprint": target_volume,
+                            "overall_theme": story_blueprint.get('overall_theme'),
+                            "main_storyline": story_blueprint.get('main_storyline'),
+                            "character_arcs": story_blueprint.get('character_arcs', {}),
+                            "world_progression": story_blueprint.get('world_progression', {}),
+                            "hooks_and_mysteries": story_blueprint.get('hooks_and_mysteries', [])
+                        }
+                        return json.dumps(volume_info, ensure_ascii=False)
+
+                # 如果是旧格式的蓝图，尝试解析
+                if 'full_blueprint' in self.blueprint:
+                    full_blueprint = self.blueprint['full_blueprint']
+                    if isinstance(full_blueprint, str):
+                        # 尝试从文本中提取卷信息
+                        return self._extract_volume_from_text(full_blueprint, volume_id)
+
+            # 如果无法解析结构化数据，返回整个蓝图
+            return json.dumps(self.blueprint, ensure_ascii=False)
+
+        except Exception as e:
+            print(f"提取卷蓝图时出错: {e}")
+            # 出错时返回整个蓝图
+            return json.dumps(self.blueprint, ensure_ascii=False)
+
+    def _extract_volume_from_text(self, blueprint_text: str, volume_id: int) -> str:
+        """从文本蓝图中提取卷信息"""
+        try:
+            # 简单的文本解析，查找卷相关信息
+            lines = blueprint_text.split('\n')
+            volume_info = []
+            in_volume_section = False
+
+            for line in lines:
+                # 查找卷标题或卷相关信息
+                if f"第{volume_id}卷" in line or f"卷{volume_id}" in line or f"Volume {volume_id}" in line:
+                    in_volume_section = True
+                    volume_info.append(line)
+                elif in_volume_section:
+                    # 如果遇到下一卷，停止收集
+                    if any(f"第{i}卷" in line or f"卷{i}" in line or f"Volume {i}" in line
+                           for i in range(volume_id + 1, volume_id + 5)):
+                        break
+                    volume_info.append(line)
+
+            if volume_info:
+                return '\n'.join(volume_info)
+            else:
+                return blueprint_text  # 如果找不到特定卷信息，返回全部
+
+        except Exception as e:
+            print(f"从文本提取卷信息时出错: {e}")
+            return blueprint_text
     
     def save_to_db(self, db) -> None:
         """将记忆状态保存到数据库
