@@ -119,13 +119,20 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
           const progressData = message.data;
           setProgress(progressData);
 
+          // 如果有novel_id且还没设置，立即设置以便显示智能体监控按钮
+          if (progressData.novel_id && !novelId) {
+            setNovelId(progressData.novel_id);
+          }
+
           // 处理不同的生成阶段
           if (progressData.stage === 'completed') {
             setIsGenerating(false);
             setNovelId(progressData.novel_id);
 
-            // 计算生成时间
-            const generationTime = startTime ? Math.round((Date.now() - startTime.getTime()) / 1000) : 0;
+            // 优先使用后端提供的准确时间，否则使用前端计算的时间
+            const backendTime = progressData.total_elapsed_time || progressData.result?.total_time;
+            const frontendTime = startTime ? Math.round((Date.now() - startTime.getTime()) / 1000) : 0;
+            const generationTime = backendTime ? Math.round(backendTime) : frontendTime;
 
             // 设置完成数据并显示弹窗
             setCompletionData({
@@ -215,14 +222,21 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
             setError(null); // 清除之前的错误
             retryCount = 0; // 重置重试计数
 
+            // 如果有novel_id且还没设置，立即设置以便显示智能体监控按钮
+            if (data.novel_id && !novelId) {
+              setNovelId(data.novel_id);
+            }
+
             console.log('进度更新:', data); // 添加调试日志
 
             if (data.stage === 'completed') {
               setIsGenerating(false);
               setNovelId(data.novel_id);
 
-              // 计算生成时间
-              const generationTime = startTime ? Math.round((Date.now() - startTime.getTime()) / 1000) : 0;
+              // 优先使用后端提供的准确时间，否则使用前端计算的时间
+              const backendTime = data.total_elapsed_time || data.result?.total_time;
+              const frontendTime = startTime ? Math.round((Date.now() - startTime.getTime()) / 1000) : 0;
+              const generationTime = backendTime ? Math.round(backendTime) : frontendTime;
 
               // 设置完成数据并显示弹窗
               setCompletionData({
@@ -864,12 +878,15 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
                     )}
 
                     {/* 智能体监控按钮 */}
-                    {novelId && (
+                    {(novelId || progress?.novel_id) && (
                       <div className="text-center pt-4 border-t border-blue-200">
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => window.location.href = `/?view=agent_monitor&novelId=${novelId}`}
+                          onClick={() => {
+                            const targetNovelId = novelId || progress?.novel_id;
+                            window.location.href = `/?view=agent_monitor&novelId=${targetNovelId}`;
+                          }}
                           className="gap-2 bg-white hover:bg-blue-50"
                         >
                           <Bot className="w-4 h-4" />

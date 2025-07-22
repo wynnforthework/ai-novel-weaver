@@ -147,11 +147,14 @@ class AutoNovelGenerationService:
             # 完成任务
             final_chapter_count = self._count_chapters(novel)
             logger.info(f"🎉 小说生成完成！总章节数: {final_chapter_count}")
-            self._update_progress(progress_callback, final_chapter_count, "小说生成完成！", {
+            self._update_progress(progress_callback, 100, "小说生成完成！", {
                 "current_chapter": final_chapter_count,
                 "total_chapters": final_chapter_count,
                 "novel_title": novel.title,
-                "completion_status": "success"
+                "novel_id": novel.id,
+                "completion_status": "success",
+                "total_elapsed_time": chapter_stats.get("total_time", 0),
+                "average_time_per_chapter": chapter_stats.get("average_time_per_chapter", 0)
             })
             
             logger.info(f"🎊 小说 '{novel.title}' 生成完成，共 {final_chapter_count} 章")
