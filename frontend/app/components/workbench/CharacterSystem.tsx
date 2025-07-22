@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { apiGet } from '../../../lib/api-config';
 
 interface Character {
   id: number;
@@ -38,13 +39,19 @@ export default function CharacterSystem({ novel, onUpdate }: CharacterSystemProp
   const fetchCharacters = async () => {
     setIsLoading(true);
     try {
-      const response = await fetch(`/api/v1/novels/${novel.id}/characters`);
-      if (response.ok) {
-        const charactersData = await response.json();
+      const charactersData = await apiGet(`/api/v1/novels/${novel.id}/characters`);
+
+      // 确保返回的数据是数组
+      if (Array.isArray(charactersData)) {
         setCharacters(charactersData);
+      } else if (charactersData && Array.isArray(charactersData.characters)) {
+        setCharacters(charactersData.characters);
+      } else if (charactersData && typeof charactersData === 'object') {
+        // 如果是NovelCharacters对象但没有characters字段，设为空数组
+        console.warn('Characters data structure unexpected:', charactersData);
+        setCharacters([]);
       } else {
-        // 如果API不存在或失败，显示空状态
-        console.warn('Characters API not available, showing empty state');
+        console.warn('Characters data is not valid:', charactersData);
         setCharacters([]);
       }
     } catch (error) {
@@ -57,10 +64,10 @@ export default function CharacterSystem({ novel, onUpdate }: CharacterSystemProp
   };
 
   // 过滤角色
-  const filteredCharacters = characters.filter(character => {
+  const filteredCharacters = Array.isArray(characters) ? characters.filter(character => {
     if (filter === 'all') return true;
     return character.role === filter;
-  });
+  }) : [];
 
   // 角色类型标签
   const getRoleLabel = (role: string) => {

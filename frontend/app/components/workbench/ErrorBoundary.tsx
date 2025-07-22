@@ -1,4 +1,3 @@
-import { apiPost } from '@/lib/api-config';
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 
 interface Props {
@@ -36,6 +35,9 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   reportError = async (error: Error, errorInfo: ErrorInfo) => {
     try {
+      // 尝试导入API配置
+      const { apiPost } = await import('../../../lib/api-config');
+
       await apiPost('/api/v1/error-report', {
           message: error.message,
           stack: error.stack,
@@ -44,8 +46,21 @@ export default class ErrorBoundary extends Component<Props, State> {
           userAgent: navigator.userAgent,
           url: window.location.href
       });
+
+      console.log('Error reported successfully');
     } catch (reportError) {
-      console.error('Failed to report error:', reportError);
+      // 静默处理错误报告失败，不影响用户体验
+      console.warn('Failed to report error to server:', reportError);
+
+      // 至少在本地记录错误信息
+      console.error('Original error details:', {
+        message: error.message,
+        stack: error.stack,
+        componentStack: errorInfo.componentStack,
+        timestamp: new Date().toISOString(),
+        userAgent: navigator.userAgent,
+        url: window.location.href
+      });
     }
   };
 
