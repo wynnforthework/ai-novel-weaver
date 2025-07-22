@@ -26,6 +26,7 @@ class AutoNovelGenerationService:
     
     def __init__(self, llm_service: LLMService):
         self.llm_service = llm_service
+        self.agent_sessions = {}  # 存储智能体会话ID
         self.config_architect = ConfigArchitectAgent(llm_service)
         self.structure_service = NovelStructureService(llm_service)
     
@@ -65,7 +66,7 @@ class AutoNovelGenerationService:
 
             # 生成小说配置
             logger.info("📝 生成小说配置...")
-            config = await self._generate_novel_config(idea)
+            config = await self._generate_novel_config(db, idea)
             
             # 检查配置生成是否成功
             if not config or not config.get('novel_config', {}).get('basic_settings', {}).get('title'):
@@ -217,9 +218,12 @@ class AutoNovelGenerationService:
                 "partial_novel_id": novel.id if novel else None
             }
     
-    async def _generate_novel_config(self, idea: str) -> Dict[str, Any]:
+    async def _generate_novel_config(self, db: Session, idea: str) -> Dict[str, Any]:
         """基于想法生成小说配置"""
         logger.info("开始生成小说配置")
+
+        # 创建ConfigArchitectAgent会话
+        config_session = self._create_agent_session(db, 0, "config_architect", "initialization", {"idea": idea})
         
         try:
             # 使用默认配置作为基础
@@ -313,11 +317,13 @@ class AutoNovelGenerationService:
 """
             
             # 使用JSON模式强制返回有效JSON
+            start_time = time.time()
             response = self.llm_service.generate_text(
                 prompt=command,
                 task_type=TaskType.CREATIVE_WRITING,
                 response_format={"type": "json_object"}
             )
+            execution_time = int((time.time() - start_time) * 1000)
             
             # 检查响应是否包含错误信息
             if "Error:" in response:
@@ -341,6 +347,12 @@ class AutoNovelGenerationService:
                 # 直接解析JSON响应（因为使用了JSON模式）
                 config = json.loads(response)
                 logger.info("小说配置生成成功")
+
+                # 完成ConfigArchitectAgent会话
+                if config_session:
+                    self._complete_agent_session(db, "config_architect", "initialization",
+                                               {"novel_config": config}, execution_time)
+
                 return config
             except json.JSONDecodeError as e:
                 logger.error(f"JSON解析失败: {e}")
@@ -898,6 +910,57 @@ class AutoNovelGenerationService:
         logger.info(f"步骤 {step}: {message}")
         if stats:
             logger.info(f"Progress stats: {stats}")
+
+    def _create_agent_session(self, db: Session, novel_id: int, agent_type: str, session_type: str = "chapter_creation", input_data: dict = None):
+        """创建智能体会话记录"""
+        try:
+            from ..services.agent_data_service import AgentDataService
+            agent_data_service = AgentDataService(db)
+
+            session = agent_data_service.create_agent_session(
+                novel_id=novel_id,
+                session_type=session_type,
+                agent_type=agent_type,
+                input_data=input_data
+            )
+
+            # 存储会话ID以便后续更新
+            session_key = f"{agent_type}_{session_type}"
+            self.agent_sessions[session_key] = session.id
+
+            logger.info(f"Created agent session: {agent_type} for novel {novel_id}")
+            return session
+
+        except Exception as e:
+            logger.warning(f"Failed to create agent session: {e}")
+            return None
+
+    def _complete_agent_session(self, db: Session, agent_type: str, session_type: str = "chapter_creation", output_data: dict = None, execution_time: int = None, error_message: str = None):
+        """完成智能体会话记录"""
+        try:
+            session_key = f"{agent_type}_{session_type}"
+            session_id = self.agent_sessions.get(session_key)
+
+            if not session_id:
+                logger.warning(f"No session found for {session_key}")
+                return None
+
+            from ..services.agent_data_service import AgentDataService
+            agent_data_service = AgentDataService(db)
+
+            session = agent_data_service.complete_agent_session(
+                session_id=session_id,
+                output_data=output_data,
+                execution_time=execution_time,
+                error_message=error_message
+            )
+
+            logger.info(f"Completed agent session: {agent_type} with status {session.status}")
+            return session
+
+        except Exception as e:
+            logger.warning(f"Failed to complete agent session: {e}")
+            return None
     
     async def _create_initial_chapters(self, db: Session, novel: Novel, target_chapters: int, coordinator):
         """手动创建初始章节"""

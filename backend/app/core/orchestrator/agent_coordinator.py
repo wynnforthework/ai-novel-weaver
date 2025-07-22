@@ -1363,6 +1363,8 @@ class AgentCoordinator:
     def _save_pipeline_execution_data(self, step: PipelineStep, result: Any, inputs: Dict[str, Any]):
         """保存流水线执行数据到监控系统（直接保存到全局存储）"""
         try:
+            # 同时保存到数据库的agent_sessions表
+            self._save_to_agent_sessions(step, result, inputs)
             # 将AgentResult对象转换为可序列化的字典
             def convert_agent_result(obj):
                 if hasattr(obj, '__dataclass_fields__'):  # 检查是否是dataclass
@@ -1407,4 +1409,40 @@ class AgentCoordinator:
 
         except Exception as e:
             logger.warning(f"保存流水线执行数据失败: {str(e)}")
+            # 不抛出异常，避免影响主流程
+
+    def _save_to_agent_sessions(self, step: PipelineStep, result: Any, inputs: Dict[str, Any]):
+        """保存智能体执行数据到数据库"""
+        try:
+            from ...services.agent_data_service import AgentDataService
+            from ...db.session import SessionLocal
+
+            # 创建数据库会话
+            db = SessionLocal()
+            try:
+                agent_data_service = AgentDataService(db)
+
+                # 创建会话记录
+                session = agent_data_service.create_agent_session(
+                    novel_id=self.novel_id,
+                    session_type="chapter_creation",
+                    agent_type=step.agent_name or step.stage.value.lower(),
+                    input_data=inputs
+                )
+
+                # 立即完成会话记录
+                agent_data_service.complete_agent_session(
+                    session_id=session.id,
+                    output_data={"result": result} if result else None,
+                    execution_time=1000,  # 默认执行时间
+                    error_message=None
+                )
+
+                logger.info(f"成功保存智能体会话: {step.agent_name} for novel {self.novel_id}")
+
+            finally:
+                db.close()
+
+        except Exception as e:
+            logger.warning(f"保存智能体会话失败: {str(e)}")
             # 不抛出异常，避免影响主流程

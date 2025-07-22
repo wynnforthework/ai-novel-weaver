@@ -551,8 +551,54 @@ async def get_pipeline_executions(task_id: Optional[str] = None):
 async def get_pipeline_execution_data(novel_id: int):
     """获取流水线执行数据，包括所有智能体的处理结果"""
 
-    # 如果没有真实数据，返回模拟数据用于测试
-    if novel_id not in pipeline_execution_data:
+    # 首先尝试从真实数据获取
+    if novel_id in pipeline_execution_data:
+        return {
+            "novel_id": novel_id,
+            "execution_data": pipeline_execution_data[novel_id],
+            "last_updated": datetime.now().isoformat()
+        }
+
+    # 如果没有真实数据，尝试从数据库获取agent_sessions
+    try:
+        from ...services.agent_data_service import AgentDataService
+        from ...db.session import SessionLocal
+
+        db = SessionLocal()
+        try:
+            agent_data_service = AgentDataService(db)
+            sessions = agent_data_service.get_agent_sessions(novel_id=novel_id)
+
+            if sessions:
+                # 转换agent_sessions为execution_data格式
+                execution_data = {}
+                for i, session in enumerate(sessions):
+                    execution_key = f"{session.agent_type}_{session.session_type}_{i}"
+                    execution_data[execution_key] = {
+                        "id": execution_key,
+                        "agent_name": session.agent_type,
+                        "stage": session.agent_type.lower().replace('agent', ''),
+                        "status": session.status,
+                        "started_at": session.created_at.isoformat() if session.created_at else None,
+                        "completed_at": session.completed_at.isoformat() if session.completed_at else None,
+                        "chapter_id": None,
+                        "inputs": session.input_data if session.input_data else {},
+                        "outputs": session.output_data if session.output_data else {},
+                        "error_message": session.error_message
+                    }
+
+                return {
+                    "novel_id": novel_id,
+                    "execution_data": execution_data,
+                    "last_updated": datetime.now().isoformat()
+                }
+        finally:
+            db.close()
+    except Exception as e:
+        print(f"Failed to get agent sessions: {e}")
+
+    # 如果都没有数据，返回模拟数据用于测试
+    if True:  # 改为总是生成模拟数据以便测试
         # 生成模拟的智能体执行数据
         mock_data = {
             f"exec_{i}": {
