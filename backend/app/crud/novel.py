@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.orm.attributes import flag_modified
-from ..db.models import novel as models
+from ..models import novel as models
 from ..schemas import novel as schemas
 
 def get_novel(db: Session, novel_id: int):

@@ -1,3 +1,4 @@
+import { apiPost } from '@/lib/api-config';
 import React, { useState } from 'react';
 
 interface Novel {
@@ -84,17 +85,11 @@ export default function ExportManager({ novel }: ExportManagerProps) {
         });
       }, 200);
 
-      const response = await fetch(`http://localhost:8000/api/v1/novels/${novel.id}/export`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      const response = await apiPost(`/api/v1/novels/${novel.id}/export`, {
           format: exportFormat,
           chapters: chaptersToExport.map(c => c.id),
           include_outlines: includeOutlines,
           include_metadata: includeMetadata
-        }),
       });
 
       if (!response.ok) {

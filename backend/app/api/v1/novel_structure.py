@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from ...db.session import SessionLocal
 from ...services.llm_service import LLMService
 from ...services.novel_structure_service import NovelStructureService
-from ...db.models.novel import Novel
+from ...models.novel import Novel
 from ...crud import novel as novel_crud
 
 router = APIRouter()
@@ -263,7 +263,7 @@ def update_outline(
             
         elif request.outline_type == "volume":
             # 更新分卷大纲
-            from ...db.models.novel import Volume
+            from ...models.novel import Volume
             volume = db.query(Volume).filter(
                 Volume.id == request.target_id,
                 Volume.novel_id == novel_id
@@ -277,7 +277,7 @@ def update_outline(
             
         elif request.outline_type == "arc":
             # 更新情节段大纲
-            from ...db.models.novel import Arc
+            from ...models.novel import Arc
             arc = db.query(Arc).filter(Arc.id == request.target_id).first()
             if not arc:
                 raise HTTPException(

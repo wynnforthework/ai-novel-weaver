@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { ArrowLeft, BarChart3, TrendingUp, PieChart, Activity } from 'lucide-react';
 import AppLayout from './layout/AppLayout';
 import VisualizationView from './VisualizationView';
+import { apiGet } from '../../lib/api-config';
 
 interface Novel {
   id: number;
@@ -40,14 +41,8 @@ export default function VisualizationPage({
       const fetchNovel = async () => {
         try {
           setIsLoading(true);
-          const response = await fetch(`http://localhost:8000/api/v1/novels/${finalNovelId}`);
-          
-          if (response.ok) {
-            const data = await response.json();
-            setNovel(data);
-          } else {
-            setError('小说不存在或无法访问');
-          }
+          const data = await apiGet(`/api/v1/novels/${finalNovelId}`);
+          setNovel(data);
         } catch (error) {
           console.error('Failed to fetch novel:', error);
           setError('获取小说数据失败');
@@ -192,7 +187,4 @@ export default function VisualizationPage({
   );
 }
 
-// 临时的 Label 组件
-function Label({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <label className={className}>{children}</label>;
-}
+

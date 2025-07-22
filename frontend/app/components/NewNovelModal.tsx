@@ -1,5 +1,6 @@
 'use client';
 
+import { apiPost } from '@/lib/api-config';
 import { useState } from 'react';
 
 interface NewNovelModalProps {
@@ -24,10 +25,8 @@ export default function NewNovelModal({ isOpen, onClose, onNovelCreated }: NewNo
     setError(null);
 
     try {
-      const response = await fetch('http://localhost:8000/api/v1/novels', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, high_level_concept: concept }),
+      const response = await apiPost('http://localhost:8000/api/v1/novels', {
+        title, high_level_concept: concept
       });
 
       if (response.ok) {

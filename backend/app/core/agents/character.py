@@ -1,7 +1,6 @@
-import json
 import re
 from .base import BaseAgent
-from ...db.models.novel import Chapter
+from ...models.novel import Chapter
 from ...services.llm_service import LLMService
 
 def _extract_json_from_markdown(text: str) -> str:

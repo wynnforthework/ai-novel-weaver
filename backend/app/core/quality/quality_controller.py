@@ -1,7 +1,7 @@
 from typing import Dict, List, Any, Optional, Tuple
 import logging
 import json
-from ...db.models.novel import Novel, Volume, Arc, Chapter
+from ...models.novel import Novel, Volume, Arc, Chapter
 from ..agents.analysis import NovelAnalysisAgent
 from ..agents.improve import GenericImproveAgent
 from ...services.llm_service import LLMService

@@ -1,3 +1,4 @@
+import { apiPost } from '@/lib/api-config';
 import React, { useState, useRef } from 'react';
 
 interface AnalysisResult {
@@ -82,9 +83,8 @@ const BookAnalysisWorkbench: React.FC = () => {
             const formData = new FormData();
             formData.append('file', file);
 
-            const response = await fetch('http://localhost:8000/api/v1/book-analysis/analyze', {
-                method: 'POST',
-                body: formData,
+            const response = await apiPost('/api/v1/book-analysis/analyze', {
+                formData,
             });
 
             if (!response.ok) {

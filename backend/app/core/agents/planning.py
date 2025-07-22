@@ -1,7 +1,7 @@
 import json
 from .base import BaseAgent
 from ...services.llm_service import LLMService
-from ...db.models.novel import Novel
+from ...models.novel import Novel
 
 class PlanningEvaluationAgent(BaseAgent):
     """

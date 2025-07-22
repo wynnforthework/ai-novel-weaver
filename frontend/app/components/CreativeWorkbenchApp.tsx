@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { Loader2 } from 'lucide-react';
+import { apiGet, apiFetch } from '../../lib/api-config';
 
 interface Novel {
   id: number;
@@ -89,22 +90,18 @@ const CreativeWorkbenchApp = ({ initialNovel, onNovelUpdate, initialStage }: Cre
     setIsLoading(true);
     try {
       console.log('Updating novel data for ID:', novel.id);
-      const response = await fetch(`http://localhost:8000/api/v1/novels/${novel.id}`);
-      if (response.ok) {
-        const updatedNovel = await response.json();
+      try {
+        const updatedNovel = await apiGet(`/api/v1/novels/${novel.id}`);
         console.log('Novel updated:', updatedNovel);
         setNovel(updatedNovel);
-      } else {
-        console.error('Failed to fetch novel:', response.status, response.statusText);
+      } catch (error) {
+        console.error('Failed to fetch novel:', error);
         // 如果单个小说接口失败，尝试从列表接口获取
-        const listResponse = await fetch('http://localhost:8000/api/v1/novels/debug/simple');
-        if (listResponse.ok) {
-          const novels = await listResponse.json();
-          const updatedNovel = novels.find((n: Novel) => n.id === novel.id);
-          if (updatedNovel) {
-            console.log('Novel updated from list:', updatedNovel);
-            setNovel(updatedNovel);
-          }
+        const novels = await apiGet('/api/v1/novels/');
+        const updatedNovel = novels.find((n: Novel) => n.id === novel.id);
+        if (updatedNovel) {
+          console.log('Novel updated from list:', updatedNovel);
+          setNovel(updatedNovel);
         }
       }
     } catch (error) {

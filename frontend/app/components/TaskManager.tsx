@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { apiDelete, apiGet,apiPost } from '../../lib/api-config';
 
 // 任务状态枚举
 export enum TaskStatus {
@@ -58,12 +59,7 @@ export default function TaskManager({ novelId, onTaskCompleted }: TaskManagerPro
         params.append('novel_id', novelId.toString());
       }
       
-      const response = await fetch(`http://localhost:8000/api/v1/tasks/?${params}`);
-      if (!response.ok) {
-        throw new Error('获取任务列表失败');
-      }
-      
-      const data = await response.json();
+      const data = await apiGet(`/api/v1/tasks/?${params}`);
       setTasks(data.tasks || []);
     } catch (err) {
       console.error('获取任务列表失败:', err);
@@ -76,9 +72,7 @@ export default function TaskManager({ novelId, onTaskCompleted }: TaskManagerPro
   // 取消任务
   const cancelTask = async (taskId: string) => {
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/tasks/${taskId}/cancel`, {
-        method: 'POST'
-      });
+      const response = await apiPost(`/api/v1/tasks/${taskId}/cancel`);
       
       if (!response.ok) {
         throw new Error('取消任务失败');
@@ -98,9 +92,7 @@ export default function TaskManager({ novelId, onTaskCompleted }: TaskManagerPro
     }
 
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/tasks/${taskId}`, {
-        method: 'DELETE'
-      });
+      const response = await apiDelete(`/api/v1/tasks/${taskId}`);
       
       if (!response.ok) {
         throw new Error('删除任务失败');
@@ -183,12 +175,7 @@ export default function TaskManager({ novelId, onTaskCompleted }: TaskManagerPro
           params.append('novel_id', novelId.toString());
         }
         
-        const response = await fetch(`http://localhost:8000/api/v1/tasks/?${params}`);
-        if (!response.ok) {
-          throw new Error('获取任务列表失败');
-        }
-        
-        const data = await response.json();
+        const data = await apiGet(`/api/v1/tasks/?${params}`);
         setTasks(data.tasks || []);
       } catch (err) {
         console.error('获取任务列表失败:', err);

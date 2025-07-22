@@ -1,6 +1,6 @@
 import json
 from typing import Dict, List, Any, Optional
-from ...db.models.novel import Novel, Volume, Arc, Chapter
+from ...models.novel import Novel, Volume, Arc, Chapter
 
 class MemoryManager:
     """

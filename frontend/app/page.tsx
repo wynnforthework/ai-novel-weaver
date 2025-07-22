@@ -74,11 +74,8 @@ function HomeContent() {
     try {
       setIsLoading(true);
       console.log('Fetching novels...');
-      const response = await fetch('http://localhost:8000/api/v1/novels/debug/simple');
-      if (!response.ok) {
-        throw new Error('Failed to fetch novels');
-      }
-      const data = await response.json();
+      const { apiGet } = await import('../lib/api-config');
+      const data = await apiGet('/api/v1/novels/');
       console.log('Fetched novels:', data);
       setNovels(data);
 
@@ -154,7 +151,8 @@ function HomeContent() {
     }
 
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/novels/${novelId}`, {
+      const { apiFetch } = await import('../lib/api-config');
+      const response = await apiFetch(`/api/v1/novels/${novelId}`, {
         method: 'DELETE',
       });
 

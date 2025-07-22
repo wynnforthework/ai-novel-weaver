@@ -11,6 +11,7 @@ import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { Upload, FileText, Eye, Trash2, Download, BookOpen, Users, Globe, FileCheck } from 'lucide-react';
 import PageLayout from './layout/PageLayout';
+import { apiGet, apiPost, apiFetch }from '../../lib/api-config';
 
 interface PlotSegment {
   id: string;
@@ -99,7 +100,7 @@ export default function BookAnalysisWorkbench() {
 
   const loadAnalysisList = async () => {
     try {
-      const response = await fetch('http://localhost:8000/api/v1/book-analysis/list');
+      const response = await apiGet('/api/v1/book-analysis/list');
       if (response.ok) {
         const data = await response.json();
         setAnalysisList(data);
@@ -129,9 +130,8 @@ export default function BookAnalysisWorkbench() {
       const formData = new FormData();
       formData.append('file', file);
 
-      const response = await fetch('http://localhost:8000/api/v1/book-analysis/upload', {
-        method: 'POST',
-        body: formData,
+      const response = await apiPost('/api/v1/book-analysis/upload', {
+        formData,
       });
 
       if (response.ok) {
@@ -156,15 +156,9 @@ export default function BookAnalysisWorkbench() {
     setAnalyzing(true);
     setAnalysisStatus('processing');
     try {
-      const response = await fetch('http://localhost:8000/api/v1/book-analysis/analyze', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      const response = await apiPost('/api/v1/book-analysis/analyze', {
           analysis_id: id,
           analysis_type: 'full'
-        }),
       });
 
       if (response.ok) {
@@ -183,7 +177,7 @@ export default function BookAnalysisWorkbench() {
 
   const checkAnalysisStatus = async (id: string) => {
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/book-analysis/status/${id}`);
+      const response = await apiGet('/api/v1/book-analysis/status/${id}');
       if (response.ok) {
         const data = await response.json();
         setAnalysisStatus(data.status);
@@ -205,7 +199,7 @@ export default function BookAnalysisWorkbench() {
 
   const loadAnalysisResult = async (id: string) => {
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/book-analysis/result/${id}`);
+      const response = await apiGet('/api/v1/book-analysis/result/${id}');
       if (response.ok) {
         const data = await response.json();
         setAnalysisResult(data);

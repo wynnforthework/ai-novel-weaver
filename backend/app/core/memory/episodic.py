@@ -1,6 +1,6 @@
 from typing import List, Dict, Any
 from .base import MemoryLayer
-from ...db.models.novel import Chapter
+from ...models.novel import Chapter
 
 class EpisodicLayer(MemoryLayer):
     """

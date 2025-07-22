@@ -8,7 +8,7 @@ from datetime import datetime
 import json
 import logging
 
-from ..db.models.novel import Novel
+from ..models.novel import Novel
 from ..services.llm_service import LLMService
 from ..agents.planning import StoryBlueprintAgent, ArcOutlineAgent
 from ..agents.creation import SummaryAgent
@@ -832,7 +832,7 @@ class NovelStructureService:
                                      target_volumes: int, target_chapters: int, 
                                      chapters_per_arc: int):
         """确保小说有正确的卷结构"""
-        from ..db.models.novel import Volume, Arc, Chapter
+        from ..models.novel import Volume, Arc, Chapter
         
         # 计算每卷应有的章节数
         chapters_per_volume = target_chapters // target_volumes
@@ -896,7 +896,7 @@ class NovelStructureService:
                                                  target_volumes: int, target_chapters: int, 
                                                  chapters_per_arc: int):
         """根据目标章节数确保小说有正确的卷结构"""
-        from ..db.models.novel import Volume, Arc, Chapter
+        from ..models.novel import Volume, Arc, Chapter
         
         # 计算分配
         chapters_per_volume = target_chapters // target_volumes

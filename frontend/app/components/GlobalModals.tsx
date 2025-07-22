@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import OnboardingGuide from './OnboardingGuide';
+import { apiPost } from '@/lib/api-config';
 
 interface GlobalModalsProps {
   children: React.ReactNode;
@@ -42,17 +43,12 @@ export function GlobalModals({ children }: GlobalModalsProps) {
     const summary = formData.get('summary') as string;
 
     try {
-      const response = await fetch('http://localhost:8000/api/v1/novels/', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      const response = await apiPost('/api/v1/novels/', {
+
           title,
           summary,
           content: '',
           version: 1
-        }),
       });
 
       if (response.ok) {

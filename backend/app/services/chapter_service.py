@@ -6,7 +6,7 @@ from typing import List, Optional, Dict, Any
 from sqlalchemy.orm import Session
 from ..schemas.novel import ChapterCreateConfig, ChapterRegenerateConfig, Chapter, ChapterBulkCreateConfig
 from ..crud import chapter as chapter_crud, arc as arc_crud
-from ..db.models.novel import Novel as NovelORM, Arc as ArcORM, Chapter as ChapterORM
+from ..models.novel import Novel as NovelORM, Arc as ArcORM, Chapter as ChapterORM
 from .llm_service import LLMService, get_llm_service_with_settings
 from .context_assembler import ContextAssembler
 from ..core.agents.content import ContentAgent

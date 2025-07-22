@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import AutoGenerationModal, { AutoGenerationConfig } from './AutoGenerationModal';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -19,8 +18,6 @@ import {
 
 
 // Import existing components that we'll integrate
-import NovelTabs from './NovelTabs';
-import VisualizationView from './VisualizationView';
 
 // Import new workbench components
 import IdeaIncubator from './workbench/IdeaIncubator';
@@ -90,10 +87,8 @@ enum CreativeStage {
 
 export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWorkbenchProps) {
     console.log('CreativeWorkbench rendered with novel:', novel.id, novel.title);
-    const router = useRouter();
     const [currentStage, setCurrentStage] = useState<CreativeStage>(CreativeStage.CONTENT_CREATION);
     const [leftPanelCollapsed, setLeftPanelCollapsed] = useState(false);
-    const [rightPanelCollapsed, setRightPanelCollapsed] = useState(false);
     const [selectedChapterId, setSelectedChapterId] = useState<number | null>(null);
     const [selectedChapter, setSelectedChapter] = useState<Chapter | null>(null);
 
@@ -241,7 +236,7 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
     };
 
     // 处理创意扩展结果
-    const handleIdeaExpanded = (expandedIdea: any) => {
+    const handleIdeaExpanded = () => {
         // 切换到小说设计阶段，并应用扩展的创意
         setCurrentStage(CreativeStage.NOVEL_DESIGN);
         // 这里可以将扩展的创意数据传递给小说设计组件

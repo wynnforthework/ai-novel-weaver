@@ -6,7 +6,6 @@ from enum import Enum
 from dataclasses import dataclass
 from datetime import datetime
 
-from ...db.models.novel import Novel, Volume, Arc, Chapter
 from ..memory.memory_manager import MemoryManager
 from ..agents.blueprint import StoryBlueprintAgent
 from ..agents.arc import ArcOutlineAgent
@@ -31,7 +30,7 @@ from ..agents.style_monitor import StyleMonitorAgent
 from ..agents.simulated_reader import SimulatedReaderAgent
 from ...services.llm_service import LLMService
 from sqlalchemy.orm import Session
-from ...db.models.novel import Novel as NovelORM, Volume as VolumeORM, Arc as ArcORM, Chapter as ChapterORM
+from ...models.novel import Novel as NovelORM, Volume as VolumeORM, Arc as ArcORM, Chapter as ChapterORM
 
 logger = logging.getLogger(__name__)
 
@@ -367,7 +366,7 @@ class AgentCoordinator:
                 "message": str(e)
             }
     
-    def plan_next_step(self, novel: Novel) -> str:
+    def plan_next_step(self, novel: NovelORM) -> str:
         """
         规划下一步创作行动
         
@@ -384,7 +383,7 @@ class AgentCoordinator:
         
         return decision
     
-    def create_arc_outline(self, volume: Volume) -> str:
+    def create_arc_outline(self, volume: VolumeORM) -> str:
         """
         创建情节弧线大纲
         
@@ -407,7 +406,7 @@ class AgentCoordinator:
         
         return arc_outline
 
-    def analyze_chapter(self, chapter: Chapter, db=None) -> Dict:
+    def analyze_chapter(self, chapter: ChapterORM, db=None) -> Dict:
         """
         分析章节，提取世界状态和角色信息
         
@@ -599,7 +598,7 @@ class AgentCoordinator:
         
         return temp_chapter
 
-    def analyze_novel_quality(self, novel: Novel) -> Dict:
+    def analyze_novel_quality(self, novel: NovelORM) -> Dict:
         """
         分析小说质量
         
@@ -619,7 +618,7 @@ class AgentCoordinator:
         
         return analysis_result
     
-    def improve_chapter(self, chapter: Chapter, feedback: List[str], language: str, word_count_min: int, word_count_max: int) -> str:
+    def improve_chapter(self, chapter: ChapterORM, feedback: List[str], language: str, word_count_min: int, word_count_max: int) -> str:
         """
         改进章节内容
         
@@ -1188,7 +1187,7 @@ class AgentCoordinator:
     
     # ==================== 新的流水线接口方法 ====================
     
-    async def create_chapter_with_pipeline(self, chapter: Chapter, novel: Novel, 
+    async def create_chapter_with_pipeline(self, chapter: ChapterORM, novel: NovelORM, 
                                          language: str = "Chinese", 
                                          word_count_min: int = 1000, 
                                          word_count_max: int = 3000,

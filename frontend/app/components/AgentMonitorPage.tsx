@@ -36,7 +36,8 @@ export default function AgentMonitorPage({
     if (finalTaskId) {
       const fetchProgress = async () => {
         try {
-          const response = await fetch(`http://localhost:8000/api/v1/auto-novel/progress/${finalTaskId}`);
+          const { apiFetch } = await import('../../lib/api-config');
+          const response = await apiFetch(`/api/v1/auto-novel/progress/${finalTaskId}`);
           if (response.ok) {
             const data = await response.json();
             setProgress(data);

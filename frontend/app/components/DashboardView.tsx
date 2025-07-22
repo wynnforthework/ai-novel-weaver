@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import VisualizationDashboardWidget from './VisualizationDashboardWidget';
+import { apiGet } from '@/lib/api-config';
 
 interface Novel {
   id: number;
@@ -17,7 +18,7 @@ export default function DashboardView({ novels = [], isLoading = false }: Dashbo
   // Fetch recent novels if not provided
   useEffect(() => {
     if (!Array.isArray(novels) || novels.length === 0) {
-      fetch("http://localhost:8000/api/v1/novels/debug/simple")
+      apiGet("/api/v1/novels/")
         .then((res) => res.json())
         .then((data) => {
           setRecentNovels(data);
@@ -44,7 +45,7 @@ export default function DashboardView({ novels = [], isLoading = false }: Dashbo
               novels={recentNovels}
               onRefresh={() => {
                 // Refresh novels data
-                fetch("http://localhost:8000/api/v1/novels/debug/simple")
+                apiGet("/api/v1/novels/")
                   .then((res) => res.json())
                   .then((data) => {
                     setRecentNovels(data);

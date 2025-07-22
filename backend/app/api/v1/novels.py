@@ -1,5 +1,5 @@
-from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 import asyncio
 
@@ -36,126 +36,6 @@ def test_endpoint():
     """
     return {"message": "Test endpoint works"}
 
-@router.get("/debug/simple")
-def read_novels_simple():
-    """
-    Simple novels endpoint without dependency injection
-    """
-    try:
-        from ...db.session import SessionLocal
-        from ...crud import novel as novel_crud
-        
-        db = SessionLocal()
-        try:
-            novels = novel_crud.get_novels(db, skip=0, limit=100)
-            # Convert to simple dict to avoid serialization issues
-            result = []
-            for novel in novels:
-                result.append({
-                    "id": novel.id,
-                    "title": novel.title,
-                    "high_level_concept": novel.high_level_concept,
-                    "config": novel.config or {},
-                    "volumes": [
-                        {
-                            "id": vol.id,
-                            "title": vol.title,
-                            "blueprint": vol.blueprint,
-                            "arcs": [
-                                {
-                                    "id": arc.id,
-                                    "title": arc.title,
-                                    "summary": arc.summary,
-                                    "chapters": [
-                                        {
-                                            "id": ch.id,
-                                            "title": ch.title,
-                                            "summary": ch.summary,
-                                            "content": ch.content,
-                                            "version": ch.version
-                                        } for ch in arc.chapters
-                                    ]
-                                } for arc in vol.arcs
-                            ]
-                        } for vol in novel.volumes
-                    ]
-                })
-            return result
-        finally:
-            db.close()
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        return {"error": str(e)}
-
-@router.get("/debug/detailed")
-def read_novels_debug(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
-    """
-    Debug novels endpoint with detailed error info
-    """
-    try:
-        novels = novel_crud.get_novels(db, skip=skip, limit=limit)
-        print(f"Retrieved {len(novels)} novels from database")
-        
-        # Try to serialize each novel individually to find the problematic one
-        result = []
-        for i, novel in enumerate(novels):
-            try:
-                # Test serialization
-                novel_dict = {
-                    "id": novel.id,
-                    "title": novel.title,
-                    "high_level_concept": novel.high_level_concept,
-                    "config": novel.config,
-                    "volumes": []
-                }
-                
-                # Test volumes serialization
-                for volume in novel.volumes:
-                    volume_dict = {
-                        "id": volume.id,
-                        "title": volume.title,
-                        "blueprint": volume.blueprint,
-                        "arcs": []
-                    }
-                    
-                    # Test arcs serialization
-                    for arc in volume.arcs:
-                        arc_dict = {
-                            "id": arc.id,
-                            "title": arc.title,
-                            "summary": arc.summary,
-                            "chapters": []
-                        }
-                        
-                        # Test chapters serialization
-                        for chapter in arc.chapters:
-                            chapter_dict = {
-                                "id": chapter.id,
-                                "title": chapter.title,
-                                "summary": chapter.summary,
-                                "content": chapter.content,
-                                "version": chapter.version
-                            }
-                            arc_dict["chapters"].append(chapter_dict)
-                        
-                        volume_dict["arcs"].append(arc_dict)
-                    
-                    novel_dict["volumes"].append(volume_dict)
-                
-                result.append(novel_dict)
-                print(f"Successfully serialized novel {i+1}: {novel.title}")
-                
-            except Exception as e:
-                print(f"Error serializing novel {i+1} ({novel.title}): {e}")
-                return {"error": f"Serialization error in novel {i+1}: {str(e)}"}
-        
-        return {"novels": result, "count": len(result)}
-        
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        return {"error": str(e), "traceback": traceback.format_exc()}
 
 @router.get("/")
 def read_novels(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
@@ -323,63 +203,7 @@ def kickstart_novel_endpoint(novel_id: int, db: Session = Depends(get_db)):
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e)) 
 
-@router.get("/debug/simple", response_model=List[dict])
-def read_novels_simple(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
-    """
-    Retrieve all novels with complete data structure for debugging.
-    """
-    try:
-        novels = db.query(novel_crud.models.Novel).offset(skip).limit(limit).all()
-        result = []
-        for novel in novels:
-            # Load volumes
-            volumes = db.query(novel_crud.models.Volume).filter(novel_crud.models.Volume.novel_id == novel.id).all()
-            volumes_data = []
-            for volume in volumes:
-                # Load arcs for each volume
-                arcs = db.query(novel_crud.models.Arc).filter(novel_crud.models.Arc.volume_id == volume.id).all()
-                arcs_data = []
-                for arc in arcs:
-                    # Load chapters for each arc
-                    chapters = db.query(novel_crud.models.Chapter).filter(novel_crud.models.Chapter.arc_id == arc.id).all()
-                    chapters_data = []
-                    for chapter in chapters:
-                        chapters_data.append({
-                            "id": chapter.id,
-                            "title": chapter.title,
-                            "summary": chapter.summary,
-                            "content": chapter.content,
-                            "version": chapter.version
-                        })
-                    arcs_data.append({
-                        "id": arc.id,
-                        "title": arc.title,
-                        "summary": arc.summary,
-                        "chapters": chapters_data
-                    })
-                volumes_data.append({
-                    "id": volume.id,
-                    "title": volume.title,
-                    "summary": volume.summary,
-                    "blueprint": volume.blueprint,
-                    "arcs": arcs_data
-                })
-            
-            result.append({
-                "id": novel.id,
-                "title": novel.title,
-                "high_level_concept": novel.high_level_concept,
-                "config": novel.config,
-                "volumes": volumes_data
-            })
-        return result
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to retrieve novels: {str(e)}"
-        ) 
+
 
 @router.post("/{novel_id}/expand-idea")
 async def expand_idea(novel_id: int,request: IdeaExpansionRequest,db: Session = Depends(get_db)
@@ -485,7 +309,6 @@ async def export_novel(novel_id: int, export_request: dict, db: Session = Depend
         export_text = "\n".join(content)
         
         if export_format == 'txt':
-            from fastapi.responses import Response
             return Response(
                 content=export_text.encode('utf-8'),
                 media_type='text/plain; charset=utf-8',
@@ -495,7 +318,6 @@ async def export_novel(novel_id: int, export_request: dict, db: Session = Depend
             )
         else:
             # 其他格式暂时返回文本格式
-            from fastapi.responses import Response
             return Response(
                 content=export_text.encode('utf-8'),
                 media_type='text/plain; charset=utf-8',

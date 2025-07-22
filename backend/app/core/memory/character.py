@@ -1,7 +1,7 @@
 import json
 from typing import List, Dict, Any, Optional
 from .base import MemoryLayer
-from ...db.models.novel import Chapter
+from ...models.novel import Chapter
 from ...core.agents.character import CharacterAgent
 from deepmerge import always_merger
 

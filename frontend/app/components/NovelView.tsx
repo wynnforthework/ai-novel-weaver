@@ -6,6 +6,7 @@ import VisualizationView from './VisualizationView';
 import VisualizationQuickAccess from './VisualizationQuickAccess';
 import ContextMenu, { useContextMenu } from './ContextMenu';
 import { useRouter } from 'next/navigation';
+import { apiGet, apiPost, apiFetch, apiDelete, apiPut } from '../../lib/api-config';
 
 // Corresponds to backend/app/schemas/novel.py
 export interface Chapter {
@@ -87,15 +88,9 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
     if (!editingChapter) return;
 
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/chapters/${editingChapter.id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      const response = await apiPut(`/api/v1/chapters/${editingChapter.id}`, {
           title: editingChapter.title,
           summary: editingChapter.summary // Summary is also required by the endpoint
-        }),
       });
 
       if (!response.ok) {
@@ -112,9 +107,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
   const handleCreateChapter = async (arcId: number) => {
     const executeAction = async () => {
       try {
-        const response = await fetch(`http://localhost:8000/api/v1/chapters/arcs/${arcId}/chapters`, {
-          method: 'POST',
-        });
+        const response = await apiPost(`/api/v1/chapters/arcs/${arcId}/chapters`);
 
         if (!response.ok) {
           throw new Error('Failed to create chapter');
@@ -165,17 +158,12 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
     const executeAction = async () => {
       setIsCreatingOutline(true);
       try {
-        const response = await fetch(`http://localhost:8000/api/v1/chapters/arcs/${arcId}/chapters/outline`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
+        const response = await apiPost(`/api/v1/chapters/arcs/${arcId}/chapters/outline`, {
+
             title: '',
             summary: '',
             word_count_min: 300,
             word_count_max: 1000
-          }),
         });
 
         if (!response.ok) {
@@ -199,15 +187,10 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
       setIsCreatingContent(true);
       setCreatingContentForChapter(chapterId);
       try {
-        const response = await fetch(`http://localhost:8000/api/v1/chapters/${chapterId}/content`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
+        const response = await apiPost(`/api/v1/chapters/${chapterId}/content`, {
+
             word_count_min: 300,
             word_count_max: 1000
-          }),
         });
 
         if (!response.ok) {
@@ -237,17 +220,12 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
 
     setIsCreatingOutline(true);
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/chapters/arcs/${arcId}/chapters/outline`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      const response = await apiPost(`/api/v1/chapters/arcs/${arcId}/chapters/outline`, {
+
           title: '',
           summary: '',
           word_count_min: 300,
           word_count_max: 1000
-        }),
       });
 
       if (!response.ok) {
@@ -274,15 +252,10 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
     setIsCreatingContent(true);
     setCreatingContentForChapter(chapterId);
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/chapters/${chapterId}/content`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      const response = await apiPost(`/api/v1/chapters/${chapterId}/content`, {
+
           word_count_min: 300,
           word_count_max: 1000
-        }),
       });
 
       if (!response.ok) {
@@ -377,9 +350,8 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
   const handleDeleteChapter = async (chapterId: number) => {
     if (window.confirm('您确定要删除这个章节吗？')) {
       try {
-        const response = await fetch(`http://localhost:8000/api/v1/chapters/${chapterId}`, {
-          method: 'DELETE',
-        });
+        
+        const response = await apiDelete(`/api/v1/chapters/${chapterId}`);
 
         if (!response.ok) {
           throw new Error('Failed to delete chapter');
@@ -395,9 +367,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
   const handleKickstartNovel = async () => {
     setIsKickstarting(true);
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/novels/${novel.id}/kickstart`, {
-        method: 'POST',
-      });
+      const response = await apiPost(`/api/v1/novels/${novel.id}/kickstart`);
 
       if (!response.ok) {
         const errorData = await response.json();
@@ -468,7 +438,7 @@ export default function NovelView({ novel, onNovelUpdate, onSelectChapter, onCre
       await new Promise(resolve => setTimeout(resolve, 1000));
 
       // 重新获取小说数据
-      const response = await fetch(`http://localhost:8000/api/v1/novels/debug/simple`);
+      const response = await apiGet(`/api/v1/novels/`);
       const novels = await response.json();
       const updatedNovel = novels.find((n: any) => n.id === novel.id);
 

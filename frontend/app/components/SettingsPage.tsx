@@ -22,6 +22,7 @@ import {
   CheckCircle
 } from 'lucide-react';
 import AppLayout from './layout/AppLayout';
+import { apiGet, apiPost } from '../../lib/api-config';
 
 interface CustomProvider {
   id: string;
@@ -125,22 +126,16 @@ export default function SettingsPage() {
   // 加载设置
   useEffect(() => {
     const loadSettings = async () => {
+      // 优先从后端加载设置
+      console.log('🔄 Loading settings from backend...');
       try {
-        // 优先从后端加载设置
-        console.log('🔄 Loading settings from backend...');
-        const response = await fetch('http://localhost:8000/api/v1/settings/llm-settings');
+        const backendSettings = await apiGet('/api/v1/settings/llm-settings');
+        console.log('✅ Loaded settings from backend:', backendSettings);
+        setSettings({ ...DEFAULT_SETTINGS, ...backendSettings });
 
-        if (response.ok) {
-          const backendSettings = await response.json();
-          console.log('✅ Loaded settings from backend:', backendSettings);
-          setSettings({ ...DEFAULT_SETTINGS, ...backendSettings });
-
-          // 同步到localStorage作为备份
-          localStorage.setItem('llm_settings', JSON.stringify(backendSettings));
-          return;
-        } else {
-          console.warn('⚠️ Failed to load from backend, trying localStorage...');
-        }
+        // 同步到localStorage作为备份
+        localStorage.setItem('llm_settings', JSON.stringify(backendSettings));
+        return;
       } catch (error) {
         console.warn('⚠️ Backend not available, trying localStorage:', error);
       }
@@ -173,12 +168,8 @@ export default function SettingsPage() {
 
       // 发送到后端API
       console.log('🚀 Sending settings to backend:', settings);
-      const response = await fetch('http://localhost:8000/api/v1/settings/llm-settings', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(settings)
+      const response = await apiPost('/api/v1/settings/llm-settings', {
+        settings
       });
 
       if (response.ok) {
@@ -272,9 +263,9 @@ export default function SettingsPage() {
   };
 
   return (
-    <AppLayout 
-      navigationType="modern" 
-      layoutType="page" 
+    <AppLayout
+      navigationType="modern"
+      layoutType="page"
       currentView="settings"
     >
       <div className="space-y-6">
@@ -289,7 +280,7 @@ export default function SettingsPage() {
               配置AI模型、任务设置和系统偏好
             </p>
           </div>
-          
+
           {/* 当前配置状态 */}
           <div className="flex items-center gap-4">
             {/* 当前模式 */}
@@ -350,8 +341,8 @@ export default function SettingsPage() {
                 {/* 模式选择 */}
                 <div className="space-y-3">
                   <Label>模型选择模式</Label>
-                  <Select 
-                    value={settings.mode} 
+                  <Select
+                    value={settings.mode}
                     onValueChange={(value: 'auto' | 'manual') => updateSettings('mode', value)}
                   >
                     <SelectTrigger>
@@ -383,7 +374,7 @@ export default function SettingsPage() {
                 {/* 默认模型设置 */}
                 <div className="space-y-4">
                   <h3 className="text-lg font-semibold">默认模型配置</h3>
-                  
+
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>默认模型</Label>
@@ -786,7 +777,7 @@ export default function SettingsPage() {
             <RotateCcw className="w-4 h-4" />
             重置为默认
           </Button>
-          
+
           <Button
             onClick={handleSave}
             disabled={isSaving}

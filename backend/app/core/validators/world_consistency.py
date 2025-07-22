@@ -2,7 +2,7 @@ import json
 from typing import Dict, Any
 from .base import BaseValidator, ValidationResult
 from ...services.llm_service import LLMService
-from ...db.models.novel import Chapter
+from ...models.novel import Chapter
 
 class WorldConsistencyValidator(BaseValidator):
     """

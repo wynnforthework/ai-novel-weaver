@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 from typing import Optional
-from ..db.models import novel as models
+from ..models import novel as models
 
 def get_chapter(db: Session, chapter_id: int):
     return db.query(models.Chapter).filter(models.Chapter.id == chapter_id).first()

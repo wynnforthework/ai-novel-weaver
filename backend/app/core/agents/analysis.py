@@ -1,6 +1,6 @@
 from .base import BaseAgent
 from ...services.llm_service import LLMService, TaskType
-from ...db.models.novel import Novel as NovelORM
+from ...models.novel import Novel as NovelORM
 import json
 import logging
 

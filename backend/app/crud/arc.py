@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Session, joinedload
-from ..db.models import novel as models
+from ..models import novel as models
 
 def get_arc(db: Session, arc_id: int):
     """

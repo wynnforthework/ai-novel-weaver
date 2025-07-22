@@ -11,7 +11,7 @@ import time
 
 from ..core.orchestrator.agent_coordinator import AgentCoordinator
 from sqlalchemy.orm import Session
-from ..db.models.novel import Novel
+from ..models.novel import Novel
 from ..services.llm_service import LLMService, TaskType
 from ..services.novel_structure_service import NovelStructureService
 from ..crud.novel import create_novel

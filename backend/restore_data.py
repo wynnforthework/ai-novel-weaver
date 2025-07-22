@@ -4,7 +4,7 @@ import os
 sys.path.append(os.path.join(os.path.dirname(__file__)))
 
 from app.db.session import SessionLocal, engine, Base
-from app.db.models.novel import Novel, Volume, Arc, Chapter
+from app.models.novel import Novel, Volume, Arc, Chapter
 from app.db.models.inspiration import Inspiration
 import json
 

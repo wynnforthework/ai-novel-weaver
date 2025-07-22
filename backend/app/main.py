@@ -5,7 +5,6 @@ from .db.session import engine
 # 导入所有模型以确保正确的关系映射
 from .db.models import memory as memory_model # Import memory models first
 from .models import novel as novel_model  # Import directly from models
-# from .models import character as character_model  # Import character models
 from .db.models import inspiration as inspiration_model # Import the new model
 from .db.models import task as task_model # Import task models
 

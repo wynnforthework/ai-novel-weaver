@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { apiGet, apiPost, apiPut } from '../../lib/api-config';
 
 // 导入小说数据结构
 interface Chapter {
@@ -368,7 +369,7 @@ export default function QualityScoreView({ novelId, novelTitle, onBack }: Qualit
   // 获取小说结构概览
   const fetchStructureOverview = async () => {
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/structure/novels/${novelId}/structure-overview`);
+      const response = await apiGet(`/api/v1/structure/novels/${novelId}/structure-overview`);
       if (!response.ok) {
         throw new Error('Failed to fetch structure overview');
       }
@@ -382,11 +383,7 @@ export default function QualityScoreView({ novelId, novelTitle, onBack }: Qualit
   // 获取质量指标
   const fetchQualityMetrics = async () => {
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/pipeline/novels/${novelId}/quality`);
-      if (!response.ok) {
-        throw new Error('Failed to fetch quality metrics');
-      }
-      const data = await response.json();
+      const data = await apiGet(`/api/v1/pipeline/novels/${novelId}/quality`);
       setMetrics(data);
     } catch (err) {
       console.error('Failed to fetch quality metrics:', err);
@@ -396,11 +393,7 @@ export default function QualityScoreView({ novelId, novelTitle, onBack }: Qualit
   // 获取Pipeline状态
   const fetchPipelineStatus = async () => {
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/pipeline/novels/${novelId}/pipeline/status`);
-      if (!response.ok) {
-        throw new Error('Failed to fetch pipeline status');
-      }
-      const data = await response.json();
+      const data = await apiGet(`/api/v1/pipeline/novels/${novelId}/pipeline/status`);
       setPipelineStatus(data);
     } catch (err) {
       console.error('Failed to fetch pipeline status:', err);
@@ -421,18 +414,13 @@ export default function QualityScoreView({ novelId, novelTitle, onBack }: Qualit
   const handleSaveConfig = async (config: Novel['config']) => {
     setIsSaving(true);
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/structure/novels/${novelId}/config`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      const response = await apiPut(`/api/v1/structure/novels/${novelId}/config`, {
           target_word_count: config.target_word_count,
           word_count_min: config.word_count_min,
           word_count_max: config.word_count_max,
           language: config.language,
           chapters_per_arc: config.chapters_per_arc,
-        }),
+        
       });
       
       if (!response.ok) {
@@ -451,7 +439,7 @@ export default function QualityScoreView({ novelId, novelTitle, onBack }: Qualit
   const handleSaveOutline = async (content: string) => {
     setIsSaving(true);
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/structure/novels/${novelId}/outline`, {
+      const response = await fetch(`/api/v1/structure/novels/${novelId}/outline`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -484,16 +472,11 @@ export default function QualityScoreView({ novelId, novelTitle, onBack }: Qualit
     
     setIsGenerating(true);
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/structure/novels/${novelId}/auto-generate`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      const response = await apiPost(`/api/v1/structure/novels/${novelId}/auto-generate`, {
+
           target_word_count: targetWordCount,
           chapters_per_arc: chaptersPerArc,
           force_regenerate: false,
-        }),
       });
       
       if (!response.ok) {

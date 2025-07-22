@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { apiGet, apiPost } from '../../lib/api-config';
 
 // 简单的SVG图标组件
 const PlayIcon = () => (

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { apiGet, apiPost, apiFetch } from '../../lib/api-config';
 
 // 类型定义
 interface ModelConfig {
@@ -133,11 +134,8 @@ export default function ModelSwitchingPanel({ isOpen, onClose }: ModelSwitchingP
   // 获取可用模型
   const fetchAvailableModels = async () => {
     try {
-      const response = await fetch('http://localhost:8000/api/v1/llm/models');
-      if (response.ok) {
-        const data = await response.json();
-        setAvailableModels(data);
-      }
+      const data = await apiGet('/api/v1/llm/models');
+      setAvailableModels(data);
     } catch (error) {
       console.error('Failed to fetch available models:', error);
     }
@@ -146,11 +144,8 @@ export default function ModelSwitchingPanel({ isOpen, onClose }: ModelSwitchingP
   // 获取在线模型
   const fetchOnlineModels = async () => {
     try {
-      const response = await fetch('http://localhost:8000/api/v1/llm/models/online');
-      if (response.ok) {
-        const data = await response.json();
-        setOnlineModels(data);
-      }
+      const data = await apiGet('/api/v1/llm/models/online');
+      setOnlineModels(data);
     } catch (error) {
       console.error('Failed to fetch online models:', error);
     }
@@ -160,23 +155,11 @@ export default function ModelSwitchingPanel({ isOpen, onClose }: ModelSwitchingP
   const handleRefreshModels = async () => {
     setIsRefreshing(true);
     try {
-      const response = await fetch('http://localhost:8000/api/v1/llm/models/refresh', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-
-      if (response.ok) {
-        const result = await response.json();
-        await fetchAvailableModels(); // 刷新可用模型列表
-        await fetchOnlineModels(); // 刷新在线模型列表
-        await fetchCurrentConfig(); // 刷新当前配置
-        alert(`模型列表刷新成功！获取了 ${result.models_count} 个模型。`);
-      } else {
-        const error = await response.json();
-        alert(`刷新失败: ${error.detail}`);
-      }
+      const result = await apiPost('/api/v1/llm/models/refresh');
+      await fetchAvailableModels(); // 刷新可用模型列表
+      await fetchOnlineModels(); // 刷新在线模型列表
+      await fetchCurrentConfig(); // 刷新当前配置
+      alert(`模型列表刷新成功！获取了 ${result.models_count} 个模型。`);
     } catch (error) {
       alert('刷新失败，请重试');
     } finally {
@@ -194,14 +177,8 @@ export default function ModelSwitchingPanel({ isOpen, onClose }: ModelSwitchingP
 
     setIsApplyingToAll(true);
     try {
-      const response = await fetch('http://localhost:8000/api/v1/llm/models/apply-to-all-tasks', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      const response = await apiPost('/api/v1/llm/models/apply-to-all-tasks', {
           model_id: targetModel,
-        }),
       });
 
       if (response.ok) {
@@ -222,7 +199,7 @@ export default function ModelSwitchingPanel({ isOpen, onClose }: ModelSwitchingP
   // 获取当前配置
   const fetchCurrentConfig = async () => {
     try {
-      const response = await fetch('http://localhost:8000/api/v1/llm/current-config');
+      const response = await apiGet('/api/v1/llm/current-config');
       if (response.ok) {
         const data = await response.json();
         setCurrentConfig(data);
@@ -235,7 +212,7 @@ export default function ModelSwitchingPanel({ isOpen, onClose }: ModelSwitchingP
   // 获取任务类型
   const fetchTaskTypes = async () => {
     try {
-      const response = await fetch('http://localhost:8000/api/v1/llm/task-types');
+      const response = await apiGet('/api/v1/llm/task-types');
       if (response.ok) {
         const data = await response.json();
         setTaskTypes(data);
@@ -248,7 +225,7 @@ export default function ModelSwitchingPanel({ isOpen, onClose }: ModelSwitchingP
   // 获取模型预设
   const fetchModelPresets = async () => {
     try {
-      const response = await fetch('http://localhost:8000/api/v1/llm/presets');
+      const response = await apiPost('/api/v1/llm/presets');
       if (response.ok) {
         const data = await response.json();
         setModelPresets(data);
@@ -262,12 +239,7 @@ export default function ModelSwitchingPanel({ isOpen, onClose }: ModelSwitchingP
   const handleApplyPreset = async (presetId: string) => {
     setIsApplyingPreset(true);
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/llm/apply-preset?preset_id=${presetId}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
+      const response = await apiPost(`/api/v1/llm/apply-preset?preset_id=${presetId}`, );
 
       if (response.ok) {
         const result = await response.json();
@@ -304,16 +276,7 @@ export default function ModelSwitchingPanel({ isOpen, onClose }: ModelSwitchingP
   const handleSetModel = async (taskType: string, modelId: string) => {
     setIsSaving(true);
     try {
-      const response = await fetch('http://localhost:8000/api/v1/llm/set-model', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          task_type: taskType,
-          model_id: modelId,
-        }),
-      });
+      const response = await apiPost('/api/v1/llm/set-model');
 
       if (response.ok) {
         await fetchCurrentConfig(); // 刷新配置
@@ -334,12 +297,7 @@ export default function ModelSwitchingPanel({ isOpen, onClose }: ModelSwitchingP
     setIsTestingModel(true);
     setTestResult('');
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/llm/test-model?model_id=${modelId}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
+      const response = await apiPost(`/api/v1/llm/test-model?model_id=${modelId}`);
 
       if (response.ok) {
         const data = await response.json();
