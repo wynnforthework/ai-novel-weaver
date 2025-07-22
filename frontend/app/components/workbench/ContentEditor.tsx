@@ -269,11 +269,11 @@ export default function ContentEditor({
               <div className="p-4 border-b border-gray-200 bg-gray-50">
                 <h4 className="font-medium text-gray-800">章节大纲</h4>
               </div>
-              <div className="flex-1 p-4">
+              <div className="flex-1 p-4 overflow-y-auto">
                 <textarea
                   value={outline}
                   onChange={(e) => setOutline(e.target.value)}
-                  className="w-full h-full resize-none border border-gray-300 rounded p-3 focus:ring-2 focus:ring-blue-500"
+                  className="w-full h-full resize-none border border-gray-300 rounded p-3 focus:ring-2 focus:ring-blue-500 min-h-0"
                   placeholder="在这里编写章节大纲..."
                 />
               </div>
@@ -284,13 +284,13 @@ export default function ContentEditor({
               <div className="p-4 border-b border-gray-200 bg-gray-50">
                 <h4 className="font-medium text-gray-800">章节正文</h4>
               </div>
-              <div className="flex-1 p-4">
+              <div className="flex-1 p-4 overflow-y-auto">
                 <textarea
                   ref={contentRef}
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   onSelect={handleTextSelection}
-                  className="w-full h-full resize-none border border-gray-300 rounded p-3 focus:ring-2 focus:ring-blue-500"
+                  className="w-full h-full resize-none border border-gray-300 rounded p-3 focus:ring-2 focus:ring-blue-500 min-h-0"
                   placeholder="在这里编写章节内容..."
                 />
               </div>
@@ -299,13 +299,13 @@ export default function ContentEditor({
         )}
 
         {editMode === 'outline' && (
-          <div className="flex-1 p-6">
-            <div className="max-w-4xl mx-auto">
+          <div className="flex-1 p-6 overflow-y-auto">
+            <div className="max-w-4xl mx-auto h-full flex flex-col">
               <h3 className="text-xl font-semibold text-gray-800 mb-4">章节大纲编辑</h3>
               <textarea
                 value={outline}
                 onChange={(e) => setOutline(e.target.value)}
-                className="w-full h-96 resize-none border border-gray-300 rounded-lg p-4 focus:ring-2 focus:ring-blue-500"
+                className="flex-1 resize-none border border-gray-300 rounded-lg p-4 focus:ring-2 focus:ring-blue-500"
                 placeholder="详细描述这一章的情节发展、角色行为、场景设置等..."
               />
               <div className="mt-4 flex space-x-2">
@@ -329,7 +329,7 @@ export default function ContentEditor({
         )}
 
         {editMode === 'content' && (
-          <div className="flex-1 p-6">
+          <div className="flex-1 p-6 overflow-y-auto">
             <div className="max-w-4xl mx-auto h-full flex flex-col">
               <h3 className="text-xl font-semibold text-gray-800 mb-4">章节正文编辑</h3>
               <textarea
@@ -337,7 +337,7 @@ export default function ContentEditor({
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 onSelect={handleTextSelection}
-                className="flex-1 resize-none border border-gray-300 rounded-lg p-4 focus:ring-2 focus:ring-blue-500"
+                className="flex-1 resize-none border border-gray-300 rounded-lg p-4 focus:ring-2 focus:ring-blue-500 min-h-0"
                 placeholder="开始编写您的故事..."
               />
               
@@ -402,13 +402,13 @@ export default function ContentEditor({
         )}
 
         {editMode === 'immersive' && (
-          <div className="flex-1 bg-gray-900 text-gray-100 p-8">
-            <div className="max-w-4xl mx-auto h-full">
+          <div className="flex-1 bg-gray-900 text-gray-100 p-8 overflow-y-auto">
+            <div className="max-w-4xl mx-auto h-full flex flex-col">
               <textarea
                 ref={contentRef}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                className="w-full h-full resize-none bg-transparent border-none focus:outline-none text-lg leading-relaxed"
+                className="flex-1 resize-none bg-transparent border-none focus:outline-none text-lg leading-relaxed min-h-0"
                 placeholder="沉浸式写作模式 - 专注于您的创作..."
                 style={{ fontFamily: 'Georgia, serif' }}
               />

@@ -73,7 +73,7 @@ export default function AppLayout({
     switch (layoutType) {
       case 'full':
         return (
-          <div className={`min-h-screen ${className}`}>
+          <div className={`h-screen overflow-hidden ${className}`}>
             {children}
           </div>
         );
