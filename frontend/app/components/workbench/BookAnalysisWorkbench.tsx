@@ -1,4 +1,4 @@
-import { apiPost } from '@/lib/api-config';
+import { apiPostNoJson } from '@/lib/api-config';
 import React, { useState, useRef } from 'react';
 
 interface AnalysisResult {
@@ -83,7 +83,7 @@ const BookAnalysisWorkbench: React.FC = () => {
             const formData = new FormData();
             formData.append('file', file);
 
-            const response = await apiPost('/api/v1/book-analysis/analyze', {
+            const response = await apiPostNoJson('/api/v1/book-analysis/analyze', {
                 formData,
             });
 

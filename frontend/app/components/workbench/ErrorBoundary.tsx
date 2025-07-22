@@ -1,3 +1,4 @@
+import { apiPost } from '@/lib/api-config';
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 
 interface Props {
@@ -35,19 +36,13 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   reportError = async (error: Error, errorInfo: ErrorInfo) => {
     try {
-      await fetch('/api/v1/error-report', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      await apiPost('/api/v1/error-report', {
           message: error.message,
           stack: error.stack,
           componentStack: errorInfo.componentStack,
           timestamp: new Date().toISOString(),
           userAgent: navigator.userAgent,
           url: window.location.href
-        }),
       });
     } catch (reportError) {
       console.error('Failed to report error:', reportError);

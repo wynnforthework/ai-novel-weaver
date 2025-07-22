@@ -11,7 +11,7 @@ import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { Upload, FileText, Eye, Trash2, Download, BookOpen, Users, Globe, FileCheck } from 'lucide-react';
 import PageLayout from './layout/PageLayout';
-import { apiGet, apiPost, apiFetch }from '../../lib/api-config';
+import { apiGet, apiPost, apiPostNoJson }from '../../lib/api-config';
 
 interface PlotSegment {
   id: string;
@@ -130,7 +130,7 @@ export default function BookAnalysisWorkbench() {
       const formData = new FormData();
       formData.append('file', file);
 
-      const response = await apiPost('/api/v1/book-analysis/upload', {
+      const response = await apiPostNoJson('/api/v1/book-analysis/upload', {
         formData,
       });
 
