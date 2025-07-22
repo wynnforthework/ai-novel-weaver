@@ -662,18 +662,20 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                         )}
 
                         {currentStage === CreativeStage.CONTENT_CREATION && (
-                            <ContentEditor
-                                chapter={selectedChapter}
-                                chapters={allChapters}
-                                onChapterUpdate={handleChapterUpdate}
-                                onChapterSelect={handleChapterSelect}
-                                onChapterCreate={handleChapterCreate}
-                                isCreatingChapter={isCreatingChapter}
-                                onClose={() => {
-                                    setSelectedChapter(null);
-                                    setSelectedChapterId(null);
-                                }}
-                            />
+                            <div className="h-full overflow-y-auto">
+                                <ContentEditor
+                                    chapter={selectedChapter}
+                                    chapters={allChapters}
+                                    onChapterUpdate={handleChapterUpdate}
+                                    onChapterSelect={handleChapterSelect}
+                                    onChapterCreate={handleChapterCreate}
+                                    isCreatingChapter={isCreatingChapter}
+                                    onClose={() => {
+                                        setSelectedChapter(null);
+                                        setSelectedChapterId(null);
+                                    }}
+                                />
+                            </div>
                         )}
 
                         {currentStage === CreativeStage.PREVIEW_READING && (
