@@ -13,9 +13,10 @@ import {
   ChevronRight,
   Bot,
   BarChart3,
-  BookOpen
+  BookOpen,
+  Activity
 } from 'lucide-react';
-import WorkbenchAgentMonitor from './WorkbenchAgentMonitor';
+
 
 // Import existing components that we'll integrate
 import NovelTabs from './NovelTabs';
@@ -463,6 +464,18 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                         <Bot className="w-4 h-4" />
                         <span className="hidden sm:inline">自动生成</span>
                     </Button>
+
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => window.location.href = `/?view=agent_monitor&novelId=${novel.id}`}
+                        className="gap-2"
+                        title="查看智能体监控页面"
+                    >
+                        <Activity className="w-4 h-4" />
+                        <span className="hidden sm:inline">智能体监控</span>
+                    </Button>
+
                     <Button
                         variant="outline"
                         size="sm"
@@ -473,11 +486,6 @@ export default function CreativeWorkbench({ novel, onNovelUpdate }: CreativeWork
                         <BarChart3 className="w-4 h-4" />
                         <span className="hidden sm:inline">可视化</span>
                     </Button>
-
-                    <WorkbenchAgentMonitor
-                        novelId={novel.id}
-                        chapterId={selectedChapterId || undefined}
-                    />
 
                 </div>
             </div>
