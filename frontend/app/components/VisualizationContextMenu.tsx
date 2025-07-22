@@ -1,6 +1,6 @@
 import React from 'react';
 import { useRouter } from 'next/navigation';
-import { Chapter, Novel } from './NovelView';
+import { Chapter, Novel } from './VisualizationView';
 
 interface VisualizationContextMenuProps {
   novel: Novel;

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useReducer, useEffect } from 'react';
-import { Novel, Chapter } from '../NovelView';
+import { Novel, Chapter } from '../VisualizationView';
 
 // 定义状态类型
 interface WorkbenchState {

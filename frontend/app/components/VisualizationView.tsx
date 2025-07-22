@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Novel } from './NovelView';
 import VisualizationExportDialog from './VisualizationExportDialog';
 import VisualizationShareDialog from './VisualizationShareDialog';
 
@@ -40,6 +39,44 @@ interface VisualizationOptions {
   use_symbols: boolean;
   [key: string]: any; // For other specific options
 }
+
+// Define Novel type
+export interface Chapter {
+  id: number;
+  title: string;
+  summary: string;
+  content: string;
+  version: number;
+}
+
+export interface Arc {
+  id: number;
+  title: string;
+  summary: string;
+  chapters: Chapter[];
+}
+
+export interface Volume {
+  id: number;
+  title: string;
+  blueprint: string;
+  arcs: Arc[];
+}
+
+export interface NovelConfig {
+  language: string;
+  word_count_min: number;
+  word_count_max: number;
+}
+
+export interface Novel {
+  id: number;
+  title: string;
+  high_level_concept: string;
+  config: NovelConfig;
+  volumes: Volume[];
+}
+
 
 /**
  * VisualizationView Component - Accessibility Testing Notes
@@ -82,6 +119,8 @@ export default function VisualizationView({ novel, onNovelUpdate }: Visualizatio
   const mainContentRef = useRef<HTMLDivElement>(null);
   const skipLinkRef = useRef<HTMLAnchorElement>(null);
   const generateButtonRef = useRef<HTMLButtonElement>(null);
+
+
 
   // Use onNovelUpdate directly when needed
 

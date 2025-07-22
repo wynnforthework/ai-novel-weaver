@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import NovelView from './components/NovelView';
 
 import TaskManager from './components/TaskManager';
 import BookAnalysisWorkbench from './components/BookAnalysisWorkbench';
@@ -378,39 +377,6 @@ function HomeContent() {
           <CreativeWorkbenchApp
             initialNovel={selectedNovel}
             onNovelUpdate={handleNovelUpdate}
-          />
-        </AppLayout>
-      </PlatformProvider>
-    );
-  }
-
-  // 传统编辑器视图（保持现有功能）
-  if (view === 'editor' && selectedNovel) {
-    return (
-      <PlatformProvider>
-        <AppLayout
-          navigationType="top"
-          layoutType="container"
-          currentView="editor"
-          novelId={selectedNovel.id.toString()}
-          novelTitle={selectedNovel.title}
-        >
-          <div className="mb-4">
-            <a
-              href="/?view=list"
-              className="inline-flex items-center text-blue-600 hover:text-blue-800"
-            >
-              ← 返回小说列表
-            </a>
-          </div>
-
-          <NovelView
-            key={selectedNovel.id}
-            novel={selectedNovel}
-            onNovelUpdate={handleNovelUpdate}
-            onSelectChapter={handleSelectChapter}
-            onCreateChapter={handleCreateChapter}
-            isSubmitting={false}
           />
         </AppLayout>
       </PlatformProvider>

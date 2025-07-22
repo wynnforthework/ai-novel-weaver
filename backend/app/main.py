@@ -16,7 +16,7 @@ from .db.session import Base
 Base.metadata.create_all(bind=engine)
 
 
-from .api.v1 import novels, chapters, workspace, database, pipeline, novel_structure, llm_models, auto_novel
+from .api.v1 import novels, chapters, workspace, database, pipeline, llm_models, auto_novel
 from .api.v1 import book_analysis, characters, llm_settings, websocket, error_report, agent_data
 from .api.endpoints import visualizations
 
@@ -55,7 +55,6 @@ api_router.include_router(chapters.router, prefix="/chapters", tags=["Chapters"]
 api_router.include_router(workspace.router, prefix="/workspace", tags=["Workspace"])
 api_router.include_router(database.router, prefix="/database", tags=["Database"])
 api_router.include_router(pipeline.router, prefix="", tags=["Pipeline"])  # 移除前缀，让pipeline.py中的路由直接生效
-api_router.include_router(novel_structure.router, prefix="/structure", tags=["Novel Structure"])
 api_router.include_router(llm_models.router, prefix="/llm", tags=["LLM Models"])
 api_router.include_router(auto_novel.router, prefix="/auto-novel", tags=["Auto Novel"])
 api_router.include_router(book_analysis.router, prefix="/book-analysis", tags=["Book Analysis"])

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useRouter } from 'next/navigation';
-import { Novel } from './NovelView';
+import { Novel } from './VisualizationView';
 
 interface VisualizationQuickAccessProps {
   novel: Novel;
