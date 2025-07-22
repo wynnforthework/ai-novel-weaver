@@ -529,132 +529,146 @@ class WorldMapDataProvider(DataProvider):
             # Create a new session
             db = SessionLocal()
             try:
-                # Get world state
-                world_states = []
-                try:
-                    world_states = db.query(WorldState).filter(WorldState.novel_id == self.novel_id).all()
-                    # Use the latest world state
-                    world_states = sorted(world_states, key=lambda x: x.id, reverse=True)
-                except Exception as e:
-                    logger.warning(f"Error retrieving world states, using empty list: {e}")
-                
-                # Get locations
-                locations = []
-                try:
-                    locations = db.query(Location).filter(Location.novel_id == self.novel_id).all()
-                except Exception as e:
-                    logger.warning(f"Error retrieving locations, using empty list: {e}")
+                # 使用统一的世界数据服务
+                from ...services.world_data_service import WorldDataService
+                world_service = WorldDataService(db)
+
+                # 获取统一的世界数据
+                world_data = world_service.get_world_data(
+                    novel_id=self.novel_id,
+                    include_paths=include_paths,
+                    include_regions=include_regions
+                )
+
+                # 转换为可视化需要的格式
+                locations = world_data['locations']
+                paths = world_data['paths']
+                regions = world_data['regions']
+                world_properties = world_data['world_properties']
             finally:
                 db.close()
             
-            # Get world data from the latest world state
-            world_data = {}
-            if world_states:
-                latest_world_state = world_states[0]
-                if hasattr(latest_world_state, 'data') and isinstance(latest_world_state.data, dict):
-                    world_data = latest_world_state.data
-            
-            # Format locations
-            locations_data = []
-            for location in locations:
-                location_data = {
-                    'id': location.id,
-                    'name': location.name,
-                    'description': location.description if hasattr(location, 'description') else None,
-                    'importance': location.importance if hasattr(location, 'importance') else 5,
-                }
-                
-                # Add coordinates if available
-                if hasattr(location, 'x') and hasattr(location, 'y'):
-                    location_data['x'] = location.x
-                    location_data['y'] = location.y
-                
-                # Add region if available and included
-                if include_regions and hasattr(location, 'region'):
-                    location_data['region'] = location.region
-                
-                locations_data.append(location_data)
-            
-            # Format paths if included
-            paths_data = []
-            if include_paths:
-                # Try to get paths from world data or location connections
-                if 'paths' in world_data:
-                    paths_data = world_data['paths']
-                else:
-                    # Try to create paths from location connections
-                    try:
-                        from ...db.session import SessionLocal
-                        from ...models.location_connection import LocationConnection
-                        
-                        # Create a new session
-                        conn_db = SessionLocal()
-                        try:
-                            connections = conn_db.query(LocationConnection).filter(LocationConnection.novel_id == self.novel_id).all()
-                            
-                            for connection in connections:
-                                path_data = {
-                                    'id': connection.id,
-                                    'source_id': connection.source_id,
-                                    'target_id': connection.target_id,
-                                    'type': connection.type if hasattr(connection, 'type') else 'path',
-                                    'description': connection.description if hasattr(connection, 'description') else None,
-                                }
-                                paths_data.append(path_data)
-                        finally:
-                            conn_db.close()
-                    except Exception as e:
-                        logger.warning(f"Error retrieving location connections: {e}")
-            
-            # Format regions if included
-            regions_data = []
-            if include_regions:
-                # Try to get regions from world data
-                if 'regions' in world_data:
-                    regions_data = world_data['regions']
-                else:
-                    # Try to extract unique regions from locations
-                    region_set = set()
-                    for location in locations:
-                        if hasattr(location, 'region') and location.region:
-                            region_set.add(location.region)
-                    
-                    for region in region_set:
-                        region_data = {
-                            'name': region,
-                            'locations': [loc.id for loc in locations if hasattr(loc, 'region') and loc.region == region]
-                        }
-                        regions_data.append(region_data)
-            
-            # Create the final data structure
+            # 数据已经通过WorldDataService统一获取和格式化，无需额外处理
+
+            # 使用WorldDataService获取的统一数据
             result = {
-                'locations': locations_data,
-                'paths': paths_data,
-                'regions': regions_data,
-                'world_properties': {
-                    'name': world_data.get('name', 'Unknown World'),
-                    'description': world_data.get('description', ''),
-                    'time_period': world_data.get('time_period', ''),
-                    'technology_level': world_data.get('technology_level', ''),
-                    'magic_system': world_data.get('magic_system', ''),
-                },
-                'metadata': {
-                    'location_count': len(locations_data),
-                    'path_count': len(paths_data),
-                    'region_count': len(regions_data),
-                    'retrieved_at': datetime.now().isoformat()
-                }
+                'locations': locations,
+                'paths': paths,
+                'regions': regions,
+                'world_properties': world_properties
             }
-            
+
             # Cache the result
             self.cache_data(result, **kwargs)
-            
-            logger.info(f"Retrieved world map data in {time.time() - start_time:.2f} seconds")
+
+            # Log performance
+            end_time = time.time()
+            logger.info(f"Retrieved world map data in {end_time - start_time:.2f} seconds")
+
             return result
-            
+
         except Exception as e:
             logger.error(f"Error retrieving world map data: {e}")
             return {'error': str(e)}
+
+    def _generate_locations_from_config(self, db) -> List:
+        """从小说配置生成位置数据"""
+        try:
+            from ...models.novel import Novel
+
+            # 获取小说信息
+            novel = db.query(Novel).filter(Novel.id == self.novel_id).first()
+            if not novel or not novel.config:
+                return self._create_default_locations()
+
+            locations = []
+
+            # 从novel_config中提取位置信息
+            novel_config = novel.config.get('novel_config', {})
+            world_building = novel_config.get('world_building', {})
+
+            # 从world_map字段获取位置
+            world_map = world_building.get('world_map', [])
+            if isinstance(world_map, list) and world_map:
+                for i, location_name in enumerate(world_map):
+                    if isinstance(location_name, str) and location_name.strip():
+                        # 创建位置对象（不保存到数据库，只用于可视化）
+                        location = type('Location', (), {
+                            'id': i + 1,
+                            'name': location_name.strip(),
+                            'description': f"来自小说配置的位置: {location_name}",
+                            'x': 0.2 + (i % 3) * 0.3,  # 分布在0.2, 0.5, 0.8
+                            'y': 0.3 + (i // 3) * 0.4,  # 分布在0.3, 0.7
+                            'region': world_building.get('setting', '未知区域'),
+                            'importance': 7
+                        })()
+                        locations.append(location)
+
+            # 从location字段获取主要地点
+            main_location = world_building.get('location', '')
+            if main_location and not any(loc.name == main_location for loc in locations):
+                location = type('Location', (), {
+                    'id': len(locations) + 1,
+                    'name': main_location,
+                    'description': f"主要地点: {main_location}",
+                    'x': 0.5,
+                    'y': 0.5,
+                    'region': world_building.get('setting', '未知区域'),
+                    'importance': 10
+                })()
+                locations.append(location)
+
+            # 如果还是没有位置，创建默认位置
+            if not locations:
+                return self._create_default_locations()
+
+            logger.info(f"Generated {len(locations)} locations from novel config")
+            return locations
+
+        except Exception as e:
+            logger.warning(f"Failed to generate locations from config: {e}")
+            return self._create_default_locations()
+
+    def _create_default_locations(self) -> List:
+        """创建默认位置数据"""
+        default_locations = [
+            {
+                'id': 1,
+                'name': '主城',
+                'description': '故事的主要发生地',
+                'x': 0.5,
+                'y': 0.5,
+                'region': '中央区域',
+                'importance': 10
+            },
+            {
+                'id': 2,
+                'name': '森林',
+                'description': '神秘的森林区域',
+                'x': 0.3,
+                'y': 0.7,
+                'region': '自然区域',
+                'importance': 7
+            },
+            {
+                'id': 3,
+                'name': '山脉',
+                'description': '高耸的山脉',
+                'x': 0.7,
+                'y': 0.3,
+                'region': '山地区域',
+                'importance': 6
+            }
+        ]
+
+        # 转换为类似数据库对象的结构
+        locations = []
+        for loc_data in default_locations:
+            location = type('Location', (), loc_data)()
+            locations.append(location)
+
+        logger.info(f"Created {len(locations)} default locations")
+        return locations
 
 class CharacterArcDataProvider(DataProvider):
     """Data provider for character arc visualization."""

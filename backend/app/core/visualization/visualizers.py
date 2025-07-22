@@ -1173,7 +1173,8 @@ class WorldMapVisualizer(BaseVisualizer):
         world_properties = data['world_properties']
         
         if not locations:
-            raise VisualizationError("No locations found for visualization")
+            logger.warning("No locations found, creating a placeholder world map")
+            return self._create_placeholder_map(options)
         
         # Create figure
         fig, ax = plt.subplots(figsize=(options.width / 100, options.height / 100), dpi=options.dpi)
@@ -1251,6 +1252,41 @@ class WorldMapVisualizer(BaseVisualizer):
             return result
         except Exception as e:
             raise VisualizationError(f"Failed to save world map visualization: {e}")
+
+    def _create_placeholder_map(self, options: WorldMapOptions) -> plt.Figure:
+        """创建占位符世界地图"""
+        # Create figure
+        fig, ax = plt.subplots(figsize=(options.width / 100, options.height / 100), dpi=options.dpi)
+
+        # Set title
+        fig.suptitle("World Map - No Data Available", fontsize=16, fontweight='bold')
+
+        # Draw a simple placeholder
+        ax.text(0.5, 0.6, "World Map",
+                horizontalalignment='center', verticalalignment='center',
+                fontsize=24, fontweight='bold', transform=ax.transAxes)
+
+        ax.text(0.5, 0.4, "No location data available for this novel.\nAdd locations to see the world map.",
+                horizontalalignment='center', verticalalignment='center',
+                fontsize=12, style='italic', color='gray', transform=ax.transAxes)
+
+        # Draw a simple world outline
+        import numpy as np
+        theta = np.linspace(0, 2*np.pi, 100)
+        x = 0.5 + 0.3 * np.cos(theta)
+        y = 0.5 + 0.2 * np.sin(theta)
+        ax.plot(x, y, 'b-', alpha=0.3, linewidth=2)
+
+        # Add some decorative elements
+        ax.scatter([0.3, 0.7, 0.5], [0.3, 0.7, 0.5], s=100, c='lightblue', alpha=0.5, marker='o')
+
+        # Set limits and remove axes
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.axis('off')
+
+        plt.tight_layout()
+        return fig
     
     def _draw_map(self, ax, locations: List[Dict], paths: List[Dict], regions: List[Dict], 
                 world_properties: Dict, options: WorldMapOptions):

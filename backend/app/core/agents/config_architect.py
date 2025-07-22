@@ -31,7 +31,7 @@ CONFIG_ARCHITECT_PROMPT = """
     },
     "world_building": {
       "era_setting": "时代背景",
-      "world_map": ["地点1", "地点2", "地点3"],
+      "world_map": ["主城", "森林", "山脉", "湖泊", "村庄"],  // 必须包含至少3-5个具体的地点名称
       "power_system": {
         "levels": ["等级1", "等级2", "等级3"],
         "energy_source": "力量来源",
@@ -182,13 +182,23 @@ CONFIG_ARCHITECT_PROMPT = """
 ## 特别强调：必须生成完整配置
 你必须生成包含以下所有字段的完整novel_config：
 - basic_settings: title, total_word_count, chapter_word_count, genre, theme, style
-- world_building: time_period, location, setting, era_setting, world_map, power_system, social_structure, special_rules
+- world_building: time_period, location, setting, era_setting, world_map (必须包含至少3-5个具体地点名称), power_system, social_structure, special_rules
 - characters: protagonist, antagonists, supporting_characters
 - plot_structure: main_conflict, resolution, central_conflict, core_hook, main_quest, ending_type
 - publication_settings: chapter_structure, market_positioning
 - creative_elements: signature_features, cultural_references, unique_settings
 
 每个字段都必须有具体、有意义的内容，不能为空或使用占位符！
+
+## 关键要求：world_map字段
+world_map字段是整个小说世界的基础，必须包含：
+1. 至少3-5个具体的地点名称
+2. 每个地点都应该与故事情节相关
+3. 地点名称要有创意且符合小说风格
+4. 这些地点将成为后续章节生成和记忆管理的基础
+5. 绝对不能为空数组[]或使用占位符
+
+示例world_map: ["主角家乡村庄", "魔法学院", "黑暗森林", "王都", "古老遗迹"]
 """
 
 class ConfigArchitectAgent(BaseAgent):

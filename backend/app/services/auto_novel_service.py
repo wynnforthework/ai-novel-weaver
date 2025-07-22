@@ -226,141 +226,21 @@ class AutoNovelGenerationService:
         config_session = self._create_agent_session(db, 0, "config_architect", "initialization", {"idea": idea})
         
         try:
-            # 使用默认配置作为基础
-            default_config = {
-                "novel_config": {
-                    "basic_settings": {
-                        "title": "未命名小说",
-                        "total_word_count": 1000000,
-                        "chapter_word_count": 3000,
-                        "writing_style": "现代小说",
-                        "narrative_perspective": "第三人称",
-                        "central_theme": "未知主题"
-                    },
-                    "world_building": {
-                        "era_setting": "现代",
-                        "world_map": [],
-                        "power_system": {},
-                        "social_structure": "现代社会",
-                        "special_rules": []
-                    },
-                    "plot_structure": {
-                        "central_conflict": "未知冲突",
-                        "core_hook": "未知悬念",
-                        "main_quest": "未知任务",
-                        "ending_type": "开放结局"
-                    },
-                    "character_system": {
-                        "protagonist": {
-                            "name": "主角",
-                            "appearance": "普通人",
-                            "personality_traits": ["勇敢", "善良"],
-                            "motivation": "未知动机",
-                            "growth_arc": "成长历程",
-                            "special_ability": "无"
-                        },
-                        "antagonists": [],
-                        "supporting_characters": []
-                    },
-                    "publication_settings": {
-                        "chapter_structure": {"hook_requirements": "悬念设置", "cliffhanger_frequency": "适中"},
-                        "market_positioning": {"target_audience": "所有读者", "genre_tags": ["小说"], "competitive_analysis": "独特故事"}
-                    },
-                    "creative_elements": {
-                        "signature_features": [],
-                        "cultural_references": [],
-                        "unique_settings": []
-                    }
-                }
-            }
+            # 让AI完全生成配置，不使用默认配置覆盖
+            # 这样可以确保AI生成的world_map等字段不被覆盖
         
-            # 使用ConfigArchitectAgent生成配置，强制JSON格式
-            command = f"""
-请根据以下想法生成完整的小说配置JSON：
-
-想法：{idea}
-
-要求：
-1. 根据想法确定小说的标题、主题、类型
-2. 构建合适的世界观和背景设定
-3. 设计主要角色和冲突
-4. 确定写作风格和叙述视角
-5. 必须返回有效的JSON格式
-
-请严格按照以下JSON结构返回配置，不要包含任何其他文本：
-{{
-  "novel_config": {{
-    "basic_settings": {{
-      "title": "小说标题",
-      "total_word_count": 1000000,
-      "genre": "小说类型",
-      "theme": "主题",
-      "style": "写作风格"
-    }},
-    "world_building": {{
-      "setting": "世界观设定",
-      "time_period": "时代背景",
-      "location": "主要地点"
-    }},
-    "characters": {{
-      "protagonist": {{
-        "name": "主角姓名",
-        "description": "主角描述"
-      }}
-    }},
-    "plot_structure": {{
-      "main_conflict": "主要冲突",
-      "resolution": "解决方案"
-    }}
-  }}
-}}
-"""
-            
-            # 使用JSON模式强制返回有效JSON
+            # 直接使用ConfigArchitectAgent，它有完整的prompt
             start_time = time.time()
-            response = self.llm_service.generate_text(
-                prompt=command,
-                task_type=TaskType.CREATIVE_WRITING,
-                response_format={"type": "json_object"}
-            )
+            config_result = self.config_architect.execute(idea, {})
             execution_time = int((time.time() - start_time) * 1000)
-            
-            # 检查响应是否包含错误信息
-            if "Error:" in response:
-                logger.error(f"配置生成失败: {response}")
-                # 检查是否是认证错误
-                if "Invalid API key" in response or "incorrect_api_key" in response.lower() or "unauthorized" in response.lower():
-                    raise Exception(f"API密钥错误，请检查配置: {response}")
-                # 检查是否是余额不足错误
-                elif "Insufficient API credits" in response or "more credits" in response.lower():
-                    raise Exception(f"API余额不足，请充值后重试: {response}")
-                # 检查是否是权限错误
-                elif "Access denied" in response or "forbidden" in response.lower():
-                    raise Exception(f"API权限不足，请检查配置: {response}")
-                # 检查是否是速率限制错误
-                elif "rate limit" in response.lower():
-                    raise Exception(f"API速率限制，请稍后重试: {response}")
-                else:
-                    raise Exception(f"配置生成失败: {response}")
-            
-            try:
-                # 直接解析JSON响应（因为使用了JSON模式）
-                config = json.loads(response)
-                logger.info("小说配置生成成功")
 
-                # 完成ConfigArchitectAgent会话
-                if config_session:
-                    self._complete_agent_session(db, "config_architect", "initialization",
-                                               {"novel_config": config}, execution_time)
+            # 完成ConfigArchitectAgent会话
+            if config_session:
+                self._complete_agent_session(db, "config_architect", "initialization",
+                                           config_result, execution_time)
 
-                return config
-            except json.JSONDecodeError as e:
-                logger.error(f"JSON解析失败: {e}")
-                logger.error(f"原始响应: {response[:500]}...")  # 显示前500个字符用于调试
-                raise Exception(f"配置JSON格式错误，无法继续生成小说: {e}")
-            except Exception as e:
-                logger.error(f"解析配置失败: {e}")
-                raise Exception(f"配置解析失败，无法继续生成小说: {e}")
+            return config_result
+
                 
         except Exception as e:
             logger.error(f"生成小说配置时发生错误: {e}")
