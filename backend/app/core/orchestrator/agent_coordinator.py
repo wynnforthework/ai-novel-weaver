@@ -1381,32 +1381,15 @@ class AgentCoordinator:
             # 同时保存到数据库的agent_sessions表
             self._save_to_agent_sessions(step, result, inputs)
             # 将AgentResult对象转换为可序列化的字典
-            def convert_agent_result(obj):
-                if hasattr(obj, '__dataclass_fields__'):  # 检查是否是dataclass
-                    return {
-                        'success': getattr(obj, 'success', False),
-                        'content': getattr(obj, 'content', None),
-                        'feedback': getattr(obj, 'feedback', ''),
-                        'score': getattr(obj, 'score', None),
-                        'metadata': getattr(obj, 'metadata', {}),
-                        'validation_result': getattr(obj, 'validation_result', None)
-                    }
-                elif isinstance(obj, dict):
-                    return {k: convert_agent_result(v) for k, v in obj.items()}
-                elif isinstance(obj, list):
-                    return [convert_agent_result(item) for item in obj]
-                else:
-                    return obj
-
-            # 转换result为可序列化格式
-            serializable_result = convert_agent_result(result)
+            serializable_result = self._make_serializable(result)
+            serializable_inputs = self._make_serializable(inputs)
 
             # 准备执行数据
             execution_key = f"{step.stage.value}_{step.agent_name}"
             execution_data = {
                 "stage": step.stage.value,
                 "agent": step.agent_name,
-                "inputs": inputs,
+                "inputs": serializable_inputs,
                 "result": serializable_result,
                 "executed_at": datetime.now().isoformat(),
                 "success": True
@@ -1437,18 +1420,24 @@ class AgentCoordinator:
             try:
                 agent_data_service = AgentDataService(db)
 
+                # 序列化输入数据
+                serializable_inputs = self._make_serializable(inputs)
+
                 # 创建会话记录
                 session = agent_data_service.create_agent_session(
                     novel_id=self.novel_id,
                     session_type="chapter_creation",
                     agent_type=step.agent_name or step.stage.value.lower(),
-                    input_data=inputs
+                    input_data=serializable_inputs
                 )
+
+                # 序列化输出数据
+                serializable_result = self._make_serializable(result)
 
                 # 立即完成会话记录
                 agent_data_service.complete_agent_session(
                     session_id=session.id,
-                    output_data={"result": result} if result else None,
+                    output_data={"result": serializable_result} if result else None,
                     execution_time=1000,  # 默认执行时间
                     error_message=None
                 )
@@ -1461,3 +1450,49 @@ class AgentCoordinator:
         except Exception as e:
             logger.warning(f"保存智能体会话失败: {str(e)}")
             # 不抛出异常，避免影响主流程
+
+    def _make_serializable(self, obj: Any) -> Any:
+        """将对象转换为可JSON序列化的格式"""
+        if obj is None:
+            return None
+
+        # 处理AgentResult对象
+        if hasattr(obj, '__dataclass_fields__'):  # 检查是否是dataclass
+            if hasattr(obj, 'success'):  # AgentResult对象
+                return {
+                    'success': getattr(obj, 'success', False),
+                    'content': self._make_serializable(getattr(obj, 'content', None)),
+                    'feedback': getattr(obj, 'feedback', ''),
+                    'score': getattr(obj, 'score', None),
+                    'metadata': self._make_serializable(getattr(obj, 'metadata', {})),
+                    'validation_result': self._make_serializable(getattr(obj, 'validation_result', None))
+                }
+            else:
+                # 其他dataclass对象，转换为字典
+                return {field: self._make_serializable(getattr(obj, field, None))
+                       for field in obj.__dataclass_fields__}
+
+        # 处理字典
+        if isinstance(obj, dict):
+            return {key: self._make_serializable(value) for key, value in obj.items()}
+
+        # 处理列表和元组
+        if isinstance(obj, (list, tuple)):
+            return [self._make_serializable(item) for item in obj]
+
+        # 处理基本类型
+        if isinstance(obj, (str, int, float, bool)):
+            return obj
+
+        # 处理日期时间对象
+        if hasattr(obj, 'isoformat'):
+            return obj.isoformat()
+
+        # 处理其他对象，尝试转换为字符串
+        try:
+            import json
+            json.dumps(obj)  # 测试是否可序列化
+            return obj
+        except (TypeError, ValueError):
+            # 如果无法序列化，转换为字符串表示
+            return str(obj)
