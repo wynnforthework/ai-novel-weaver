@@ -36,6 +36,27 @@ interface PreviewReaderProps {
   onExport?: () => void;
 }
 
+// 格式化小说内容的函数
+const formatNovelContent = (content: string, lineHeight: number): string => {
+  if (!content) return '';
+
+  return content
+    .split('\n') // 按单换行符分割段落
+    .map(paragraph => paragraph.trim())
+    .filter(paragraph => paragraph.length > 0)
+    .map(paragraph => {
+      // 检查是否是对话段落（以引号开头）
+      const isDialogue = paragraph.startsWith('"') || paragraph.startsWith('"') ||
+                        paragraph.startsWith('「') || paragraph.startsWith('『') ||
+                        paragraph.startsWith("'") || paragraph.startsWith("'");
+
+      const dialogueAttr = isDialogue ? ' data-dialogue="true"' : '';
+
+      return `<p${dialogueAttr}>${paragraph}</p>`;
+    })
+    .join('');
+};
+
 export default function PreviewReader({ novel, onChapterSelect, onExport }: PreviewReaderProps) {
   const [readingMode, setReadingMode] = useState<'book' | 'scroll' | 'chapter'>('book');
   const [currentChapterIndex, setCurrentChapterIndex] = useState(0);
@@ -350,18 +371,20 @@ export default function PreviewReader({ novel, onChapterSelect, onExport }: Prev
               </div>
 
               {/* 章节内容 */}
-              <div 
-                className="prose prose-lg max-w-none leading-relaxed"
-                style={{ 
-                  fontSize: `${fontSize}px`, 
-                  lineHeight: lineHeight,
+              <div
+                className="prose prose-lg max-w-none novel-content"
+                style={{
+                  fontSize: `${fontSize}px`,
+                  lineHeight: lineHeight * 1.2,
                   color: 'inherit'
                 }}
               >
                 {currentChapter.content ? (
-                  <div className="whitespace-pre-wrap">
-                    {currentChapter.content}
-                  </div>
+                  <div
+                    dangerouslySetInnerHTML={{
+                      __html: formatNovelContent(currentChapter.content, lineHeight)
+                    }}
+                  />
                 ) : (
                   <div className={`text-center py-12 ${currentTheme.secondary}`}>
                     <p className="text-lg mb-4">此章节尚未编写内容</p>
@@ -451,18 +474,20 @@ export default function PreviewReader({ novel, onChapterSelect, onExport }: Prev
                     </div>
                   </div>
 
-                  <div 
-                    className="prose prose-lg max-w-none"
-                    style={{ 
-                      fontSize: `${fontSize}px`, 
-                      lineHeight: lineHeight,
+                  <div
+                    className="prose prose-lg max-w-none novel-content"
+                    style={{
+                      fontSize: `${fontSize}px`,
+                      lineHeight: lineHeight * 1.2,
                       color: 'inherit'
                     }}
                   >
                     {chapter.content ? (
-                      <div className="whitespace-pre-wrap">
-                        {chapter.content}
-                      </div>
+                      <div
+                        dangerouslySetInnerHTML={{
+                          __html: formatNovelContent(chapter.content, lineHeight)
+                        }}
+                      />
                     ) : (
                       <div className={`text-center py-8 ${currentTheme.secondary}`}>
                         <p>此章节尚未编写内容</p>

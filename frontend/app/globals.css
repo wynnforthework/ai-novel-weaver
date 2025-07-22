@@ -237,3 +237,45 @@
     opacity: 1;
   }
 }
+
+/* 小说正文阅读样式 */
+.novel-content {
+  line-height: 1.8;
+}
+
+.novel-content p {
+  text-indent: 2em;
+  margin-bottom: 1.5em;
+  line-height: 1.8;
+}
+
+.novel-content p:first-child {
+  text-indent: 2em;
+}
+
+.novel-content p:last-child {
+  margin-bottom: 0;
+}
+
+/* 对话段落不缩进（以引号开头的段落） */
+.novel-content p[data-dialogue="true"] {
+  text-indent: 0;
+}
+
+/* 章节标题样式 */
+.novel-content h1,
+.novel-content h2,
+.novel-content h3 {
+  text-indent: 0;
+  margin-top: 2em;
+  margin-bottom: 1em;
+  text-align: center;
+}
+
+/* 引用或特殊段落 */
+.novel-content blockquote {
+  text-indent: 0;
+  margin: 1.5em 0;
+  padding-left: 1em;
+  border-left: 3px solid #e5e7eb;
+}

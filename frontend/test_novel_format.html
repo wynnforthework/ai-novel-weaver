@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小说正文格式测试</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f9fafb;
+            line-height: 1.6;
+        }
+        
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+        
+        .controls {
+            background: #f3f4f6;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .control-group {
+            margin-bottom: 15px;
+        }
+        
+        .control-group label {
+            display: inline-block;
+            width: 120px;
+            font-weight: 500;
+        }
+        
+        .control-group input,
+        .control-group select {
+            padding: 5px 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 4px;
+            margin-left: 10px;
+        }
+        
+        /* 小说正文阅读样式 */
+        .novel-content {
+            line-height: 1.8;
+        }
+
+        .novel-content p {
+            text-indent: 2em;
+            margin-bottom: 1.5em;
+            line-height: 1.8;
+        }
+
+        .novel-content p:first-child {
+            text-indent: 2em;
+        }
+
+        .novel-content p:last-child {
+            margin-bottom: 0;
+        }
+
+        /* 对话段落不缩进（以引号开头的段落） */
+        .novel-content p[data-dialogue="true"] {
+            text-indent: 0;
+        }
+
+        /* 章节标题样式 */
+        .novel-content h1,
+        .novel-content h2,
+        .novel-content h3 {
+            text-indent: 0;
+            margin-top: 2em;
+            margin-bottom: 1em;
+            text-align: center;
+        }
+
+        /* 引用或特殊段落 */
+        .novel-content blockquote {
+            text-indent: 0;
+            margin: 1.5em 0;
+            padding-left: 1em;
+            border-left: 3px solid #e5e7eb;
+        }
+        
+        .theme-light {
+            background: white;
+            color: #1f2937;
+        }
+        
+        .theme-dark {
+            background: #1f2937;
+            color: #f9fafb;
+        }
+        
+        .theme-sepia {
+            background: #fef7e0;
+            color: #92400e;
+        }
+        
+        .comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .comparison-item {
+            padding: 20px;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+        }
+        
+        .comparison-item h3 {
+            margin-top: 0;
+            color: #374151;
+            border-bottom: 1px solid #e5e7eb;
+            padding-bottom: 10px;
+        }
+        
+        .old-format p {
+            text-indent: 0;
+            margin-bottom: 1em;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+    <div class="controls">
+        <h2>📖 小说正文格式测试工具</h2>
+        <p>测试创作台中作品预览的正文显示格式：段落首行缩进2个字符，段落与段落之间加大1.5倍行距，行与行之间加大行距。</p>
+        
+        <div class="control-group">
+            <label>字体大小:</label>
+            <input type="range" id="fontSize" min="12" max="24" value="16" onchange="updateFormat()">
+            <span id="fontSizeValue">16px</span>
+        </div>
+        
+        <div class="control-group">
+            <label>行距:</label>
+            <input type="range" id="lineHeight" min="1.2" max="2.5" step="0.1" value="1.8" onchange="updateFormat()">
+            <span id="lineHeightValue">1.8</span>
+        </div>
+        
+        <div class="control-group">
+            <label>主题:</label>
+            <select id="theme" onchange="updateFormat()">
+                <option value="light">明亮</option>
+                <option value="dark">深色</option>
+                <option value="sepia">护眼</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="container" id="novelContainer">
+        <h1>第一章：新的开始</h1>
+        
+        <div class="novel-content" id="novelContent">
+            <!-- 这里将通过JavaScript动态生成内容来测试段落分割 -->
+        </div>
+    </div>
+
+    <div class="comparison">
+        <div class="comparison-item">
+            <h3>🆕 新格式（优化后）</h3>
+            <div class="novel-content">
+                <p>这是优化后的格式，有2个字符的首行缩进。</p>
+                <p>段落间距增加了1.5倍，行距也有所增加。</p>
+                <p data-dialogue="true">"对话不缩进，"角色说道。</p>
+                <p>阅读体验更加舒适。</p>
+            </div>
+        </div>
+        
+        <div class="comparison-item">
+            <h3>🔄 旧格式（对比）</h3>
+            <div class="old-format">
+                <p>这是原来的格式，没有首行缩进。</p>
+                <p>段落间距较小，行距也比较紧凑。</p>
+                <p>"对话也没有特殊处理，"角色说道。</p>
+                <p>整体显得比较拥挤。</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 模拟小说内容格式化函数
+        function formatNovelContent(content) {
+            if (!content) return '';
+
+            return content
+                .split('\n') // 按单换行符分割段落
+                .map(paragraph => paragraph.trim())
+                .filter(paragraph => paragraph.length > 0)
+                .map(paragraph => {
+                    // 检查是否是对话段落（以引号开头）
+                    const isDialogue = paragraph.startsWith('"') || paragraph.startsWith('"') ||
+                                      paragraph.startsWith('「') || paragraph.startsWith('『') ||
+                                      paragraph.startsWith("'") || paragraph.startsWith("'");
+
+                    const dialogueAttr = isDialogue ? ' data-dialogue="true"' : '';
+
+                    return `<p${dialogueAttr}>${paragraph}</p>`;
+                })
+                .join('');
+        }
+
+        // 测试用的小说内容（模拟真实的换行符分割）
+        const testContent = `这是第一个段落，应该有2个字符的首行缩进。这个段落用来测试正常的段落格式。
+这是第二个段落，同样应该有首行缩进。段落与段落之间应该有1.5倍的行距。
+"这是一段对话，"主角说道，"对话段落不应该有首行缩进。"
+这是对话后的叙述段落，应该恢复正常的首行缩进格式。
+"另一段对话，"配角回答，"用来测试对话格式的一致性。"
+故事继续发展，这个段落用来测试多个段落之间的间距是否合适。
+引用后的正常段落，应该恢复标准的格式。这样的格式设计能够让读者在阅读时有良好的视觉体验。
+最后一个段落，用来测试段落末尾的处理。这个段落不应该有底部边距，因为它是最后一个段落。`;
+
+        function updateFormat() {
+            const fontSize = document.getElementById('fontSize').value;
+            const lineHeight = document.getElementById('lineHeight').value;
+            const theme = document.getElementById('theme').value;
+
+            // 更新显示值
+            document.getElementById('fontSizeValue').textContent = fontSize + 'px';
+            document.getElementById('lineHeightValue').textContent = lineHeight;
+
+            // 应用样式
+            const container = document.getElementById('novelContainer');
+            const content = document.getElementById('novelContent');
+
+            // 设置字体大小和行距
+            content.style.fontSize = fontSize + 'px';
+            content.style.lineHeight = lineHeight;
+
+            // 格式化并插入内容
+            content.innerHTML = formatNovelContent(testContent);
+
+            // 更新段落样式
+            const paragraphs = content.querySelectorAll('p');
+            paragraphs.forEach(p => {
+                p.style.lineHeight = lineHeight;
+            });
+
+            // 应用主题
+            container.className = 'container theme-' + theme;
+
+            // 输出调试信息
+            console.log('📊 段落统计:', {
+                总段落数: paragraphs.length,
+                对话段落数: content.querySelectorAll('p[data-dialogue="true"]').length,
+                普通段落数: content.querySelectorAll('p:not([data-dialogue="true"])').length
+            });
+        }
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            updateFormat();
+
+            console.log('📖 小说格式测试页面已加载');
+            console.log('✅ 段落分割: 按换行符(\\n)分割');
+            console.log('✅ 段落首行缩进: 2em');
+            console.log('✅ 段落间距: 1.5em');
+            console.log('✅ 行距: 1.8');
+            console.log('✅ 对话段落: 不缩进');
+
+            // 显示原始内容用于对比
+            console.log('📝 原始内容:');
+            console.log(testContent);
+        });
+    </script>
+</body>
+</html>
