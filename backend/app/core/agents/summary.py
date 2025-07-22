@@ -1,5 +1,10 @@
 from .base import BaseAgent
 from ...services.llm_service import LLMService
+from ...services.agent_data_service import AgentDataService
+from ...models.agent_data import AgentType, DataType
+import logging
+
+logger = logging.getLogger(__name__)
 
 class SummaryAgent(BaseAgent):
     """
@@ -8,7 +13,7 @@ class SummaryAgent(BaseAgent):
     def __init__(self, llm_service: LLMService):
         self.llm_service = llm_service
 
-    def execute(self, arc_outline: str, context: str) -> str:
+    def execute(self, arc_outline: str, context: str, novel_id: int = None, db = None, chapter_number: int = None) -> str:
         """
         Creates a chapter summary by calling the LLM.
         """
@@ -69,7 +74,28 @@ class SummaryAgent(BaseAgent):
         """
 
         summary = self.llm_service.generate_text(prompt, max_tokens=250)
-        
+
         print(f"Generated summary (from LLM): '{summary}'")
 
-        return summary 
+        # 保存数据到数据库
+        if novel_id and db:
+            try:
+                agent_data_service = AgentDataService(db)
+                data_key = f"chapter_{chapter_number}" if chapter_number else "summary"
+                agent_data_service.save_agent_data(
+                    novel_id=novel_id,
+                    agent_type=AgentType.SUMMARY,
+                    data_type=DataType.CHAPTER_SUMMARY,
+                    data_key=data_key,
+                    content={
+                        "summary": summary,
+                        "arc_outline": arc_outline,
+                        "context": context,
+                        "chapter_number": chapter_number
+                    }
+                )
+                logger.info(f"✅ SummaryAgent数据已保存到数据库 (章节{chapter_number})")
+            except Exception as e:
+                logger.error(f"❌ 保存SummaryAgent数据失败: {e}")
+
+        return summary

@@ -1,5 +1,10 @@
 from .base import BaseAgent
-from ...services.llm_service import LLMService, TaskType
+from ...services.llm_service import LLMService
+from ...services.agent_data_service import AgentDataService
+from ...models.agent_data import AgentType, DataType
+import logging
+
+logger = logging.getLogger(__name__)
 from ...utils.word_count import count_chinese_words, format_word_count_feedback
 from ...utils.json_utils import safe_extract_json_with_fallback
 import json
@@ -16,7 +21,7 @@ class ContentAgent(BaseAgent):
     def __init__(self, llm_service: LLMService):
         super().__init__(llm_service)
 
-    def execute(self, summary: str, context: str, language: str, word_count_min: int, word_count_max: int, existing_title: str | None) -> str:
+    def execute(self, summary: str, context: str, language: str, word_count_min: int, word_count_max: int, existing_title: str | None, novel_id: int = None, db = None, chapter_number: int = None) -> str:
         """
         Generates the chapter's main content.
 
@@ -198,9 +203,37 @@ class ContentAgent(BaseAgent):
                     continue
                 else:
                     logger.warning(f"⚠️ Final attempt failed, returning content with {word_count} words")
+                    # 保存数据到数据库
+                    if novel_id and db:
+                        self._save_content_data(novel_id, db, chapter_number, json.dumps(generated_data, ensure_ascii=False), summary, context)
                     return json.dumps(generated_data, ensure_ascii=False)
-        
+
+        # 保存数据到数据库
+        if novel_id and db:
+            self._save_content_data(novel_id, db, chapter_number, response_str, summary, context)
+
         return response_str
+
+    def _save_content_data(self, novel_id: int, db, chapter_number: int, content: str, summary: str, context: str):
+        """保存ContentAgent数据到数据库"""
+        try:
+            agent_data_service = AgentDataService(db)
+            data_key = f"chapter_{chapter_number}" if chapter_number else "content"
+            agent_data_service.save_agent_data(
+                novel_id=novel_id,
+                agent_type=AgentType.CONTENT,
+                data_type=DataType.CHAPTER_CONTENT,
+                data_key=data_key,
+                content={
+                    "content": content,
+                    "summary": summary,
+                    "context": context,
+                    "chapter_number": chapter_number
+                }
+            )
+            logger.info(f"✅ ContentAgent数据已保存到数据库 (章节{chapter_number})")
+        except Exception as e:
+            logger.error(f"❌ 保存ContentAgent数据失败: {e}")
 
     def execute_outline_only(self, summary: str, context: str, language: str, existing_title: str | None) -> str:
         """

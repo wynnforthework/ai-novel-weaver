@@ -1,6 +1,11 @@
 from .base import BaseAgent
 from ...services.llm_service import LLMService
+from ...services.agent_data_service import AgentDataService
+from ...models.agent_data import AgentType, DataType
 from ...schemas.novel import Novel
+import logging
+
+logger = logging.getLogger(__name__)
 
 class ArcOutlineAgent(BaseAgent):
     """
@@ -9,7 +14,7 @@ class ArcOutlineAgent(BaseAgent):
     def __init__(self, llm_service: LLMService):
         self.llm_service = llm_service
 
-    def execute(self, volume_blueprint: str, context: str) -> str:
+    def execute(self, volume_blueprint: str, context: str, novel_id: int = None, db = None) -> str:
         """
         Generates a plot arc outline.
         
@@ -87,6 +92,25 @@ class ArcOutlineAgent(BaseAgent):
             max_tokens=3000,
             max_retries=2
         )
-        
+
         print("Generated arc outline.")
+
+        # 保存数据到数据库
+        if novel_id and db:
+            try:
+                agent_data_service = AgentDataService(db)
+                agent_data_service.save_agent_data(
+                    novel_id=novel_id,
+                    agent_type=AgentType.ARC_OUTLINE,
+                    data_type=DataType.ARC_OUTLINE,
+                    content={
+                        "arc_outline": arc_outline,
+                        "volume_blueprint": volume_blueprint,
+                        "context": context
+                    }
+                )
+                logger.info("✅ ArcOutlineAgent数据已保存到数据库")
+            except Exception as e:
+                logger.error(f"❌ 保存ArcOutlineAgent数据失败: {e}")
+
         return arc_outline

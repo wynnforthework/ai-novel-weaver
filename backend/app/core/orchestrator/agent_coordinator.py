@@ -414,7 +414,12 @@ class AgentCoordinator:
         context = self.memory_manager.get_context_for_arc_planning(volume.id)
         
         # 使用ArcOutlineAgent创建情节弧线大纲
-        arc_outline = self.arc_agent.execute(context["volume_blueprint"], json.dumps(context))
+        arc_outline = self.arc_agent.execute(
+            context["volume_blueprint"],
+            json.dumps(context),
+            novel_id=self.novel_id,
+            db=None  # 这里需要传递db，但当前方法没有db参数
+        )
         
         # 将情节弧线大纲保存到记忆管理器
         self.memory_manager.set_arc_outline(arc_outline)

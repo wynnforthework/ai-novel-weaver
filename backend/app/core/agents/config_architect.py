@@ -25,17 +25,21 @@ CONFIG_ARCHITECT_PROMPT = """
       "title": "具体的小说标题",
       "total_word_count": 数字（目标总字数）,
       "chapter_word_count": 数字（每章字数）,
+      "target_chapter_count": 数字（目标章节数，通常20-50章）,
       "writing_style": "具体的写作风格",
       "narrative_perspective": "叙述视角（第一人称/第三人称等）",
-      "central_theme": "核心主题描述"
+      "central_theme": "基于故事概念提炼的核心主题"
     },
     "world_building": {
       "era_setting": "时代背景",
       "world_map": ["主城", "森林", "山脉", "湖泊", "村庄"],  // 必须包含至少3-5个具体的地点名称
       "power_system": {
-        "levels": ["等级1", "等级2", "等级3"],
-        "energy_source": "力量来源",
-        "cultivation_methods": ["修炼方法1", "修炼方法2"]
+        "system_name": "力量体系名称",
+        "levels": ["新手", "学徒", "专家", "大师", "传奇"],
+        "energy_source": "力量来源描述",
+        "cultivation_methods": ["修炼方法1", "修炼方法2", "修炼方法3"],
+        "limitations": "力量使用的限制和代价",
+        "special_abilities": ["特殊能力1", "特殊能力2"]
       },
       "social_structure": "社会结构描述",
       "special_rules": ["特殊规则1", "特殊规则2"]
@@ -44,7 +48,33 @@ CONFIG_ARCHITECT_PROMPT = """
       "central_conflict": "核心冲突描述",
       "core_hook": "核心悬念",
       "main_quest": "主要任务/目标",
-      "ending_type": "结局类型"
+      "ending_type": "结局类型",
+      "volume_outlines": [
+        {
+          "volume_number": 1,
+          "volume_title": "第一卷标题",
+          "volume_description": "第一卷的详细描述和主要情节",
+          "main_events": ["主要事件1", "主要事件2", "主要事件3"],
+          "character_development": "角色在本卷的发展",
+          "volume_climax": "本卷高潮"
+        },
+        {
+          "volume_number": 2,
+          "volume_title": "第二卷标题",
+          "volume_description": "第二卷的详细描述和主要情节",
+          "main_events": ["主要事件1", "主要事件2", "主要事件3"],
+          "character_development": "角色在本卷的发展",
+          "volume_climax": "本卷高潮"
+        },
+        {
+          "volume_number": 3,
+          "volume_title": "第三卷标题",
+          "volume_description": "第三卷的详细描述和主要情节",
+          "main_events": ["主要事件1", "主要事件2", "主要事件3"],
+          "character_development": "角色在本卷的发展",
+          "volume_climax": "本卷高潮"
+        }
+      ]
     },
     "character_system": {
       "protagonist": {
@@ -57,15 +87,40 @@ CONFIG_ARCHITECT_PROMPT = """
       },
       "antagonists": [
         {
-          "name": "反派姓名",
+          "name": "主要反派姓名",
+          "antagonist_type": "反派类型（幕后黑手/直接对手/环境阻碍等）",
+          "motivation": "反派动机",
+          "power_level": "实力等级",
+          "conflict_point": "与主角的核心冲突",
+          "appearance_timing": "出场时机"
+        },
+        {
+          "name": "次要反派姓名",
           "antagonist_type": "反派类型",
+          "motivation": "反派动机",
           "conflict_point": "冲突点"
         }
       ],
       "supporting_characters": [
         {
-          "role": "角色定位",
-          "relation_to_protagonist": "与主角的关系"
+          "name": "导师/师父姓名",
+          "role": "导师",
+          "relation_to_protagonist": "指导者关系",
+          "importance": "对主角成长的重要性",
+          "special_traits": "特殊特征"
+        },
+        {
+          "name": "伙伴/朋友姓名",
+          "role": "伙伴",
+          "relation_to_protagonist": "战友/朋友关系",
+          "abilities": "能力特长",
+          "personality": "性格特点"
+        },
+        {
+          "name": "爱情对象姓名",
+          "role": "爱情线角色",
+          "relation_to_protagonist": "情感关系",
+          "character_arc": "角色发展轨迹"
         }
       ]
     },
@@ -181,10 +236,10 @@ CONFIG_ARCHITECT_PROMPT = """
 
 ## 特别强调：必须生成完整配置
 你必须生成包含以下所有字段的完整novel_config：
-- basic_settings: title, total_word_count, chapter_word_count, genre, theme, style
-- world_building: time_period, location, setting, era_setting, world_map (必须包含至少3-5个具体地点名称), power_system, social_structure, special_rules
-- characters: protagonist, antagonists, supporting_characters
-- plot_structure: main_conflict, resolution, central_conflict, core_hook, main_quest, ending_type
+- basic_settings: title, total_word_count, chapter_word_count, target_chapter_count, writing_style, narrative_perspective, central_theme
+- world_building: era_setting, world_map (必须包含至少3-5个具体地点名称), power_system (包含system_name, levels, energy_source, cultivation_methods, limitations, special_abilities), social_structure, special_rules
+- characters: protagonist (详细信息), antagonists (至少2个反派), supporting_characters (至少3个配角，包括导师、伙伴、爱情线角色)
+- plot_structure: central_conflict, core_hook, main_quest, ending_type, volume_outlines (必须包含至少3个分卷的详细大纲)
 - publication_settings: chapter_structure, market_positioning
 - creative_elements: signature_features, cultural_references, unique_settings
 
