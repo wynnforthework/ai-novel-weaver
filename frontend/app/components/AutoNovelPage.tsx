@@ -280,14 +280,14 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
     }
   };
 
-  // 创建小说 - 使用一键写小说API
+  // 创建小说 - 使用一键成书API
   const handleCreateNovel = async () => {
     if (!novelConfig.title.trim() || !novelConfig.concept.trim()) {
       setError('请填写小说标题和概念');
       return;
     }
 
-    console.log('开始生成小说...'); // 调试日志
+    console.log('开始一键成书...'); // 调试日志
 
     // 重置所有状态
     resetGenerationState();
@@ -373,7 +373,7 @@ export default function AutoNovelPage({ onBack }: AutoNovelPageProps) {
               <Zap className="w-8 h-8 text-white" />
             </div>
             <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-              AI 一键写小说
+              AI 一键成书
             </h1>
           </div>
           <p className="text-xl text-gray-600 max-w-2xl mx-auto">

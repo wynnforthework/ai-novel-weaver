@@ -89,7 +89,7 @@ export default function ModernNavigation({
   };
 
   const handleAutoNovel = () => {
-    // 跳转到一键写小说页面
+    // 跳转到一键成书页面
     window.location.href = '/?view=auto_novel';
     setIsMobileMenuOpen(false);
   };
@@ -182,10 +182,10 @@ export default function ModernNavigation({
               size="sm"
               onClick={handleAutoNovel}
               className="gap-2"
-              title="一键写小说"
+              title="一键成书"
             >
               <Zap className="w-4 h-4" />
-              <span className="hidden lg:inline">一键写小说</span>
+              <span className="hidden lg:inline">一键成书</span>
             </Button>
 
             <Button
@@ -265,7 +265,7 @@ export default function ModernNavigation({
                       className="w-full justify-start gap-2"
                     >
                       <Zap className="w-4 h-4" />
-                      一键写小说
+                      一键成书
                     </Button>
 
                     <Button

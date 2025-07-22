@@ -112,7 +112,7 @@ export default function TestResponsivePage() {
             <FeatureGrid>
               <Card>
                 <CardHeader>
-                  <CardTitle>一键写小说</CardTitle>
+                  <CardTitle>一键成书</CardTitle>
                   <CardDescription>AI自动生成完整小说</CardDescription>
                 </CardHeader>
                 <CardContent>

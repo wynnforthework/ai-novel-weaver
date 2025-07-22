@@ -228,7 +228,7 @@ async def create_auto_novel_task(
     db: Session = Depends(get_db),
     llm_service: LLMService = Depends(get_llm_service)
 ):
-    """创建一键写小说任务（便捷接口）"""
+    """创建一键成书任务（便捷接口）"""
     # 确保任务管理器已初始化
     if not task_manager.llm_service:
         task_manager.initialize(llm_service)
@@ -237,7 +237,7 @@ async def create_auto_novel_task(
     task = task_manager.create_task(
         db=db,
         task_type=TaskType.AUTO_NOVEL,
-        title=f"一键写小说: {request.idea[:50]}...",
+        title=f"一键成书: {request.idea[:50]}...",
         description=f"根据想法生成小说: {request.idea}",
         parameters={
             "idea": request.idea,

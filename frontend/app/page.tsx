@@ -179,7 +179,7 @@ function HomeContent() {
     );
   }
 
-  // 一键写小说页面
+  // 一键成书页面
   if (view === 'auto_novel') {
     return (
       <PlatformProvider>
@@ -323,7 +323,7 @@ function HomeContent() {
                 <p className="text-muted-foreground mt-1">管理和创作您的小说作品</p>
               </div>
               <div className="text-sm text-muted-foreground">
-                使用顶部导航栏的按钮来管理小说：任务管理、一键写小说、新建小说
+                使用顶部导航栏的按钮来管理小说：任务管理、一键成书、新建小说
               </div>
             </div>
 

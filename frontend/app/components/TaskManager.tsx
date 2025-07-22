@@ -153,7 +153,7 @@ export default function TaskManager({ novelId, onTaskCompleted }: TaskManagerPro
   const getTaskTypeText = (taskType: TaskType) => {
     switch (taskType) {
       case TaskType.AUTO_NOVEL:
-        return '一键写小说';
+        return '一键成书';
       case TaskType.CHAPTER_GENERATION:
         return '章节生成';
       case TaskType.NOVEL_ANALYSIS:

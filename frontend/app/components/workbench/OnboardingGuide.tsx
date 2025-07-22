@@ -26,7 +26,7 @@ export default function OnboardingGuide({ isOpen, onClose, onComplete }: Onboard
     },
     {
       id: 'auto-novel',
-      title: '🚀 一键写小说',
+      title: '🚀 一键成书',
       content: '最强大的功能！只需提供一个创意想法，AI智能体团队会自动为您生成完整的小说，包括结构设计、章节大纲和具体内容。支持创意孵化和自定义配置。'
     },
     {

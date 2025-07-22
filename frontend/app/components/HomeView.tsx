@@ -101,7 +101,7 @@ export default function HomeView({ onChatSubmit, isSubmitting, novelConfig, onNo
                             onClick={onOpenAutoNovelModal}
                             className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-md shadow-sm"
                         >
-                            🚀 一键写小说
+                            🚀 一键成书
                         </button>
                         <button
                             onClick={() => onCreateNovel(novelConfig)}

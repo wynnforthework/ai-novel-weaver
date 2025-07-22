@@ -20,7 +20,7 @@ class TaskStatus(enum.Enum):
 
 class TaskType(enum.Enum):
     """任务类型枚举"""
-    AUTO_NOVEL = "auto_novel"           # 一键写小说
+    AUTO_NOVEL = "auto_novel"           # 一键成书
     CHAPTER_GENERATION = "chapter_gen"   # 章节生成
     NOVEL_ANALYSIS = "novel_analysis"    # 小说分析
     VISUALIZATION = "visualization"      # 可视化生成

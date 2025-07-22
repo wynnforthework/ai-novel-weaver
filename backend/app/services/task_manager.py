@@ -210,10 +210,10 @@ class TaskManager:
             db.close()
     
     async def _execute_auto_novel_task(self, db: Session, task: Task):
-        """执行一键写小说任务"""
+        """执行一键成书任务"""
         from ..services.auto_novel_service import AutoNovelGenerationService
         
-        logger.info(f"🚀 开始执行一键写小说任务: {task.task_id}")
+        logger.info(f"🚀 开始执行一键成书任务: {task.task_id}")
         logger.info(f"📋 任务参数: {task.parameters}")
         
         # 创建进度回调函数
